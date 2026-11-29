@@ -8,7 +8,7 @@ Packages and dependency direction (domain never imports adapters):
 
 - Domain: `market` (instruments, candles, intervals), `market/kline`, `market/trade`, `market/live`, `market/gridlimits`, `market/marketsync` (history sync), `market/perpetuals` (daily stored Binance COIN-M perpetual list), `indicator` (registry of self-describing modules), `chart`, `closedindicator` (background indicators on closed candles), `analysis`, `markettable`, `scannerindicator`, `strategy`, `users` (grants, lists, and deletes users, reporting access changes), `favorites`, `alerts` (also formats price alert messages), `marketcap`, `auth`.
 - Adapters: `indicator/talib`, `indicator/pivot`, `exchange/binance`, `coingecko`, `storage/postgres` (one `Store`, split into `store_*.go` by aggregate), `httpapi` (transport only), `telegrambot` (the administrator's Add user dialog, which grants through `users.Service`, and a `Notifier` that only sends Telegram HTML to a Telegram ID), `auth/telegram`.
-- Shared helpers: `platform/backoff`, `platform/numeric`, `platform/logging`, `platform/config`, `platform/delivery` (send workers that drain their queue on shutdown, used by the alert and strategy monitors), and `telegramhtml` (parts of the Telegram HTML notifications: escaping, coin links, cutting).
+- Shared helpers: `platform/backoff`, `platform/numeric`, `platform/logging`, `platform/config`, `platform/delivery` (send workers that drain their queue on shutdown, used by the alert and strategy monitors), and `telegramhtml` (parts of the Telegram HTML notifications: escaping, coin links, the length Telegram counts, splitting into messages).
 
 Rules:
 

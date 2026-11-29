@@ -143,9 +143,11 @@ type Monitor struct {
 	baselines map[uuid.UUID]struct{}
 }
 
+// message is the Telegram messages of one text to one recipient, sent in
+// order by one worker.
 type message struct {
 	telegramID int64
-	text       string
+	texts      []string
 }
 
 // failureKey names a recurring failure of the monitor: an operation and the
@@ -418,22 +420,26 @@ func (monitor *Monitor) evaluate(ctx context.Context, state map[uuid.UUID]map[in
 	}
 }
 
-// send queues to each recipient the text built for their favorites.
-func (monitor *Monitor) send(ctx context.Context, recipients []Recipient, text func(favorite func(symbol string) bool) string) {
+// send queues to each recipient the messages built for their favorites.
+func (monitor *Monitor) send(ctx context.Context, recipients []Recipient, texts func(favorite func(symbol string) bool) []string) {
 	for _, recipient := range recipients {
 		select {
-		case monitor.sends <- message{telegramID: recipient.TelegramID, text: text(recipient.favorite)}:
+		case monitor.sends <- message{telegramID: recipient.TelegramID, texts: texts(recipient.favorite)}:
 		case <-ctx.Done():
 			return
 		}
 	}
 }
 
+// deliver sends the messages of item in order and stops at the first that
+// fails.
 func (monitor *Monitor) deliver(ctx context.Context, item message) {
 	key := failureKey{operation: "deliver", telegramID: item.telegramID}
-	if err := monitor.sender.Send(ctx, item.telegramID, item.text); err != nil {
-		monitor.failures.Warn(ctx, key, "strategy Telegram delivery failed", "telegram_id", item.telegramID, "error", err)
-		return
+	for _, text := range item.texts {
+		if err := monitor.sender.Send(ctx, item.telegramID, text); err != nil {
+			monitor.failures.Warn(ctx, key, "strategy Telegram delivery failed", "telegram_id", item.telegramID, "error", err)
+			return
+		}
 	}
 	monitor.failures.Recover(ctx, key, "strategy Telegram delivery recovered", "telegram_id", item.telegramID)
 }

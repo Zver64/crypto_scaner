@@ -18,9 +18,9 @@ import (
 // the strategy message, its coins and market cap range, and a line per
 // instrument within it whose entry is true now, which buys only once it
 // turns true again, the favorite ones first and starred; a signal describes
-// each with signalCoin and ranges. A message too long for Telegram ends at
-// the last instrument that fits.
-func summaryText(entry Entry, matching []Instrument, current snapshot, ranges coinRanges, coins telegramhtml.Coins, favorite func(symbol string) bool) string {
+// each with signalCoin and ranges. A text too long for one Telegram message
+// is split into several, each starting with the title.
+func summaryText(entry Entry, matching []Instrument, current snapshot, ranges coinRanges, coins telegramhtml.Coins, favorite func(symbol string) bool) []string {
 	var scope string
 	switch {
 	case entry.CoinSource == CoinsAll:
@@ -48,7 +48,7 @@ func summaryText(entry Entry, matching []Instrument, current snapshot, ranges co
 		lines = append(lines, "No exit: every entry signal buys.")
 	}
 	if len(matching) == 0 {
-		return strings.Join(append(lines, "No coin's entry is true now."), "\n")
+		return telegramhtml.Messages(strings.Join(append(lines, "No coin's entry is true now."), "\n"))
 	}
 	matching = slices.SortedFunc(slices.Values(matching), func(a, b Instrument) int {
 		return cmp.Or(favoriteRank(favorite, a.Symbol)-favoriteRank(favorite, b.Symbol), strings.Compare(a.Symbol, b.Symbol))
@@ -61,8 +61,7 @@ func summaryText(entry Entry, matching []Instrument, current snapshot, ranges co
 	default:
 		lines = append(lines, "Entry true now, buying once it turns true again:")
 	}
-	text := strings.Join(lines, "\n")
-	for i, instrument := range matching {
+	for _, instrument := range matching {
 		price, known := current.closePrice(entry, instrument.ID)
 		line := coins.Symbol(instrument.Symbol)
 		switch {
@@ -71,19 +70,14 @@ func summaryText(entry Entry, matching []Instrument, current snapshot, ranges co
 		case known:
 			line += " " + formatNumber(price)
 		}
-		line = star(favorite, instrument.Symbol, line)
-		more := fmt.Sprintf("\n…and %d more", len(matching)-i)
-		if len(text)+1+len(line)+len(more) > telegramhtml.MaxLength {
-			return text + more
-		}
-		text += "\n" + line
+		lines = append(lines, star(favorite, instrument.Symbol, line))
 	}
-	return text
+	return telegramhtml.Messages(strings.Join(lines, "\n"))
 }
 
 // haltText tells the administrator that err disabled entry.
-func haltText(entry Entry, err error) string {
-	return entryTitle("⛔", entry, "disabled") + "\n" + html.EscapeString(err.Error())
+func haltText(entry Entry, err error) []string {
+	return telegramhtml.Messages(entryTitle("⛔", entry, "disabled") + "\n" + html.EscapeString(err.Error()))
 }
 
 // entryTitle is the bold title of a message about entry, naming the
@@ -107,9 +101,10 @@ type alert struct {
 // event, naming the strategy, its interval, and the kind, come the strategy
 // message and a line per instrument, the favorite ones first and starred.
 // Events of one candle share a title per kind, and so do those of
-// consecutive candles of one kind. A message too long for Telegram ends at
-// the last line that fits. ranges are those of the coins of signals.
-func alertText(entry Entry, alerts []alert, ranges coinRanges, coins telegramhtml.Coins, favorite func(symbol string) bool) string {
+// consecutive candles of one kind. Titles with their lines that do not fit
+// one Telegram message go in several, each part of a title split between
+// messages starting with the title. ranges are those of the coins of signals.
+func alertText(entry Entry, alerts []alert, ranges coinRanges, coins telegramhtml.Coins, favorite func(symbol string) bool) []string {
 	alerts = slices.Clone(alerts)
 	// Events of the latest candle have no past time.
 	latest := func(item alert) int {
@@ -162,7 +157,7 @@ func alertText(entry Entry, alerts []alert, ranges coinRanges, coins telegramhtm
 		}
 		texts[i] = strings.Join(lines, "\n")
 	}
-	return telegramhtml.Truncate(strings.Join(texts, "\n\n"), "\n…message too long")
+	return telegramhtml.Messages(texts...)
 }
 
 // favoriteRank orders the lines of favorite coins before the others.

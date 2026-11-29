@@ -203,7 +203,7 @@ func (monitor *Monitor) check(ctx context.Context, state map[uuid.UUID]map[int64
 				}
 			}
 		})
-		monitor.send(ctx, work.recipients, func(favorite func(string) bool) string {
+		monitor.send(ctx, work.recipients, func(favorite func(string) bool) []string {
 			return alertText(entry, alerts, ranges, monitor.coins, favorite)
 		})
 	}
@@ -249,7 +249,7 @@ func (monitor *Monitor) baseline(ctx context.Context, state map[uuid.UUID]map[in
 	}
 	state[entry.ID] = states
 	ranges := monitor.signalRanges(ctx, entry, current.now, slices.Values(matching))
-	monitor.send(ctx, recipients, func(favorite func(string) bool) string {
+	monitor.send(ctx, recipients, func(favorite func(string) bool) []string {
 		return summaryText(entry, matching, current, ranges, monitor.coins, favorite)
 	})
 }
@@ -272,7 +272,7 @@ func (monitor *Monitor) halt(ctx context.Context, entry Entry, err error) {
 		return
 	}
 	monitor.logger.InfoContext(ctx, "strategy halted", "strategy_id", entry.ID, "error", err)
-	monitor.send(ctx, []Recipient{{TelegramID: monitor.administratorID}}, func(func(string) bool) string { return haltText(entry, err) })
+	monitor.send(ctx, []Recipient{{TelegramID: monitor.administratorID}}, func(func(string) bool) []string { return haltText(entry, err) })
 }
 
 // ruleError names the rule and the candle, opening at at, of the rule error

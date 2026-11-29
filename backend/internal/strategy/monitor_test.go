@@ -28,7 +28,8 @@ import (
 var testCoins = telegramhtml.NewCoins("scanner_bot")
 
 // Events of one round share a title per kind, followed by the message and a
-// line per coin; a message too long for Telegram ends at a whole line.
+// line per coin; a text too long for one Telegram message goes in several,
+// each starting with the title, and keeps every line.
 func TestAlertTextGroupsEventsByKind(t *testing.T) {
 	entry := Entry{Strategy: Strategy{Name: "Trend", Direction: DirectionLong, Message: "Check volume"}, Interval: market.IntervalHour}
 	buy := func(symbol string, number int) alert {
@@ -38,7 +39,7 @@ func TestAlertTextGroupsEventsByKind(t *testing.T) {
 	got := alertText(entry, []alert{buy("BTCUSDT", 1), sell, buy("ETHUSDT", 2)}, coinRanges{}, testCoins, noFavorites)
 	want := "<b>🟢 Trend · 1h · buy</b>\nCheck volume\n<a href=\"https://t.me/scanner_bot?startapp=BTCUSDT\">BTCUSDT</a> · <a href=\"https://www.binance.com/en/trade/BTC_USDT?type=spot\">Binance</a> at 1.5 · TP 2 · SL 1\n<a href=\"https://t.me/scanner_bot?startapp=ETHUSDT\">ETHUSDT</a> · <a href=\"https://www.binance.com/en/trade/ETH_USDT?type=spot\">Binance</a> #2 at 1.5 · TP 2 · SL 1\n\n" +
 		"<b>🔴 Trend · 1h · sell</b>\nCheck volume\n<a href=\"https://t.me/scanner_bot?startapp=SOLUSDT\">SOLUSDT</a> · <a href=\"https://www.binance.com/en/trade/SOL_USDT?type=spot\">Binance</a> at 152 by take profit · +3.80% · entry 200 · 2 buys"
-	if got != want {
+	if !slices.Equal(got, []string{want}) {
 		t.Fatalf("alertText() = %q, want %q", got, want)
 	}
 
@@ -47,8 +48,15 @@ func TestAlertTextGroupsEventsByKind(t *testing.T) {
 		many[i] = buy("BTCUSDT", 1)
 	}
 	got = alertText(entry, many, coinRanges{}, testCoins, noFavorites)
-	if len(got) > telegramhtml.MaxLength || !strings.HasSuffix(got, "SL 1\n…message too long") {
-		t.Fatalf("long alertText() ends %q after %d bytes", got[max(0, len(got)-40):], len(got))
+	coins := 0
+	for _, text := range got {
+		if telegramhtml.Length(text) > telegramhtml.MaxLength || !strings.HasPrefix(text, "<b>🟢 Trend · 1h · buy</b>\n") {
+			t.Fatalf("long alertText() message of %d characters starts %q", telegramhtml.Length(text), text[:40])
+		}
+		coins += strings.Count(text, "SL 1")
+	}
+	if len(got) < 2 || coins != len(many) {
+		t.Fatalf("long alertText() = %d messages with %d coins, want several with %d", len(got), coins, len(many))
 	}
 }
 
@@ -60,13 +68,17 @@ func TestAlertTextOrdersEventsByCandle(t *testing.T) {
 	event := func(symbol string, kind TradeEventKind, past time.Time) alert {
 		return alert{instrument: Instrument{Symbol: symbol}, event: TradeEvent{Kind: kind, Close: 1}, past: past}
 	}
-	got := alertText(entry, []alert{
+	texts := alertText(entry, []alert{
 		event("ETHUSDT", TradeSell, backtestHour(3)),
 		event("BTCUSDT", TradeBuy, time.Time{}),
 		event("BTCUSDT", TradeBuy, backtestHour(1)),
 		event("SOLUSDT", TradeBuy, backtestHour(2)),
 		event("BTCUSDT", TradeSell, backtestHour(4)),
 	}, coinRanges{}, testCoins, noFavorites)
+	if len(texts) != 1 {
+		t.Fatalf("alertText() = %d messages, want 1", len(texts))
+	}
+	got := texts[0]
 	var order []string
 	for _, line := range strings.Split(got, "\n") {
 		if strings.HasPrefix(line, "<b>") {
@@ -81,7 +93,8 @@ func TestAlertTextOrdersEventsByCandle(t *testing.T) {
 }
 
 // Each message puts the coins among the recipient's favorites first and
-// stars them, keeping the order of titles; a long summary cuts the others.
+// stars them, keeping the order of titles, also when a long summary goes in
+// several messages.
 func TestMessagesPutFavoritesFirst(t *testing.T) {
 	entry := Entry{Strategy: Strategy{Name: "Trend", Direction: DirectionLong, CoinSource: CoinsAll}, Interval: market.IntervalHour}
 	favorite := Recipient{Favorites: []string{"ETHUSDT", "SOLUSDT"}}.favorite
@@ -99,24 +112,32 @@ func TestMessagesPutFavoritesFirst(t *testing.T) {
 	event := func(symbol string, kind TradeEventKind) alert {
 		return alert{instrument: Instrument{Symbol: symbol}, event: TradeEvent{Kind: kind, Close: 1}}
 	}
-	got := alertText(entry, []alert{event("BTCUSDT", TradeSell), event("ADAUSDT", TradeBuy), event("SOLUSDT", TradeBuy), event("ETHUSDT", TradeSell)}, coinRanges{}, testCoins, favorite)
+	got := strings.Join(alertText(entry, []alert{event("BTCUSDT", TradeSell), event("ADAUSDT", TradeBuy), event("SOLUSDT", TradeBuy), event("ETHUSDT", TradeSell)}, coinRanges{}, testCoins, favorite), "\n\n")
 	if want := []string{"sell", "⭐ETHUSDT", "BTCUSDT", "buy", "⭐SOLUSDT", "ADAUSDT"}; !slices.Equal(lines(got), want) {
 		t.Fatalf("alertText() = %v, want %v\n%s", lines(got), want, got)
 	}
 
 	matching := []Instrument{{Symbol: "BTCUSDT"}, {Symbol: "SOLUSDT"}, {Symbol: "ADAUSDT"}, {Symbol: "ETHUSDT"}}
-	got = summaryText(entry, matching, snapshot{}, coinRanges{}, testCoins, favorite)
+	got = strings.Join(summaryText(entry, matching, snapshot{}, coinRanges{}, testCoins, favorite), "\n\n")
 	if want := []string{"⭐ETHUSDT", "⭐SOLUSDT", "ADAUSDT", "BTCUSDT"}; !slices.Equal(lines(got)[1:], want) {
 		t.Fatalf("summaryText() = %v, want %v\n%s", lines(got), want, got)
 	}
 
 	many := []Instrument{{Symbol: "SOLUSDT"}}
-	for i := range 200 {
+	for i := range 400 {
 		many = append(many, Instrument{Symbol: fmt.Sprintf("A%03dUSDT", i)})
 	}
-	got = summaryText(entry, many, snapshot{}, coinRanges{}, testCoins, favorite)
-	if listed := lines(got); len(got) > telegramhtml.MaxLength || listed[1] != "⭐SOLUSDT" || !strings.HasSuffix(got, " more") {
-		t.Fatalf("long summaryText() lists %v", listed[:2])
+	texts := summaryText(entry, many, snapshot{}, coinRanges{}, testCoins, favorite)
+	var listed []string
+	for _, text := range texts {
+		symbols := lines(text)
+		if telegramhtml.Length(text) > telegramhtml.MaxLength || symbols[0] != "active" {
+			t.Fatalf("long summaryText() message of %d characters lists %v", telegramhtml.Length(text), symbols[:2])
+		}
+		listed = append(listed, symbols[1:]...)
+	}
+	if len(texts) < 2 || len(listed) != len(many) || listed[0] != "⭐SOLUSDT" {
+		t.Fatalf("long summaryText() = %d messages listing %d coins from %v", len(texts), len(listed), listed[:1])
 	}
 }
 
@@ -218,7 +239,7 @@ func TestMonitorHaltsStrategiesOfInactiveCoins(t *testing.T) {
 		if disabling.calls != 1 || service.List()[0].Enabled {
 			t.Fatalf("%s: disable calls %d, entry %+v", item.Name, disabling.calls, service.List()[0])
 		}
-		if sent := <-monitor.sends; sent.telegramID != 7 || sent.text != "<b>⛔ "+item.Name+" · 1h · disabled</b>\nnot an active coin: LUNAUSDT" {
+		if sent := <-monitor.sends; sent.telegramID != 7 || !slices.Equal(sent.texts, []string{"<b>⛔ " + item.Name + " · 1h · disabled</b>\nnot an active coin: LUNAUSDT"}) {
 			t.Fatalf("%s: sent %+v", item.Name, sent)
 		}
 	}
@@ -534,8 +555,8 @@ func TestMonitorCatchesUpMissedCandlesLikeTheBacktest(t *testing.T) {
 			if len(monitor.sends) != 1 {
 				t.Fatalf("%d alerts, want 1", len(monitor.sends))
 			}
-			if sent := <-monitor.sends; sent.text != test.alert {
-				t.Fatalf("alert = %q, want %q", sent.text, test.alert)
+			if sent := <-monitor.sends; !slices.Equal(sent.texts, []string{test.alert}) {
+				t.Fatalf("alert = %q, want %q", sent.texts, test.alert)
 			}
 		})
 	}
@@ -631,7 +652,7 @@ func TestMonitorCatchesUpDeepSpansFromTheFirstWarmCandle(t *testing.T) {
 			}
 			var got []string
 			for len(monitor.sends) > 0 {
-				for _, line := range strings.Split((<-monitor.sends).text, "\n") {
+				for _, line := range strings.Split(strings.Join((<-monitor.sends).texts, "\n"), "\n") {
 					if _, at, ok := strings.Cut(line, " · candle "); ok {
 						got = append(got, at)
 					}

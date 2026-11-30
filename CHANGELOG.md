@@ -1,5 +1,23 @@
 # Changelog
 
+## [9.0.0](https://github.com/Zver64/crypto_scaner/compare/v8.1.1...v9.0.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* the backend requires PUBLIC_URL, TELEGRAM_OIDC_CLIENT_ID, and TELEGRAM_OIDC_CLIENT_SECRET.
+
+### Features
+
+* sign in and out in a browser outside Telegram ([2a2a2a3](https://github.com/Zver64/crypto_scaner/commit/2a2a2a33a0a0af30dfcce3543aac2bcae6f20a6f))
+* sign in from a browser with Telegram OpenID Connect ([15e5026](https://github.com/Zver64/crypto_scaner/commit/15e5026ef47968a9c9c2493f4cf42178b390f9ef))
+
+
+### Bug Fixes
+
+* match the Authorization scheme case-insensitively ([66b2ed4](https://github.com/Zver64/crypto_scaner/commit/66b2ed47ac8937862ec97bfca75445fdf6b42c10))
+* regenerate the API clients from the contract ([2ef08ba](https://github.com/Zver64/crypto_scaner/commit/2ef08baa394c28a0848b3854e60a3109702abd07))
+
 ## [8.1.1](https://github.com/Zver64/crypto_scaner/compare/v8.1.0...v8.1.1) (2026-11-30)
 
 

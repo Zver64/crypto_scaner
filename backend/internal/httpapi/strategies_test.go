@@ -40,7 +40,7 @@ func TestBacktestStrategyIsAdministratorOnlyAndMapsMissingResources(t *testing.T
 		BuyAndHold: new(0.05), DCA: new(0.03),
 	}}
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
-		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Sessions: roleSessions{}, Strategies: strategies,
+		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, Strategies: strategies,
 	}, httpapi.Options{})
 	saved := func(n byte, symbol, rest string) string {
 		return `{"strategy":{"kind":"saved","id":"` + strategyID(n).String() + `"},"symbol":"` + symbol + `"` + rest + `}`
@@ -118,7 +118,7 @@ func TestBacktestStrategyIsAdministratorOnlyAndMapsMissingResources(t *testing.T
 func TestBacktestStrategyDraftPassesTheBodyAndMapsFailures(t *testing.T) {
 	strategies := &backtestStrategies{result: strategy.Backtest{Interval: market.IntervalHour, Symbol: "BTCUSDT", Direction: strategy.DirectionSideways}}
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
-		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Sessions: roleSessions{}, Strategies: strategies,
+		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, Strategies: strategies,
 	}, httpapi.Options{})
 	draft := func(expression, rest string) string {
 		return `{"strategy":{"kind":"draft","rules":{"expression":"` + expression + `","signal":true,"direction":"sideways","exit_expression":"","take_profit_expression":"","stop_loss_expression":"","target_ratio":3,"window":12}},"symbol":"btcusdt"` + rest + `}`
@@ -214,15 +214,11 @@ func (strategies *backtestStrategies) Backtest(_ context.Context, id uuid.UUID, 
 // strategyID is the id of the nth test strategy.
 func strategyID(n byte) uuid.UUID { return uuid.UUID{15: n} }
 
-// roleSessions authenticates the token "admin" as the administrator, "user"
+// roleAuthenticator authenticates the token "admin" as the administrator, "user"
 // as another user, and "program" as the administrator's API token.
-type roleSessions struct{}
+type roleAuthenticator struct{}
 
-func (roleSessions) Exchange(context.Context, string) (auth.IssuedSession, error) {
-	return auth.IssuedSession{}, auth.ErrUnauthenticated
-}
-
-func (roleSessions) Authenticate(_ context.Context, token string) (auth.User, error) {
+func (roleAuthenticator) Authenticate(_ context.Context, token string) (auth.User, error) {
 	switch token {
 	case "admin":
 		return auth.User{ID: 1, TelegramID: 1, Administrator: true}, nil
@@ -233,8 +229,6 @@ func (roleSessions) Authenticate(_ context.Context, token string) (auth.User, er
 	}
 	return auth.User{}, auth.ErrUnauthenticated
 }
-
-func (roleSessions) Revoke(context.Context, string) error { return nil }
 
 // Both endpoints report server execution time, even for empty history.
 func assertBacktestDuration(t *testing.T, response *httptest.ResponseRecorder) {
@@ -271,7 +265,7 @@ func assertProblems(t *testing.T, response *httptest.ResponseRecorder, problems 
 // without kin-openapi's schema and value dumps.
 func TestContractViolationsNameTheirField(t *testing.T) {
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
-		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Sessions: roleSessions{}, Strategies: &backtestStrategies{},
+		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, Strategies: &backtestStrategies{},
 	}, httpapi.Options{})
 	for _, test := range []struct {
 		method, target, body, want string
@@ -306,7 +300,7 @@ func TestStrategyCatalogDescribesIndicatorTypesAsCallsWriteThem(t *testing.T) {
 		pivot.New().Describe(),
 	}}}
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
-		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Sessions: roleSessions{}, Strategies: strategies,
+		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, Strategies: strategies,
 	}, httpapi.Options{})
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/admin/strategy-catalog", nil)
 	request.Header.Set("Authorization", "Bearer admin")

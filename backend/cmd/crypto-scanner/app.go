@@ -191,19 +191,21 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	alertService.OnFavoritesChanged(favoritesChanged)
 
 	sessions := auth.NewSessions(store, authtelegram.New(cfg.TelegramBotToken, cfg.TelegramInitDataMaxAge, authtelegram.Options{}),
-		cfg.AdminTelegramID, cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL, logger, auth.SessionOptions{})
+		cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL, logger, auth.SessionOptions{})
+	apiTokens := auth.NewAPITokens(store, logger, auth.APITokensOptions{})
 	handler, err := httpapi.New(logger, httpapi.Dependencies{
-		Readiness:    store,
-		Analysis:     analysisService,
-		MarketTables: marketTables,
-		History:      store,
-		GridLimits:   gridlimits.New(exchange, binance.NewUsdM(), coinM, store, logger, gridlimits.Options{}),
-		Sessions:     sessions,
-		APITokens:    sessions,
-		Chart:        chartService,
-		LiveCandles:  liveService,
-		Favorites:    favoriteService,
-		Alerts:       alertService,
+		Readiness:     store,
+		Analysis:      analysisService,
+		MarketTables:  marketTables,
+		History:       store,
+		GridLimits:    gridlimits.New(exchange, binance.NewUsdM(), coinM, store, logger, gridlimits.Options{}),
+		Sessions:      sessions,
+		Authenticator: auth.NewAuthenticator(sessions, apiTokens, cfg.AdminTelegramID),
+		APITokens:     apiTokens,
+		Chart:         chartService,
+		LiveCandles:   liveService,
+		Favorites:     favoriteService,
+		Alerts:        alertService,
 
 		ScannerIndicators: scannerIndicators,
 		IndicatorTypes:    indicatorRegistry,

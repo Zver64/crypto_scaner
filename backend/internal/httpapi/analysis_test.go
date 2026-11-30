@@ -432,26 +432,20 @@ type noCoinMPerpetuals struct{}
 
 func (noCoinMPerpetuals) ListCoinMPerpetuals(context.Context) ([]string, error) { return nil, nil }
 
-// analysisSessions accepts only analysisSessionToken.
-type analysisSessions struct{}
+// analysisAuthenticator accepts only analysisSessionToken.
+type analysisAuthenticator struct{}
 
 // noConfiguredColumns is a table without admin-configured indicator columns.
 type noConfiguredColumns struct{}
 
 func (noConfiguredColumns) TableColumns() []markettable.Column { return nil }
 
-func (analysisSessions) Exchange(context.Context, string) (auth.IssuedSession, error) {
-	return auth.IssuedSession{}, auth.ErrUnauthenticated
-}
-
-func (analysisSessions) Authenticate(_ context.Context, token string) (auth.User, error) {
+func (analysisAuthenticator) Authenticate(_ context.Context, token string) (auth.User, error) {
 	if token != analysisSessionToken {
 		return auth.User{}, auth.ErrUnauthenticated
 	}
 	return auth.User{ID: 1, TelegramID: 424242}, nil
 }
-
-func (analysisSessions) Revoke(context.Context, string) error { return nil }
 
 // analysisHTTPStore is what analyses and their tables read.
 type analysisHTTPStore interface {
@@ -475,7 +469,7 @@ func newAnalysisHTTPHandler(store analysisHTTPStore, additionalFactories ...anal
 	if err != nil {
 		panic(err)
 	}
-	return newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{Readiness: readinessStub{marketSync: true}, Analysis: service, MarketTables: tables, Sessions: analysisSessions{}}, httpapi.Options{})
+	return newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{Readiness: readinessStub{marketSync: true}, Analysis: service, MarketTables: tables, Authenticator: analysisAuthenticator{}}, httpapi.Options{})
 }
 
 type httpStore struct {

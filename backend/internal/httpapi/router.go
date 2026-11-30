@@ -62,9 +62,10 @@ type Dependencies struct {
 	MarketTables MarketTables
 	History      CandleHistory
 	GridLimits   GridLimits
-	// Sessions issues session tokens and authenticates HTTP and WebSocket
-	// requests by them.
+	// Sessions issues and revokes session tokens.
 	Sessions Sessions
+	// Authenticator authenticates HTTP and WebSocket requests.
+	Authenticator Authenticator
 	// APITokens serves the administrator's API tokens.
 	APITokens   APITokens
 	Chart       ChartService
@@ -111,7 +112,7 @@ func New(logger *slog.Logger, dependencies Dependencies, options Options) (http.
 	if err := dependencies.check(); err != nil {
 		return nil, err
 	}
-	return newHandler(logger, dependencies, options, requireSession(dependencies.Sessions, logger)), nil
+	return newHandler(logger, dependencies, options, requireSession(dependencies.Authenticator, logger)), nil
 }
 
 func newHandler(logger *slog.Logger, dependencies Dependencies, options Options, authenticate func(http.Handler) http.Handler) http.Handler {
@@ -138,7 +139,7 @@ func newHandler(logger *slog.Logger, dependencies Dependencies, options Options,
 	if err := registerSecuredOperations(router, spec, authenticate, defaultJSONContentType(limitRequestBody(validator(operations)))); err != nil {
 		panic(fmt.Sprintf("route OpenAPI contract: %v", err))
 	}
-	router.Handle("GET /api/v1/live/candles", newLiveCandleHandler(dependencies.Sessions, dependencies.LiveCandles, dependencies.Chart, logger))
+	router.Handle("GET /api/v1/live/candles", newLiveCandleHandler(dependencies.Authenticator, dependencies.LiveCandles, dependencies.Chart, logger))
 	if options.APIDocsEnabled {
 		registerDocs(router)
 	}

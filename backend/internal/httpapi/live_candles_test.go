@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -45,13 +44,9 @@ func TestSameWebSocketOrigin(t *testing.T) {
 	}
 }
 
-type liveTestSessions struct{}
+type liveTestAuthenticator struct{}
 
-func (liveTestSessions) Exchange(context.Context, string) (auth.IssuedSession, error) {
-	return auth.IssuedSession{}, errors.New("unused")
-}
-
-func (liveTestSessions) Authenticate(_ context.Context, token string) (auth.User, error) {
+func (liveTestAuthenticator) Authenticate(_ context.Context, token string) (auth.User, error) {
 	switch token {
 	case "valid":
 		return auth.User{ID: 1}, nil
@@ -60,8 +55,6 @@ func (liveTestSessions) Authenticate(_ context.Context, token string) (auth.User
 	}
 	return auth.User{}, auth.ErrUnauthenticated
 }
-
-func (liveTestSessions) Revoke(context.Context, string) error { return nil }
 
 type liveTestService struct{}
 
@@ -76,7 +69,7 @@ func (liveTestService) RemoveClient(string)           {}
 // protocol, so no unauthenticated or API token socket is ever upgraded.
 func TestLiveCandleHandshakeAuthenticatesSession(t *testing.T) {
 	charts := newTestChartService(t, newChartHistoryStub())
-	server := httptest.NewServer(newLiveCandleHandler(liveTestSessions{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)))
+	server := httptest.NewServer(newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)))
 	defer server.Close()
 	url := "ws" + strings.TrimPrefix(server.URL, "http")
 	tests := []struct {
@@ -127,7 +120,7 @@ func TestLiveCandleHandshakeEnforcesConnectionLimits(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			handler := newLiveCandleHandler(liveTestSessions{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)).(*liveCandleHandler)
+			handler := newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)).(*liveCandleHandler)
 			handler.connections = test.connections
 			if test.user > 0 {
 				handler.userConnections[1] = test.user

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"crypto-scanner/internal/platform/backoff"
@@ -52,10 +51,10 @@ type NewSession struct {
 	AbsoluteExpiresAt time.Time
 }
 
-// SessionStore persists sessions by token hash.
+// SessionStore persists sessions by token hash and finds the users that
+// sessions are issued for.
 type SessionStore interface {
 	UserStore
-	APITokenStore
 	// CreateSession stores a session and keeps at most MaxSessionsPerUser
 	// sessions of its user.
 	CreateSession(context.Context, NewSession) error
@@ -80,27 +79,24 @@ type SessionOptions struct {
 }
 
 // Sessions exchanges verified Telegram init data for opaque session tokens and
-// authenticates requests by them. Tokens expire after idleTTL without use and
+// finds the users of those tokens. Tokens expire after idleTTL without use and
 // after absoluteTTL in any case.
 type Sessions struct {
-	store           SessionStore
-	verifier        InitDataVerifier
-	administratorID int64
-	idleTTL         time.Duration
-	absoluteTTL     time.Duration
-	logger          *slog.Logger
-	now             func() time.Time
+	store       SessionStore
+	verifier    InitDataVerifier
+	idleTTL     time.Duration
+	absoluteTTL time.Duration
+	logger      *slog.Logger
+	now         func() time.Time
 }
 
-// NewSessions creates the session service. administratorID is the Telegram ID
-// of the scanner administrator; zero options use the system clock.
-func NewSessions(store SessionStore, verifier InitDataVerifier, administratorID int64, idleTTL, absoluteTTL time.Duration, logger *slog.Logger, options SessionOptions) *Sessions {
+// NewSessions creates the session service; zero options use the system clock.
+func NewSessions(store SessionStore, verifier InitDataVerifier, idleTTL, absoluteTTL time.Duration, logger *slog.Logger, options SessionOptions) *Sessions {
 	now := options.Now
 	if now == nil {
 		now = time.Now
 	}
-	return &Sessions{store: store, verifier: verifier, administratorID: administratorID, idleTTL: idleTTL, absoluteTTL: absoluteTTL,
-		logger: logger.With("module", "auth"), now: now}
+	return &Sessions{store: store, verifier: verifier, idleTTL: idleTTL, absoluteTTL: absoluteTTL, logger: logger.With("module", "auth"), now: now}
 }
 
 // Exchange verifies init data and issues a session for its application user.
@@ -134,14 +130,10 @@ func (sessions *Sessions) Exchange(ctx context.Context, rawInitData string) (Iss
 	return IssuedSession{Token: token, ExpiresAt: absolute}, nil
 }
 
-// Authenticate returns the user of a live session and extends its idle
-// expiry, or the user of an API token (APITokenPrefix). It fails with
-// ErrUnauthenticated, also once the user or the API token is deleted.
-func (sessions *Sessions) Authenticate(ctx context.Context, token string) (User, error) {
+// authenticate returns the user of a live session and extends its idle
+// expiry. It fails with ErrUnauthenticated, also once the user is deleted.
+func (sessions *Sessions) authenticate(ctx context.Context, token string) (User, error) {
 	if !wellFormedToken(token) {
-		if secret, ok := strings.CutPrefix(token, APITokenPrefix); ok && wellFormedToken(secret) {
-			return sessions.authenticateAPIToken(ctx, token)
-		}
 		return User{}, ErrUnauthenticated
 	}
 	tokenHash := hashToken(token)
@@ -161,12 +153,7 @@ func (sessions *Sessions) Authenticate(ctx context.Context, token string) (User,
 			return User{}, fmt.Errorf("extend session: %w", err)
 		}
 	}
-	return sessions.withRole(session.User), nil
-}
-
-func (sessions *Sessions) withRole(user User) User {
-	user.Administrator = user.TelegramID == sessions.administratorID
-	return user
+	return session.User, nil
 }
 
 // Revoke deletes the session of a token; unknown tokens are ignored.

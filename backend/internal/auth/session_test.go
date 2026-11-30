@@ -43,8 +43,8 @@ func TestSessionsAuthenticateExpiry(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			store := &sessionStoreFake{session: Session{User: User{ID: 1}, IdleExpiresAt: test.idle, AbsoluteExpiresAt: test.absolute}}
-			sessions := NewSessions(store, nil, 0, time.Hour, 24*time.Hour, slog.New(slog.DiscardHandler), SessionOptions{Now: func() time.Time { return now }})
-			_, err := sessions.Authenticate(t.Context(), strings.Repeat("A", 43))
+			sessions := NewSessions(store, nil, time.Hour, 24*time.Hour, slog.New(slog.DiscardHandler), SessionOptions{Now: func() time.Time { return now }})
+			_, err := sessions.authenticate(t.Context(), strings.Repeat("A", 43))
 			if !errors.Is(err, test.wantErr) || !store.extended.Equal(test.wantExtended) {
 				t.Fatalf("Authenticate() error = %v, extended to %v; want %v, %v", err, store.extended, test.wantErr, test.wantExtended)
 			}

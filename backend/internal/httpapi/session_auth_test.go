@@ -32,13 +32,27 @@ func (initDataStub) Verify(raw string) (int64, error) {
 
 var fixtureNow = time.Date(2026, time.August, 5, 4, 10, 0, 0, time.UTC)
 
-func newTestSessions(store *memorySessionStore) *auth.Sessions {
-	return auth.NewSessions(store, initDataStub{},
-		0, time.Hour, 24*time.Hour, logging.New(io.Discard, "error", logging.Options{}), auth.SessionOptions{Now: func() time.Time { return fixtureNow }})
+// testAuth is the authentication of the API over a store, on the clock
+// fixtureNow.
+type testAuth struct {
+	sessions      *auth.Sessions
+	apiTokens     *auth.APITokens
+	authenticator *auth.Authenticator
 }
 
-func newSessionHandler(sessions httpapi.Sessions) http.Handler {
-	return newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{Readiness: readinessStub{}, Sessions: sessions}, httpapi.Options{})
+func newTestAuth(store *memorySessionStore, administratorTelegramID int64) testAuth {
+	logger := logging.New(io.Discard, "error", logging.Options{})
+	now := func() time.Time { return fixtureNow }
+	sessions := auth.NewSessions(store, initDataStub{}, time.Hour, 24*time.Hour, logger, auth.SessionOptions{Now: now})
+	apiTokens := auth.NewAPITokens(store, logger, auth.APITokensOptions{Now: now})
+	return testAuth{sessions: sessions, apiTokens: apiTokens, authenticator: auth.NewAuthenticator(sessions, apiTokens, administratorTelegramID)}
+}
+
+// handler builds the API with this authentication.
+func (testAuth testAuth) handler() http.Handler {
+	return newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
+		Readiness: readinessStub{}, Sessions: testAuth.sessions, Authenticator: testAuth.authenticator, APITokens: testAuth.apiTokens,
+	}, httpapi.Options{})
 }
 
 func exchange(handler http.Handler, authorization string) *httptest.ResponseRecorder {
@@ -59,9 +73,9 @@ func TestExchangedSessionReachesProtectedHandler(t *testing.T) {
 		}
 		return want, nil
 	}}
-	sessions := newTestSessions(store)
+	testAuth := newTestAuth(store, 0)
 
-	exchanged := exchange(newSessionHandler(sessions), "tma "+validInitData)
+	exchanged := exchange(testAuth.handler(), "tma "+validInitData)
 	if exchanged.Code != http.StatusCreated {
 		t.Fatalf("exchange status = %d, body = %s", exchanged.Code, exchanged.Body.String())
 	}
@@ -77,7 +91,7 @@ func TestExchangedSessionReachesProtectedHandler(t *testing.T) {
 		}
 	}
 
-	handler := httpapi.RequireSession(sessions, logging.New(io.Discard, "error", logging.Options{}))(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+	handler := httpapi.RequireSession(testAuth.authenticator, logging.New(io.Discard, "error", logging.Options{}))(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		got, ok := httpapi.UserFromContext(request.Context())
 		if !ok || got != want {
 			t.Fatalf("authenticated user = %#v, %t; want %#v, true", got, ok, want)
@@ -114,7 +128,7 @@ func TestInvalidTelegramCredentialsAreUnauthenticated(t *testing.T) {
 				return auth.User{}, nil
 			}}
 
-			response := exchange(newSessionHandler(newTestSessions(store)), test.authorization)
+			response := exchange(newTestAuth(store, 0).handler(), test.authorization)
 
 			assertErrorResponse(t, response, http.StatusUnauthorized, "unauthenticated")
 			if len(store.sessions) != 0 {
@@ -144,7 +158,7 @@ func TestTelegramUserMustExistInTheStore(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := &memorySessionStore{find: func(context.Context, int64) (auth.User, error) { return test.storeReply, test.storeError }}
 
-			response := exchange(newSessionHandler(newTestSessions(store)), "tma "+validInitData)
+			response := exchange(newTestAuth(store, 0).handler(), "tma "+validInitData)
 
 			assertErrorResponse(t, response, test.wantStatus, test.wantCode)
 			if strings.Contains(response.Body.String(), "secret detail") {
@@ -159,7 +173,7 @@ func TestAuthenticationErrorCarriesTheRequestIDWithoutExposingCredentials(t *tes
 		t.Fatal("user store called for an unknown session")
 		return auth.User{}, nil
 	}}
-	middleware := httpapi.RequireSession(newTestSessions(store), logging.New(io.Discard, "error", logging.Options{}))
+	middleware := httpapi.RequireSession(newTestAuth(store, 0).authenticator, logging.New(io.Discard, "error", logging.Options{}))
 	handler := middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("protected handler was reached")
 	}))

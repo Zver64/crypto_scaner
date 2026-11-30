@@ -34,7 +34,7 @@ func TestSignalOutcomeResponseKeepsNeutralAndUnevaluatedDistinct(t *testing.T) {
 		},
 	}
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
-		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Sessions: roleSessions{}, Strategies: &backtestStrategies{result: result},
+		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, Strategies: &backtestStrategies{result: result},
 	}, httpapi.Options{})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/admin/strategy-backtests", strings.NewReader(`{"strategy":{"kind":"saved","id":"`+strategyID(1).String()+`"},"symbol":"BTCUSDT"}`))
 	request.Header.Set("Content-Type", "application/json")

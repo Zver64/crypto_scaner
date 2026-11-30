@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -13,17 +12,13 @@ import (
 	"time"
 
 	"crypto-scanner/internal/auth"
-	"crypto-scanner/internal/httpapi"
-	"crypto-scanner/internal/platform/logging"
 )
 
 const administratorTelegramID = 424242
 
-func newAPITokenHandler(store *memorySessionStore) (http.Handler, *auth.Sessions) {
-	logger := logging.New(io.Discard, "error", logging.Options{})
-	sessions := auth.NewSessions(store, initDataStub{},
-		administratorTelegramID, time.Hour, 24*time.Hour, logger, auth.SessionOptions{Now: func() time.Time { return fixtureNow }})
-	return newTestHandler(logger, httpapi.Dependencies{Readiness: readinessStub{}, Sessions: sessions, APITokens: sessions}, httpapi.Options{}), sessions
+func newAPITokenHandler(store *memorySessionStore) (http.Handler, *auth.APITokens) {
+	testAuth := newTestAuth(store, administratorTelegramID)
+	return testAuth.handler(), testAuth.apiTokens
 }
 
 func call(t *testing.T, handler http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
@@ -105,8 +100,8 @@ func TestAPITokenAuthenticatesAsItsAdministratorUntilDeleted(t *testing.T) {
 func TestAPITokenOfAnotherUserIsNotAnAdministrator(t *testing.T) {
 	user := auth.User{ID: 8, TelegramID: 515151, Username: "bob"}
 	store := &memorySessionStore{users: map[int64]auth.User{user.ID: user}}
-	handler, sessions := newAPITokenHandler(store)
-	issued, err := sessions.CreateAPIToken(context.Background(), user.ID, "bot")
+	handler, apiTokens := newAPITokenHandler(store)
+	issued, err := apiTokens.CreateAPIToken(context.Background(), user.ID, "bot")
 	if err != nil {
 		t.Fatalf("CreateAPIToken() error = %v", err)
 	}
@@ -122,8 +117,8 @@ func TestAPITokenOfAnotherUserIsNotAnAdministrator(t *testing.T) {
 func TestAPITokenAuthenticatesWhenItsLastUseCannotBeRecorded(t *testing.T) {
 	administrator := auth.User{ID: 7, TelegramID: administratorTelegramID}
 	store := &memorySessionStore{users: map[int64]auth.User{administrator.ID: administrator}, touchErr: errors.New("database is read-only")}
-	handler, sessions := newAPITokenHandler(store)
-	issued, err := sessions.CreateAPIToken(context.Background(), administrator.ID, "cli")
+	handler, apiTokens := newAPITokenHandler(store)
+	issued, err := apiTokens.CreateAPIToken(context.Background(), administrator.ID, "cli")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,14 +131,14 @@ func TestAPITokenAuthenticatesWhenItsLastUseCannotBeRecorded(t *testing.T) {
 func TestCreateAPITokenTrimsTheNameAndRejectsABlankOne(t *testing.T) {
 	administrator := auth.User{ID: 7, TelegramID: administratorTelegramID}
 	store := &memorySessionStore{find: func(context.Context, int64) (auth.User, error) { return administrator, nil }}
-	handler, sessions := newAPITokenHandler(store)
+	handler, apiTokens := newAPITokenHandler(store)
 	var session struct {
 		Token string `json:"token"`
 	}
 	if exchanged := exchange(handler, "tma "+validInitData); json.Unmarshal(exchanged.Body.Bytes(), &session) != nil || session.Token == "" {
 		t.Fatalf("exchange = %d %s", exchanged.Code, exchanged.Body.String())
 	}
-	issued, err := sessions.CreateAPIToken(context.Background(), administrator.ID, " cli\t")
+	issued, err := apiTokens.CreateAPIToken(context.Background(), administrator.ID, " cli\t")
 	if err != nil || issued.Name != "cli" {
 		t.Fatalf("CreateAPIToken() = %q, %v; want the trimmed name", issued.Name, err)
 	}

@@ -10,14 +10,17 @@ import (
 	"crypto-scanner/internal/auth"
 )
 
-// Sessions exchanges Telegram init data for session tokens and authenticates
-// HTTP and WebSocket requests by them. Exchange fails with
-// auth.ErrUnauthenticated or auth.ErrAccessDenied, Authenticate with
-// auth.ErrUnauthenticated.
+// Sessions exchanges Telegram init data for session tokens and revokes them.
+// Exchange fails with auth.ErrUnauthenticated or auth.ErrAccessDenied.
 type Sessions interface {
 	Exchange(ctx context.Context, rawInitData string) (auth.IssuedSession, error)
-	Authenticate(ctx context.Context, token string) (auth.User, error)
 	Revoke(ctx context.Context, token string) error
+}
+
+// Authenticator finds the user of the session or API token of an HTTP or
+// WebSocket request. It fails with auth.ErrUnauthenticated.
+type Authenticator interface {
+	Authenticate(ctx context.Context, token string) (auth.User, error)
 }
 
 type userContextKey struct{}
@@ -45,7 +48,7 @@ const (
 )
 
 // requireSession protects handlers with "Authorization: Bearer <session token>".
-func requireSession(sessions Sessions, logger *slog.Logger) func(http.Handler) http.Handler {
+func requireSession(authenticator Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 			token, ok := authorizationCredential(request.Header.Get("Authorization"), "Bearer")
@@ -53,7 +56,7 @@ func requireSession(sessions Sessions, logger *slog.Logger) func(http.Handler) h
 				writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
 				return
 			}
-			user, err := sessions.Authenticate(request.Context(), token)
+			user, err := authenticator.Authenticate(request.Context(), token)
 			if err != nil {
 				writeAuthenticationError(response, request, logger, err)
 				return
@@ -65,7 +68,7 @@ func requireSession(sessions Sessions, logger *slog.Logger) func(http.Handler) h
 	}
 }
 
-// writeAuthenticationError answers a request whose token Sessions.Authenticate
+// writeAuthenticationError answers a request whose token Authenticator.Authenticate
 // rejected: 401 for an invalid token, 500 for any other failure, which is
 // logged.
 func writeAuthenticationError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {

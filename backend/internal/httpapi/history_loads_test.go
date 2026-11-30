@@ -22,7 +22,7 @@ func TestCandleHistoryLoadsStartAJobAndReportIt(t *testing.T) {
 	oldest := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	loads := &historyLoads{}
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
-		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Sessions: roleSessions{}, HistoryLoads: loads,
+		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, HistoryLoads: loads,
 	}, httpapi.Options{})
 	serve := func(method, token, body string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(method, "/api/v1/admin/candle-history-loads", strings.NewReader(body))

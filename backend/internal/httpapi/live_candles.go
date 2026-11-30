@@ -57,11 +57,11 @@ type LiveCandles interface {
 }
 
 type liveCandleHandler struct {
-	sessions Sessions
-	service  LiveCandles
-	charts   ChartService
-	logger   *slog.Logger
-	upgrader websocket.Upgrader
+	authenticator Authenticator
+	service       LiveCandles
+	charts        ChartService
+	logger        *slog.Logger
+	upgrader      websocket.Upgrader
 	// connectionsMu guards connections and userConnections, the slots
 	// reserved before an upgrade and released when its handler returns.
 	connectionsMu   sync.Mutex
@@ -69,8 +69,8 @@ type liveCandleHandler struct {
 	userConnections map[int64]int
 }
 
-func newLiveCandleHandler(sessions Sessions, service LiveCandles, charts ChartService, logger *slog.Logger) http.Handler {
-	handler := &liveCandleHandler{sessions: sessions, service: service, charts: charts, logger: logger, userConnections: make(map[int64]int)}
+func newLiveCandleHandler(authenticator Authenticator, service LiveCandles, charts ChartService, logger *slog.Logger) http.Handler {
+	handler := &liveCandleHandler{authenticator: authenticator, service: service, charts: charts, logger: logger, userConnections: make(map[int64]int)}
 	// Chart snapshots are large, repetitive JSON; compressing them saves round
 	// trips on high-latency links, where TCP slow start dominates delivery.
 	handler.upgrader = websocket.Upgrader{HandshakeTimeout: 5 * time.Second, CheckOrigin: sameWebSocketOrigin, EnableCompression: true, Subprotocols: []string{liveCandleProtocol}}
@@ -218,7 +218,7 @@ func liveCandleToken(request *http.Request) (string, bool) {
 // authenticate returns the user of a session token; it fails with
 // errSessionRequired for an API token.
 func (handler *liveCandleHandler) authenticate(ctx context.Context, token string) (auth.User, error) {
-	user, err := handler.sessions.Authenticate(ctx, token)
+	user, err := handler.authenticator.Authenticate(ctx, token)
 	if err == nil && user.APIToken {
 		return auth.User{}, errSessionRequired
 	}

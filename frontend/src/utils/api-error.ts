@@ -69,6 +69,14 @@ export function describeQueryError(error: ApiError): string {
 	});
 }
 
+// The message of a failed browser sign-in, which the backend reports in the
+// `auth_error` search parameter of its redirect.
+export function describeSignInError(search: string): string | undefined {
+	return new URLSearchParams(search).get("auth_error") === "access_denied"
+		? queryErrorMessages.access_denied
+		: undefined;
+}
+
 // The error of a query whose response failed validation.
 export function unexpectedApiError(): ApiError {
 	return new Error(unexpectedErrorMessage);

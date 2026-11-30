@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+
 import babel from "@rolldown/plugin-babel";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
@@ -33,20 +34,10 @@ const config = defineConfig(({ mode }) => {
 			viteReact(),
 			babel({ presets: [reactCompilerPreset()] }),
 			qrcode(),
-			mode === "development" && {
-				name: "telegram-development-init-data",
-				transformIndexHtml() {
-					return [
-						{
-							children: `window.location.hash = ${JSON.stringify(`tgWebAppData=${encodeURIComponent(env.TELEGRAM_DEV_INIT_DATA.trim())}`)};`,
-							injectTo: "head-prepend",
-							tag: "script",
-						},
-					];
-				},
-			},
 		],
 		server: {
+			// The ngrok tunnel of the development bot reaches Vite on its domain.
+			allowedHosts: [".ngrok-free.dev"],
 			proxy: {
 				"/api": {
 					target: apiTarget,

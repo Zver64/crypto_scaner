@@ -1,21 +1,24 @@
 import { AppShell, Group, Text } from "@mantine/core";
 import { Outlet, useMatches } from "@tanstack/react-router";
 
-import { useGetReadiness } from "@/api/generated/api";
+import { useGetCurrentUser, useGetReadiness } from "@/api/generated/api";
 import { AppName } from "@/app/app-name";
-import { OpenInTelegram } from "@/app/open-in-telegram";
 import { ReadinessBadge } from "@/app/readiness-badge";
+import { SignIn } from "@/app/sign-in";
+import { SignOutButton } from "@/app/sign-out-button";
 import type { ReadinessStatus } from "@/app/types";
 import { headerContentHeight } from "@/components/page-viewport";
+import { ShellContentCenter } from "@/components/shell-content-center";
 import { FavoritesProvider } from "@/features/favorites/favorites-provider";
-import { useAdministrator } from "@/features/settings/use-administrator";
+import { describeQueryError } from "@/utils/api-error";
 import { getAppVersion } from "@/utils/app-version";
 import { BusinessRequestContext } from "@/utils/business-request-context";
 import { getBusinessRequestPermission } from "@/utils/business-request-permission";
-import { useTelegramMiniApp } from "@/utils/telegram";
+import { insideTelegram, useTelegramMiniApp } from "@/utils/telegram";
 
 export function MiniAppShell() {
-	const { webApp } = useTelegramMiniApp();
+	useTelegramMiniApp();
+	const telegram = insideTelegram();
 	const appVersion = getAppVersion(import.meta.env.VITE_APP_VERSION);
 	// Retries ride out a slow first check. A later failed check only changes the
 	// badge: the backend has been ready once (data is kept on refetch errors),
@@ -27,12 +30,22 @@ export function MiniAppShell() {
 	const pageTitle = useMatches({
 		select: (matches) => matches.at(-1)?.context.pageTitle,
 	});
+	// Outside Telegram the current user tells whether the session cookie signs
+	// the browser in; a 401 is final, so it is not retried.
+	const currentUser = useGetCurrentUser({
+		query: {
+			enabled: backendReady,
+			retry: (failureCount, error) => error.status !== 401 && failureCount < 3,
+			staleTime: Number.POSITIVE_INFINITY,
+		},
+	});
 	const permission = getBusinessRequestPermission({
 		backendReady,
-		isProduction: import.meta.env.PROD,
-		telegramInitData: webApp?.initData,
+		insideTelegram: telegram,
+		currentUserLoaded: currentUser.isSuccess,
+		currentUserErrorStatus: currentUser.error?.status,
 	});
-	const administrator = useAdministrator(permission.allowed);
+	const administrator = currentUser.data?.data.administrator === true;
 	const readinessStatus: ReadinessStatus = readiness.isPending
 		? "checking"
 		: readiness.isError
@@ -63,7 +76,10 @@ export function MiniAppShell() {
 								{pageTitle}
 							</Text>
 						) : null}
-						<ReadinessBadge status={readinessStatus} />
+						<Group gap="xs">
+							{!telegram && permission.authenticated ? <SignOutButton /> : null}
+							<ReadinessBadge status={readinessStatus} />
+						</Group>
 					</Group>
 				</AppShell.Header>
 				<AppShell.Main>
@@ -71,9 +87,13 @@ export function MiniAppShell() {
 						<FavoritesProvider enabled={permission.allowed}>
 							<Outlet />
 						</FavoritesProvider>
-					) : (
-						<OpenInTelegram />
-					)}
+					) : permission.signInRequired ? (
+						<SignIn />
+					) : currentUser.isError ? (
+						<ShellContentCenter>
+							<Text>{describeQueryError(currentUser.error)}</Text>
+						</ShellContentCenter>
+					) : null}
 				</AppShell.Main>
 			</AppShell>
 		</BusinessRequestContext>

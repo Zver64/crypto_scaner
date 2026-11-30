@@ -6,7 +6,8 @@ import type {
 } from "@/api/generated/models";
 
 // The backend authenticates the WebSocket handshake by the session token
-// offered after this subprotocol, and selects only this one.
+// offered after this subprotocol, or by the session cookie when the subprotocol
+// comes alone, and selects only this one.
 const liveCandleProtocol = "crypto-scanner.live.v1";
 
 export type LiveCandleConnection = "connecting" | "connected" | "disconnected";
@@ -19,6 +20,7 @@ export interface LiveCandleSubscription {
 }
 
 interface LiveCandlesClientOptions {
+	// Resolves undefined in a browser, which the session cookie authenticates.
 	getToken(): Promise<string | undefined>;
 	// Forgets a token the server rejected, so the reconnect gets a new one.
 	invalidateToken(token: string): void;
@@ -105,18 +107,24 @@ export class LiveCandlesClient {
 		if (this.stopped) return;
 		const generation = ++this.generation;
 		this.options.onConnectionChange("connecting");
-		const token = await this.options.getToken().catch(() => undefined);
-		if (generation !== this.generation || this.stopped) return;
-		if (!token) {
-			this.reconnect();
+		let token: string | undefined;
+		try {
+			token = await this.options.getToken();
+		} catch {
+			if (generation === this.generation && !this.stopped) this.reconnect();
 			return;
 		}
+		if (generation !== this.generation || this.stopped) return;
 		let socket: WebSocket;
 		try {
-			socket = new WebSocket(liveWebSocketURL(), [liveCandleProtocol, token]);
+			// Without a token (a browser) the session cookie authenticates.
+			socket = new WebSocket(
+				liveWebSocketURL(),
+				token ? [liveCandleProtocol, token] : [liveCandleProtocol],
+			);
 		} catch {
 			// A token that is not a valid subprotocol can never authenticate.
-			this.options.invalidateToken(token);
+			if (token) this.options.invalidateToken(token);
 			this.handshakeFailed(generation);
 			return;
 		}
@@ -134,7 +142,11 @@ export class LiveCandlesClient {
 			if (this.socket !== socket || this.stopped) return;
 			const message = parseLiveMessage(event.data);
 			if (!message) return;
-			if (message.type === "error" && message.code === "unauthenticated") {
+			if (
+				token &&
+				message.type === "error" &&
+				message.code === "unauthenticated"
+			) {
 				this.options.invalidateToken(token);
 			}
 			this.options.onMessage(message);

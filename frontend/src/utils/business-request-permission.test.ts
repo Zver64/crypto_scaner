@@ -3,33 +3,66 @@ import { describe, expect, it } from "vitest";
 import { getBusinessRequestPermission } from "@/utils/business-request-permission";
 
 describe("getBusinessRequestPermission", () => {
-	it("blocks production requests without signed Telegram init data", () => {
+	it("signs in inside Telegram without waiting for the current user", () => {
 		expect(
 			getBusinessRequestPermission({
 				backendReady: true,
-				isProduction: true,
-				telegramInitData: "  ",
+				insideTelegram: true,
+				currentUserLoaded: false,
+				currentUserErrorStatus: 401,
 			}),
-		).toEqual({ allowed: false, authenticated: false, backendReady: true });
+		).toEqual({
+			allowed: true,
+			authenticated: true,
+			backendReady: true,
+			signInRequired: false,
+		});
 	});
 
-	it("allows an ordinary development browser when the backend is ready", () => {
+	it("signs a browser in once its session gets the current user", () => {
 		expect(
 			getBusinessRequestPermission({
 				backendReady: true,
-				isProduction: false,
-				telegramInitData: undefined,
+				insideTelegram: false,
+				currentUserLoaded: true,
+				currentUserErrorStatus: undefined,
 			}),
-		).toEqual({ allowed: true, authenticated: true, backendReady: true });
+		).toEqual({
+			allowed: true,
+			authenticated: true,
+			backendReady: true,
+			signInRequired: false,
+		});
 	});
 
-	it("blocks authenticated requests while the backend is unavailable", () => {
+	it("requires a browser to sign in only when the current user answers 401", () => {
+		const browser = {
+			backendReady: true,
+			insideTelegram: false,
+			currentUserLoaded: false,
+		};
+		expect(
+			getBusinessRequestPermission({
+				...browser,
+				currentUserErrorStatus: 401,
+			}),
+		).toMatchObject({ allowed: false, signInRequired: true });
+		expect(
+			getBusinessRequestPermission({
+				...browser,
+				currentUserErrorStatus: 500,
+			}),
+		).toMatchObject({ allowed: false, signInRequired: false });
+	});
+
+	it("blocks requests while the backend is unavailable", () => {
 		expect(
 			getBusinessRequestPermission({
 				backendReady: false,
-				isProduction: true,
-				telegramInitData: "query_id=signed",
+				insideTelegram: true,
+				currentUserLoaded: false,
+				currentUserErrorStatus: undefined,
 			}),
-		).toEqual({ allowed: false, authenticated: true, backendReady: false });
+		).toMatchObject({ allowed: false, authenticated: true });
 	});
 });

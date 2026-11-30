@@ -53,3 +53,24 @@ it("shares one exchange between concurrent calls for the same account", async ()
 	]);
 	expect(setItem).toHaveBeenCalledOnce();
 });
+
+it("sends a browser request as is and returns its 401 without an exchange", async () => {
+	vi.resetModules();
+	vi.stubGlobal("window", {
+		sessionStorage: {
+			getItem: () => null,
+			setItem: () => {},
+			removeItem: () => {},
+		},
+	});
+	const fetchMock = vi
+		.fn<typeof fetch>()
+		.mockResolvedValue(new Response(null, { status: 401 }));
+	vi.stubGlobal("fetch", fetchMock);
+	const { fetchWithSession } = await import("@/api/session");
+	const options = { method: "DELETE" };
+	const response = await fetchWithSession("/api/v1/auth/session", options);
+	expect(response.status).toBe(401);
+	expect(fetchMock).toHaveBeenCalledOnce();
+	expect(fetchMock).toHaveBeenCalledWith("/api/v1/auth/session", options);
+});

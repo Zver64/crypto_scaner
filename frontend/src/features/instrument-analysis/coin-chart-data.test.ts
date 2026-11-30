@@ -35,6 +35,8 @@ vi.mock("@/api/session", () => ({
 	invalidateSessionToken: () => {},
 }));
 
+const checkSession = async () => undefined;
+
 class FakeSocket {
 	static OPEN = 1;
 	static current: FakeSocket | undefined;
@@ -122,7 +124,7 @@ it("renders backend snapshots, merges current-candle tails, and extends the rang
 	vi.stubGlobal("WebSocket", FakeSocket);
 	const fetch = vi.fn<typeof globalThis.fetch>();
 	vi.stubGlobal("fetch", fetch);
-	const source = createCoinChartData("btcusdt");
+	const source = createCoinChartData("btcusdt", checkSession);
 	source.setCatalogs(rsiCatalogs);
 	try {
 		source.show("1h");
@@ -197,7 +199,7 @@ it("streams only the interval on screen and keeps the last chart of others as st
 		Telegram: { WebApp: { initData: "signed-data" } },
 	});
 	vi.stubGlobal("WebSocket", FakeSocket);
-	const source = createCoinChartData("btcusdt");
+	const source = createCoinChartData("btcusdt", checkSession);
 	source.setCatalogs(rsiCatalogs);
 	try {
 		source.show("1h");
@@ -245,8 +247,10 @@ it("streams Bitcoin for comparison only while enabled, with the interval and ran
 		Telegram: { WebApp: { initData: "signed-data" } },
 	});
 	vi.stubGlobal("WebSocket", FakeSocket);
-	expect(createCoinChartData("btcusdt").comparison).toBeUndefined();
-	const source = createCoinChartData("ethusdt");
+	expect(
+		createCoinChartData("btcusdt", checkSession).comparison,
+	).toBeUndefined();
+	const source = createCoinChartData("ethusdt", checkSession);
 	source.setCatalogs(rsiCatalogs);
 	const comparison = source.comparison;
 	if (!comparison) throw new Error("Missing comparison");
@@ -328,7 +332,7 @@ it("streams the current price for the page without a chart or catalogs, and adds
 	vi.stubGlobal("WebSocket", FakeSocket);
 	// The page starts the source although the chart, which selects the
 	// interval, is not shown and the catalogs have not loaded.
-	const source = createCoinChartData("ethusdt");
+	const source = createCoinChartData("ethusdt", checkSession);
 	try {
 		source.start();
 		await vi.waitFor(() => expect(FakeSocket.current).toBeDefined());

@@ -16,8 +16,9 @@ let pending: Promise<string | undefined> | undefined;
 
 /**
  * Returns the session token, exchanging Telegram init data for one when none
- * is held. Resolves undefined outside Telegram and rejects with the API error
- * of a failed exchange.
+ * is held. Resolves undefined outside Telegram, where the browser's session
+ * cookie authenticates instead, and rejects with the API error of a failed
+ * exchange.
  */
 export function getSessionToken(): Promise<string | undefined> {
 	// Telegram Web can reopen the app for another account in the same tab.
@@ -43,7 +44,8 @@ function forgetSession(): void {
 
 /**
  * Sends a request with the session token and retries once with a new session
- * when the backend rejects the token.
+ * when the backend rejects the token. Outside Telegram it sends the request as
+ * is, with the session cookie, and returns a 401 to the caller.
  */
 export async function fetchWithSession(
 	url: string,

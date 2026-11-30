@@ -3,9 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "npm run generate:dev-init-data",
     "dev": "vite dev --port 3000",
-    "generate:dev-init-data": "node scripts/generate-dev-init-data.mjs",
+    "tunnel": "node --env-file=../.env scripts/tunnel.mjs",
     "generate-api": "orval --config orval.config.ts",
     "generate-routes": "tsr generate",
     "build": "vite build",
@@ -51,7 +50,6 @@
     "@tanstack/devtools-vite": "^0.8.3",
     "@tanstack/router-cli": "^1.132.0",
     "@tanstack/router-plugin": "^1.168.24",
-    "@tma.js/init-data-node": "^2.0.8",
     "@types/babel__core": "^7.20.5",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",

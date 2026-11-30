@@ -2,6 +2,7 @@ import { notifications } from "@mantine/notifications";
 import type { QueryMeta } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getGetCurrentUserQueryKey } from "@/api/generated/api";
 import { createQueryClient } from "@/app/query-client";
 import { scopedUserQueryKey } from "@/features/favorites/user-query-scope";
 
@@ -89,5 +90,19 @@ describe("createQueryClient", () => {
 				.getAll()
 				.map(({ queryKey }) => queryKey),
 		).toEqual([kept]);
+	});
+
+	it("rechecks the current user after a browser request answers 401", async () => {
+		const queryClient = createQueryClient();
+		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+		const currentUser = getGetCurrentUserQueryKey();
+		await fail(queryClient, currentUser, {}, apiError(401));
+		expect(invalidate).not.toHaveBeenCalled();
+
+		await fail(queryClient, ["scan"], {}, apiError(401));
+		expect(invalidate).toHaveBeenCalledWith({
+			exact: true,
+			queryKey: currentUser,
+		});
 	});
 });

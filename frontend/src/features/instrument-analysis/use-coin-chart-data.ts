@@ -1,5 +1,7 @@
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { recheckCurrentUser } from "@/api/current-user";
 import {
 	type CoinChartData,
 	createCoinChartData,
@@ -15,8 +17,10 @@ export function useCoinChartData(
 	catalogs: ChartCatalogs | undefined,
 	enabled: boolean,
 ): CoinChartData {
-	const [state, setState] = useState(() => coinChartState(symbol));
-	const current = state.symbol === symbol ? state : coinChartState(symbol);
+	const queryClient = useQueryClient();
+	const [state, setState] = useState(() => coinChartState(symbol, queryClient));
+	const current =
+		state.symbol === symbol ? state : coinChartState(symbol, queryClient);
 	if (current !== state) setState(current);
 	const { source } = current;
 	// Declared before the stream starts, so cached catalogs are in its first
@@ -32,6 +36,9 @@ export function useCoinChartData(
 	return source;
 }
 
-function coinChartState(symbol: string) {
-	return { symbol, source: createCoinChartData(symbol) };
+function coinChartState(symbol: string, queryClient: QueryClient) {
+	return {
+		symbol,
+		source: createCoinChartData(symbol, () => recheckCurrentUser(queryClient)),
+	};
 }

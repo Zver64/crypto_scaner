@@ -212,3 +212,19 @@ it("forgets a token that is not a valid subprotocol and reconnects with a new on
 		vi.useRealTimers();
 	}
 });
+
+it("offers only the subprotocol in a browser, which the session cookie authenticates", async () => {
+	vi.stubGlobal("window", { location: { href: "https://example.com/" } });
+	vi.stubGlobal("WebSocket", FakeSocket);
+	const client = new LiveCandlesClient({
+		getToken: async () => undefined,
+		invalidateToken: () => {},
+		checkSession: async () => undefined,
+		onConnectionChange: () => {},
+		onMessage: () => {},
+	});
+	client.connect();
+	await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+	expect(firstSocket().protocols).toEqual(["crypto-scanner.live.v1"]);
+	client.disconnect();
+});

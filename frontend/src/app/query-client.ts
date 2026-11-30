@@ -1,5 +1,12 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import {
+	MutationCache,
+	QueryCache,
+	QueryClient,
+	matchQuery,
+} from "@tanstack/react-query";
 
+import { recheckCurrentUser } from "@/api/current-user";
+import { getGetCurrentUserQueryKey } from "@/api/generated/api";
 import { handleUserAccessError } from "@/features/favorites/access-block";
 import {
 	removeUserScopeQueries,
@@ -10,6 +17,7 @@ import {
 	type QueryErrorNotification,
 	showQueryErrorNotification,
 } from "@/utils/query-error-notification";
+import { insideTelegram } from "@/utils/telegram";
 
 // Type aliases, not interfaces: without an index signature a misspelled meta
 // key fails typecheck.
@@ -30,12 +38,25 @@ declare module "@tanstack/react-query" {
 	}
 }
 
+const currentUserKey = getGetCurrentUserQueryKey();
+
+// A 401 in a browser means its session cookie ended: refetching the current
+// user shows the sign-in screen when it answers 401 too. Inside Telegram the
+// session renews from init data instead.
+function checkBrowserSession(queryClient: QueryClient, error: unknown) {
+	if ((error as { status?: unknown }).status !== 401 || insideTelegram()) {
+		return;
+	}
+	void recheckCurrentUser(queryClient);
+}
+
 // Query errors are reported here from each query's meta, once per failed
 // fetch, instead of in screen effects.
 export function createQueryClient() {
 	const queryClient: QueryClient = new QueryClient({
 		mutationCache: new MutationCache({
 			onError: (error, _variables, _result, mutation) => {
+				checkBrowserSession(queryClient, error);
 				if (mutation.meta?.userScoped) {
 					handleUserAccessError(queryClient, error);
 				}
@@ -43,6 +64,9 @@ export function createQueryClient() {
 		}),
 		queryCache: new QueryCache({
 			onError: (error, query) => {
+				if (!matchQuery({ exact: true, queryKey: currentUserKey }, query)) {
+					checkBrowserSession(queryClient, error);
+				}
 				const { errorNotification, userScoped } = query.meta ?? {};
 				if (userScoped) handleUserAccessError(queryClient, error);
 				if (

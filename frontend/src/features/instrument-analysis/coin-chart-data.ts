@@ -1,4 +1,3 @@
-import { getCurrentUser } from "@/api/generated/api";
 import { CandleInterval } from "@/api/generated/models";
 import { LiveCandlesClient } from "@/api/live-candles";
 import { getSessionToken, invalidateSessionToken } from "@/api/session";
@@ -54,7 +53,11 @@ const comparisonLabel = "BTC";
 // another, is subscribed; others keep their last chart as stale. While the
 // comparison is enabled, its candles are subscribed on the same connection
 // with the interval and range of the coin.
-export function createCoinChartData(symbol: string): CoinChartData {
+export function createCoinChartData(
+	symbol: string,
+	// Checks the session after a failed handshake, through the current user.
+	checkSession: () => Promise<unknown>,
+): CoinChartData {
 	const upper = symbol.toUpperCase();
 	let catalogs: ChartCatalogs | undefined;
 	let connection: LiveCandlesClient | undefined;
@@ -208,7 +211,7 @@ export function createCoinChartData(symbol: string): CoinChartData {
 			connection = new LiveCandlesClient({
 				getToken: getSessionToken,
 				invalidateToken: invalidateSessionToken,
-				checkSession: getCurrentUser,
+				checkSession,
 				onConnectionChange: setConnection,
 				onMessage(message) {
 					live.message(message);

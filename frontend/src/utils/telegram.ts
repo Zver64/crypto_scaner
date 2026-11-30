@@ -55,6 +55,14 @@ export function getTelegramInitData() {
 	return window.Telegram?.WebApp?.initData;
 }
 
+/**
+ * Whether the app runs as a Telegram Mini App, which signs in with its init
+ * data and a Bearer session token. In a browser the session is a cookie.
+ */
+export function insideTelegram(): boolean {
+	return Boolean(getTelegramInitData()?.trim());
+}
+
 /** Telegram user ID that init data claims; the backend verifies it. */
 export function telegramUserID(
 	initData = getTelegramInitData(),

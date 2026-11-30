@@ -11,7 +11,7 @@ Agent and subagent orchestration is done via herdr.
 - `frontend/`: React Telegram Mini App built with Vite and TanStack Router.
 - `backend/cmd/scanner`: the `scanner` CLI for creating strategies and backtesting saved or unsaved ones against a running backend (see CLI below).
 - `docs/agents/`: repository-specific configuration consumed by engineering skills.
-- `docs/plans/`: local plans for future work (gitignored), one Markdown file per task, written in Russian: `# Title`, then `## Цель` (the result the user wants), `## Контекст` (what exists, with paths), `## Что сделать` (steps as Markdown checkboxes, `- [ ]`, which the executing agent ticks `- [x]` as it completes them). A plan holds only decided work: ask the user every open question before writing it, and never leave questions or undecided options in a plan. Add a plan there when the user postpones a task; delete it once the task is done.
+- `docs/plans/`: local plans (gitignored), one Markdown file per task, written in Russian: `# Title`, then `## Цель` (the result the user wants), `## Контекст` (what exists, with paths), `## Что сделать` (steps as Markdown checkboxes, `- [ ]`, which the executing agent ticks `- [x]` as it completes them). A plan holds only decided work: ask the user every open question before writing it, and never leave questions or undecided options in a plan. Add a plan there when the user postpones a task or when subagents execute a task; delete it once the task is done.
 - `compose.yaml`: local PostgreSQL, migrations, and backend development stack (frontend runs on the host).
 - `compose.production.yaml`: production deployment stack.
 
@@ -117,7 +117,7 @@ Create commits only when the user asks.
 - Commit on the current branch (usually `main`); create a branch only when asked.
 - Do not drive a browser to check UI changes; finish with the static checks and let the user review visually.
 - Do not add UI texts, hints, captions, or warnings the user did not ask for; when asked for a visual cue such as a color, add only that cue.
-- Prefer established, community-standard libraries to hand-written code, and keep own code minimal.
+- Prefer established, community-standard libraries to hand-written code, and keep own code minimal. A library counts as established only when it is widely used and maintained; otherwise keep our own code. Where a standard tool exists (a CLI or a command), run it as is rather than embedding it into another tool with our own code.
 - Do not keep backward compatibility: a change that breaks it is a major (breaking) change, not something to work around.
 - Use subagents at your discretion for large or parallel work; do small tasks such as a commit or a one-file fix directly. Run at most one subagent per part of the application at a time (one for `backend/`, one for `frontend/`); any number may run for search, checks, and tests.
 - Never make an exception to a rule in these instructions, or a workaround around a library limitation, without the user's approval: describe it and the alternatives, and wait for the decision. Give each new task a new subagent with a self-contained brief; resume a subagent only for fixes to its own just-finished work. Start a review, in a separate subagent, only after the user approves it.

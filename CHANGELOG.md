@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.1.1](https://github.com/Zver64/crypto_scaner/compare/v8.1.0...v8.1.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* split long strategy messages instead of cutting them ([26506a8](https://github.com/Zver64/crypto_scaner/commit/26506a89d0c25309ed94751fd7457ba5e9c2f54b))
+
 ## [8.1.0](https://github.com/Zver64/crypto_scaner/compare/v8.0.0...v8.1.0) (2026-11-19)
 
 

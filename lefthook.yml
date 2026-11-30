@@ -44,6 +44,18 @@ pre-push:
       glob: "backend/**/*"
       run: make test-db
 
+    # The same check as CI: generated files must match their sources.
+    - name: generated files
+      glob:
+        - "backend/**/*"
+        - "frontend/src/routes/**/*"
+        - "frontend/orval.config.ts"
+      run: >-
+        make generate && git diff --exit-code --
+        '*.gen.*' '*_gen.go'
+        backend/internal/storage/postgres/sqlc
+        frontend/src/api/generated
+
     - name: frontend
       root: "frontend/"
       glob: "**/*"

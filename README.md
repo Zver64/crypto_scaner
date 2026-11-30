@@ -25,6 +25,7 @@ A Telegram Mini App for scanning cryptocurrency markets and inspecting individua
 - Go 1.26 or later
 - Node.js 24 and npm
 - A Telegram bot token and your Telegram user ID
+- An [ngrok](https://ngrok.com) account with its free static domain, and the [ngrok agent](https://ngrok.com/download) signed in with `ngrok config add-authtoken <token>`
 
 ### 1. Configure the application
 
@@ -34,11 +35,15 @@ cd crypto_scaner
 cp .env.example .env
 ```
 
-Edit `.env` and set at least:
+Development runs like production: the app is served at your permanent HTTPS ngrok domain and signs in through your own development bot. Edit `.env` and set at least:
 
-- `TELEGRAM_BOT_TOKEN` — token issued by [BotFather](https://t.me/BotFather)
+- `PUBLIC_URL` — your ngrok domain, `https://<domain>`
+- `TELEGRAM_BOT_TOKEN` — token of your personal development bot, issued by [BotFather](https://t.me/BotFather)
+- `TELEGRAM_OIDC_CLIENT_ID` and `TELEGRAM_OIDC_CLIENT_SECRET` — Client ID and Client Secret from BotFather → your bot → Login Widget → Switch to OpenID Connect Login
 - `ADMIN_TELEGRAM_ID` — Telegram user ID for the initial administrator
 - `POSTGRES_PASSWORD` — password for the local database
+
+In BotFather, set the bot's Mini App URL to `PUBLIC_URL`, and in Login Widget (OpenID Connect) add `<PUBLIC_URL>/api/v1/auth/telegram/callback` to Redirect URIs.
 
 The remaining settings have development-friendly defaults. See [`.env.example`](.env.example) for all available options.
 
@@ -64,9 +69,10 @@ In another terminal:
 
 ```sh
 npm -C frontend run dev
+npm -C frontend run tunnel
 ```
 
-Open `http://127.0.0.1:3000`. The development server generates local Telegram authentication data from your `.env` values and proxies API requests to the backend.
+The development server listens on `http://127.0.0.1:3000` and proxies API requests to the backend; `npm -C frontend run tunnel`, in another terminal, runs the ngrok agent from `PUBLIC_URL` to it. Open `PUBLIC_URL` in a browser and sign in with Telegram, or open the Mini App through your development bot.
 
 ## Common commands
 

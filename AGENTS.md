@@ -33,14 +33,19 @@ Pass these references on to subagents that work in those directories.
 
 ## Development
 
-Copy `.env.example` to `.env`, then run:
+Development runs like production: the app is served at a permanent HTTPS ngrok address and signs in through the developer's own Telegram bot. One-time setup, after copying `.env.example` to `.env`:
+
+1. Create an ngrok account and claim its free static domain. Install the [ngrok agent](https://ngrok.com/download), run `ngrok config add-authtoken <token>`, and put the domain as `PUBLIC_URL` (`https://<domain>`) in `.env`.
+2. Create a personal dev bot in @BotFather. Put its token in `TELEGRAM_BOT_TOKEN`. Set its Mini App URL to `PUBLIC_URL`. In Login Widget, switch to OpenID Connect Login, add `<PUBLIC_URL>/api/v1/auth/telegram/callback` to Redirect URIs, and put its Client ID and Client Secret in `TELEGRAM_OIDC_CLIENT_ID` and `TELEGRAM_OIDC_CLIENT_SECRET`.
+
+Then run:
 
 ```sh
 make prepare
 docker compose up
 ```
 
-In a separate terminal, run `npm -C frontend run dev` to serve the frontend on the host at `127.0.0.1:3000`.
+In separate terminals, run `npm -C frontend run dev`, which serves the frontend on the host at `127.0.0.1:3000`, and `npm -C frontend run tunnel`, which runs the ngrok agent from `PUBLIC_URL` to it. Open the app at `PUBLIC_URL` in a browser, or through the dev bot in Telegram.
 
 The Compose development stack starts PostgreSQL, applies migrations, and starts the backend on `127.0.0.1:8080`. The frontend is not included in development Compose. Use `docker compose up --watch` for automatic backend rebuilds on file changes. On normal backend startup, the configured `ADMIN_TELEGRAM_ID` is inserted only when absent; all existing administrator rows remain untouched.
 
@@ -128,7 +133,7 @@ Create commits only when the user asks.
 
 ## Configuration and secrets
 
-- Root `.env` and `.env.local` files are local and gitignored.
+- The root `.env` file is local and gitignored.
 - Never commit or print Telegram tokens, generated Telegram init data, database passwords, or API keys.
 - Keep public defaults and documentation in `.env.example`.
 - Frontend API requests use relative `/api` and `/health` paths; Vite proxies them to the backend during development.

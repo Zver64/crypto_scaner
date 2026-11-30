@@ -41,6 +41,7 @@ func credentialFromContext(ctx context.Context) string {
 const (
 	authenticationRequiredMessage = "Authentication is required"
 	sessionInvalidMessage         = "Session is invalid or expired"
+	initDataInvalidMessage        = "Telegram authentication is invalid or expired"
 )
 
 // requireSession protects handlers with "Authorization: Bearer <session token>".
@@ -135,7 +136,7 @@ func (api *api) CreateSession(ctx context.Context, _ CreateSessionRequestObject)
 	case err == nil:
 		return CreateSession201JSONResponse{Token: issued.Token, ExpiresAt: issued.ExpiresAt}, nil
 	case errors.Is(err, auth.ErrUnauthenticated):
-		body := newAPIError(ctx, http.StatusUnauthorized, "unauthenticated", auth.ErrUnauthenticated.Error(), nil).body
+		body := newAPIError(ctx, http.StatusUnauthorized, "unauthenticated", initDataInvalidMessage, nil).body
 		return CreateSession401JSONResponse{UnauthenticatedJSONResponse(body)}, nil
 	case errors.Is(err, auth.ErrAccessDenied):
 		body := newAPIError(ctx, http.StatusForbidden, "access_denied", auth.ErrAccessDenied.Error(), nil).body

@@ -11,7 +11,7 @@ var ErrUserNotFound = errors.New("user not found")
 
 var (
 	// ErrUnauthenticated means that presented credentials are invalid or expired.
-	ErrUnauthenticated = errors.New("Telegram authentication is invalid or expired")
+	ErrUnauthenticated = errors.New("credentials are invalid or expired")
 	// ErrAccessDenied means that a valid identity is not an application user.
 	ErrAccessDenied = errors.New("Telegram user is not allowed")
 )

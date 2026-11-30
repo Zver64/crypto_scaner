@@ -19,8 +19,9 @@
  * The client offers the WebSocket subprotocol `crypto-scanner.live.v1` followed by
  * its session token as a second subprotocol (`Sec-WebSocket-Protocol`); the token is
  * never placed in the URL. A browser signed in with the `__Host-session` cookie
- * offers only `crypto-scanner.live.v1`, and the cookie authenticates it. The handshake fails with `401` for a missing or invalid
- * token, `403` (`session_required`) for an API token, `429` (`rate_limited`) when the
+ * offers only `crypto-scanner.live.v1`, and the cookie authenticates it.
+ * The handshake fails with `401` for a missing or invalid token, `403`
+ * (`session_required`) for an API token, `429` (`rate_limited`) when the
  * user holds the most live connections, and `503` (`unavailable`) when the server
  * does; on success the server selects
  * `crypto-scanner.live.v1`. The connection accepts dynamic `subscribe` and `unsubscribe` messages and emits

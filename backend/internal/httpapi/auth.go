@@ -47,7 +47,7 @@ const (
 func requireSession(sessions Sessions, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-			token, ok := authorizationCredential(request.Header.Get("Authorization"), "Bearer ")
+			token, ok := authorizationCredential(request.Header.Get("Authorization"), "Bearer")
 			if !ok {
 				writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
 				return
@@ -86,7 +86,7 @@ func writeAuthenticationError(response http.ResponseWriter, request *http.Reques
 // exchange, which verifies it.
 func requireInitData(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		initData, ok := authorizationCredential(request.Header.Get("Authorization"), "tma ")
+		initData, ok := authorizationCredential(request.Header.Get("Authorization"), "tma")
 		if !ok {
 			writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
 			return
@@ -122,9 +122,11 @@ func refuseAPITokens(message string) func(http.Handler) http.Handler {
 	}
 }
 
+// authorizationCredential returns the credential of an Authorization header
+// with scheme, which matches case-insensitively (RFC 9110).
 func authorizationCredential(header, scheme string) (string, bool) {
-	raw, ok := strings.CutPrefix(header, scheme)
-	return raw, ok && raw != "" && !strings.ContainsAny(raw, " \t\r\n")
+	name, raw, ok := strings.Cut(header, " ")
+	return raw, ok && strings.EqualFold(name, scheme) && raw != "" && !strings.ContainsAny(raw, " \t\r\n")
 }
 
 func (api *api) CreateSession(ctx context.Context, _ CreateSessionRequestObject) (CreateSessionResponseObject, error) {

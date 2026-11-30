@@ -81,13 +81,16 @@ func TestExchangedSessionReachesProtectedHandler(t *testing.T) {
 		}
 		response.WriteHeader(http.StatusNoContent)
 	}))
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/protected", nil)
-	request.Header.Set("Authorization", "Bearer "+session.Token)
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
+	// The scheme matches case-insensitively (RFC 9110).
+	for _, scheme := range []string{"Bearer", "bearer"} {
+		request := httptest.NewRequest(http.MethodGet, "/api/v1/protected", nil)
+		request.Header.Set("Authorization", scheme+" "+session.Token)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
 
-	if response.Code != http.StatusNoContent {
-		t.Fatalf("status = %d, want 204", response.Code)
+		if response.Code != http.StatusNoContent {
+			t.Fatalf("%s status = %d, want 204", scheme, response.Code)
+		}
 	}
 }
 
@@ -103,7 +106,6 @@ func TestInvalidTelegramCredentialsAreUnauthenticated(t *testing.T) {
 	}{
 		{name: "missing header"},
 		{name: "wrong scheme", authorization: "Bearer " + validInitData},
-		{name: "scheme is case sensitive", authorization: "TMA " + validInitData},
 		{name: "scheme has one separator", authorization: "tma  " + validInitData},
 		{name: "tampered data", authorization: "tma " + strings.Replace(validInitData, "424242", "424243", 1)},
 		{name: "missing user", authorization: "tma " + signedInitData(without(validValues, "user"))},

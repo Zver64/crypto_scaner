@@ -397,8 +397,6 @@ type marketAnalysisResponse struct {
 	} `json:"items"`
 }
 
-const fixtureBotToken = "123456789:AAExampleBotTokenForDeterministicTests"
-
 type countingAnalysis struct {
 	symbolCalls   int
 	searchCalls   int

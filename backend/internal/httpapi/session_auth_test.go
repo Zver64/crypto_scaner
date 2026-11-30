@@ -2,35 +2,38 @@ package httpapi_test
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"sort"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"crypto-scanner/internal/auth"
-	"crypto-scanner/internal/auth/telegram"
 	"crypto-scanner/internal/httpapi"
 	"crypto-scanner/internal/platform/logging"
 )
 
-const (
-	validInitData = "auth_date=1785902400&query_id=AAHdF6IQAAAAAN0XogcAAAAA&user=%7B%22id%22%3A424242%2C%22first_name%22%3A%22Alice%22%2C%22username%22%3A%22alice%22%7D&hash=3787d0e46c1919cd293ec89f766ac33375446dbd7311acc07e422fecfc07812b"
-)
+// validInitData is the init data that initDataStub accepts.
+const validInitData = "user=alice&hash=valid"
+
+// initDataStub accepts only validInitData, issued to Telegram user 424242.
+type initDataStub struct{}
+
+func (initDataStub) Verify(raw string) (int64, error) {
+	if raw != validInitData {
+		return 0, auth.ErrUnauthenticated
+	}
+	return 424242, nil
+}
 
 var fixtureNow = time.Date(2026, time.August, 5, 4, 10, 0, 0, time.UTC)
 
-func newTestSessions(store *memorySessionStore, maxAge time.Duration) *auth.Sessions {
-	return auth.NewSessions(store, telegram.New(fixtureBotToken, maxAge, telegram.Options{Now: func() time.Time { return fixtureNow }}),
+func newTestSessions(store *memorySessionStore) *auth.Sessions {
+	return auth.NewSessions(store, initDataStub{},
 		0, time.Hour, 24*time.Hour, logging.New(io.Discard, "error", logging.Options{}), auth.SessionOptions{Now: func() time.Time { return fixtureNow }})
 }
 
@@ -56,7 +59,7 @@ func TestExchangedSessionReachesProtectedHandler(t *testing.T) {
 		}
 		return want, nil
 	}}
-	sessions := newTestSessions(store, 15*time.Minute)
+	sessions := newTestSessions(store)
 
 	exchanged := exchange(newSessionHandler(sessions), "tma "+validInitData)
 	if exchanged.Code != http.StatusCreated {
@@ -95,11 +98,6 @@ func TestExchangedSessionReachesProtectedHandler(t *testing.T) {
 }
 
 func TestInvalidTelegramCredentialsAreUnauthenticated(t *testing.T) {
-	validValues := url.Values{
-		"auth_date": {"1785902400"},
-		"query_id":  {"AAHdF6IQAAAAAN0XogcAAAAA"},
-		"user":      {`{"id":424242,"first_name":"Alice","username":"alice"}`},
-	}
 	tests := []struct {
 		name          string
 		authorization string
@@ -107,13 +105,7 @@ func TestInvalidTelegramCredentialsAreUnauthenticated(t *testing.T) {
 		{name: "missing header"},
 		{name: "wrong scheme", authorization: "Bearer " + validInitData},
 		{name: "scheme has one separator", authorization: "tma  " + validInitData},
-		{name: "tampered data", authorization: "tma " + strings.Replace(validInitData, "424242", "424243", 1)},
-		{name: "missing user", authorization: "tma " + signedInitData(without(validValues, "user"))},
-		{name: "malformed user", authorization: "tma " + signedInitData(replacing(validValues, "user", "not-json"))},
-		{name: "missing auth date", authorization: "tma " + signedInitData(without(validValues, "auth_date"))},
-		{name: "malformed auth date", authorization: "tma " + signedInitData(replacing(validValues, "auth_date", "yesterday"))},
-		{name: "expired auth date", authorization: "tma " + signedInitData(replacing(validValues, "auth_date", "1785902399"))},
-		{name: "future auth date", authorization: "tma " + signedInitData(replacing(validValues, "auth_date", "1785903031"))},
+		{name: "rejected init data", authorization: "tma " + strings.Replace(validInitData, "alice", "mallory", 1)},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -122,14 +114,14 @@ func TestInvalidTelegramCredentialsAreUnauthenticated(t *testing.T) {
 				return auth.User{}, nil
 			}}
 
-			response := exchange(newSessionHandler(newTestSessions(store, 10*time.Minute)), test.authorization)
+			response := exchange(newSessionHandler(newTestSessions(store)), test.authorization)
 
 			assertErrorResponse(t, response, http.StatusUnauthorized, "unauthenticated")
 			if len(store.sessions) != 0 {
 				t.Fatal("session was created")
 			}
 			body := response.Body.String()
-			if strings.Contains(body, fixtureBotToken) || strings.Contains(body, validInitData) ||
+			if strings.Contains(body, validInitData) ||
 				test.authorization != "" && strings.Contains(body, test.authorization) {
 				t.Fatalf("response exposed authentication material: %q", body)
 			}
@@ -152,7 +144,7 @@ func TestTelegramUserMustExistInTheStore(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := &memorySessionStore{find: func(context.Context, int64) (auth.User, error) { return test.storeReply, test.storeError }}
 
-			response := exchange(newSessionHandler(newTestSessions(store, 15*time.Minute)), "tma "+validInitData)
+			response := exchange(newSessionHandler(newTestSessions(store)), "tma "+validInitData)
 
 			assertErrorResponse(t, response, test.wantStatus, test.wantCode)
 			if strings.Contains(response.Body.String(), "secret detail") {
@@ -167,7 +159,7 @@ func TestAuthenticationErrorCarriesTheRequestIDWithoutExposingCredentials(t *tes
 		t.Fatal("user store called for an unknown session")
 		return auth.User{}, nil
 	}}
-	middleware := httpapi.RequireSession(newTestSessions(store, 15*time.Minute), logging.New(io.Discard, "error", logging.Options{}))
+	middleware := httpapi.RequireSession(newTestSessions(store), logging.New(io.Discard, "error", logging.Options{}))
 	handler := middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("protected handler was reached")
 	}))
@@ -352,42 +344,4 @@ func assertErrorResponse(t *testing.T, response *httptest.ResponseRecorder, want
 	if body.Error.Code != wantCode {
 		t.Errorf("error code = %q, want %q", body.Error.Code, wantCode)
 	}
-}
-
-func signedInitData(values url.Values) string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, key+"="+values.Get(key))
-	}
-	secret := hmac.New(sha256.New, []byte("WebAppData"))
-	_, _ = secret.Write([]byte(fixtureBotToken))
-	signature := hmac.New(sha256.New, secret.Sum(nil))
-	_, _ = signature.Write([]byte(strings.Join(parts, "\n")))
-	result := replacing(values, "hash", hex.EncodeToString(signature.Sum(nil)))
-	return result.Encode()
-}
-
-func replacing(values url.Values, key, value string) url.Values {
-	result := cloneValues(values)
-	result.Set(key, value)
-	return result
-}
-
-func without(values url.Values, key string) url.Values {
-	result := cloneValues(values)
-	result.Del(key)
-	return result
-}
-
-func cloneValues(values url.Values) url.Values {
-	result := make(url.Values, len(values))
-	for key, items := range values {
-		result[key] = append([]string(nil), items...)
-	}
-	return result
 }

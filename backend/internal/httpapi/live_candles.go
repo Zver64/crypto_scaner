@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -30,9 +29,10 @@ const (
 	maxLiveConnections        = 128
 	maxLiveConnectionsPerUser = 4
 	// liveCandleProtocol is the WebSocket subprotocol of live candles. The
-	// client offers it followed by its session token, which the handshake
-	// authenticates, so no unauthenticated socket is ever upgraded and the
-	// token never appears in the URL. The server selects only this protocol.
+	// client offers it followed by its session token, or alone to use the
+	// session cookie, and the handshake authenticates the session, so no
+	// unauthenticated socket is ever upgraded and the token never appears in
+	// the URL. The server selects only this protocol.
 	liveCandleProtocol = "crypto-scanner.live.v1"
 	clientWriteTimeout = 5 * time.Second
 	clientPongTimeout  = 60 * time.Second
@@ -73,17 +73,8 @@ func newLiveCandleHandler(authenticator Authenticator, service LiveCandles, char
 	handler := &liveCandleHandler{authenticator: authenticator, service: service, charts: charts, logger: logger, userConnections: make(map[int64]int)}
 	// Chart snapshots are large, repetitive JSON; compressing them saves round
 	// trips on high-latency links, where TCP slow start dominates delivery.
-	handler.upgrader = websocket.Upgrader{HandshakeTimeout: 5 * time.Second, CheckOrigin: sameWebSocketOrigin, EnableCompression: true, Subprotocols: []string{liveCandleProtocol}}
+	handler.upgrader = websocket.Upgrader{HandshakeTimeout: 5 * time.Second, CheckOrigin: sameOrigin, EnableCompression: true, Subprotocols: []string{liveCandleProtocol}}
 	return handler
-}
-
-func sameWebSocketOrigin(request *http.Request) bool {
-	raw := request.Header.Get("Origin")
-	if raw == "" {
-		return false
-	}
-	origin, err := url.Parse(raw)
-	return err == nil && (origin.Scheme == "http" || origin.Scheme == "https") && strings.EqualFold(origin.Host, request.Host)
 }
 
 func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
@@ -206,13 +197,19 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 }
 
 // liveCandleToken reads the session token the client offers after
-// liveCandleProtocol in Sec-WebSocket-Protocol.
+// liveCandleProtocol in Sec-WebSocket-Protocol or, when it offers only
+// liveCandleProtocol, the session in sessionCookie. The upgrader's origin
+// check keeps other sites from using the cookie.
 func liveCandleToken(request *http.Request) (string, bool) {
 	protocols := websocket.Subprotocols(request)
-	if len(protocols) != 2 || protocols[0] != liveCandleProtocol || protocols[1] == "" {
-		return "", false
+	switch {
+	case len(protocols) == 1 && protocols[0] == liveCandleProtocol:
+		presented, ok := sessionCookieCredential(request)
+		return presented.value, ok
+	case len(protocols) == 2 && protocols[0] == liveCandleProtocol && protocols[1] != "":
+		return protocols[1], true
 	}
-	return protocols[1], true
+	return "", false
 }
 
 // authenticate returns the user of a session token; it fails with

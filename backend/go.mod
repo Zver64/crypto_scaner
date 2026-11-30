@@ -14,7 +14,9 @@ require (
 	github.com/binance/binance-connector-go/clients/derivativestradingcoinfutures v1.20.1
 	github.com/binance/binance-connector-go/clients/derivativestradingusdsfutures v1.22.2
 	github.com/binance/binance-connector-go/common/v2 v2.9.0
+	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/getkin/kin-openapi v0.142.0
+	github.com/go-jose/go-jose/v4 v4.1.4
 	github.com/go-telegram/bot v1.25.0
 	github.com/gofrs/flock v0.13.1
 	github.com/golang-migrate/migrate/v4 v4.18.3
@@ -27,6 +29,7 @@ require (
 	github.com/oapi-codegen/runtime v1.7.0
 	github.com/spf13/cobra v1.10.2
 	github.com/swaggest/swgui v1.8.9
+	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.22.0
 	golang.org/x/term v0.45.0
 	golang.org/x/time v0.14.0

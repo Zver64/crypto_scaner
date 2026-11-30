@@ -5,9 +5,12 @@
  * HTTP API for service health, cryptocurrency market analysis, and candle history.
  *
  * Live candles use the same-origin WebSocket endpoint `/api/v1/live/candles`.
- * Clients exchange Telegram Mini App init data for a session token with
- * `POST /api/v1/auth/session` and send `Authorization: Bearer <token>` to every
- * other operation. A request rejected with `401` needs a new session.
+ * The Mini App exchanges Telegram Mini App init data for a session token with
+ * `POST /api/v1/auth/session` and sends `Authorization: Bearer <token>` to every
+ * other operation. A browser signs in with Telegram OpenID Connect through
+ * `GET /api/v1/auth/telegram/login` and receives the same session in the
+ * `__Host-session` cookie, which authenticates requests without an
+ * `Authorization` header. A request rejected with `401` needs a new session.
  *
  * Every response carries an `X-Request-ID` header: the caller's own
  * `X-Request-ID` when it is a safe value, otherwise one the server assigns.
@@ -15,7 +18,8 @@
  *
  * The client offers the WebSocket subprotocol `crypto-scanner.live.v1` followed by
  * its session token as a second subprotocol (`Sec-WebSocket-Protocol`); the token is
- * never placed in the URL. The handshake fails with `401` for a missing or invalid
+ * never placed in the URL. A browser signed in with the `__Host-session` cookie
+ * offers only `crypto-scanner.live.v1`, and the cookie authenticates it. The handshake fails with `401` for a missing or invalid
  * token, `403` (`session_required`) for an API token, `429` (`rate_limited`) when the
  * user holds the most live connections, and `503` (`unavailable`) when the server
  * does; on success the server selects
@@ -72,6 +76,7 @@ import type {
   FavoriteConflictResponse,
   FavoriteNotFoundResponse,
   FavoritesResponse,
+  FinishTelegramLoginParams,
   GridLimitsResponse,
   HistoryLoadRunningResponse,
   IndicatorTypeCatalog,
@@ -509,6 +514,7 @@ export const getDeleteSessionUrl = () => {
 }
 
 /**
+ * A session presented in the `__Host-session` cookie is revoked and the cookie is removed.
  * @summary Revoke the current session
  */
 export const deleteSession = async ( options?: Parameters<typeof apiFetch>[1]): Promise<deleteSessionResponseSuccess> => {
@@ -573,6 +579,248 @@ export const useDeleteSession = <TError = ErrorType<UnauthenticatedResponse | Se
       > => {
       return useMutation(getDeleteSessionMutationOptions(options), queryClient);
     }
+
+export type startTelegramLoginResponse302 = {
+  data: void
+  status: 302
+}
+
+;
+export type startTelegramLoginResponseError = (startTelegramLoginResponse302) & {
+  headers: Headers;
+};
+
+export type startTelegramLoginResponse = (startTelegramLoginResponseError)
+
+export const getStartTelegramLoginUrl = () => {
+
+
+
+
+  return `/api/v1/auth/telegram/login`
+}
+
+/**
+ * Keeps the state, nonce, and PKCE verifier of the sign-in in the
+ * `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+ * to the Telegram authorization address.
+ * @summary Start a browser sign-in with Telegram
+ */
+export const startTelegramLogin = async ( options?: Parameters<typeof apiFetch>[1]): Promise<startTelegramLoginResponse> => {
+
+  return apiFetch<startTelegramLoginResponse>(getStartTelegramLoginUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartTelegramLoginQueryKey = () => {
+    return [
+    `/api/v1/auth/telegram/login`
+    ] as const;
+    }
+
+
+export const getStartTelegramLoginQueryOptions = <TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getStartTelegramLoginQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof startTelegramLogin>>> = ({ signal }) => startTelegramLogin({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type StartTelegramLoginQueryResult = NonNullable<Awaited<ReturnType<typeof startTelegramLogin>>>
+export type StartTelegramLoginQueryError = ErrorType<void>
+
+
+export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startTelegramLogin>>,
+          TError,
+          Awaited<ReturnType<typeof startTelegramLogin>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof startTelegramLogin>>,
+          TError,
+          Awaited<ReturnType<typeof startTelegramLogin>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Start a browser sign-in with Telegram
+ */
+
+export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getStartTelegramLoginQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type finishTelegramLoginResponse302 = {
+  data: void
+  status: 302
+}
+
+;
+export type finishTelegramLoginResponseError = (finishTelegramLoginResponse302) & {
+  headers: Headers;
+};
+
+export type finishTelegramLoginResponse = (finishTelegramLoginResponseError)
+
+export const getFinishTelegramLoginUrl = (params?: FinishTelegramLoginParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/auth/telegram/callback?${stringifiedParams}` : `/api/v1/auth/telegram/callback`
+}
+
+/**
+ * Telegram redirects the browser here. The server matches `state` with the
+ * `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+ * a verified ID token, and sets the session in the `__Host-session` cookie,
+ * then redirects to `/`. A Telegram user who is not an application user is
+ * redirected to `/?auth_error=access_denied` without a session; any other
+ * failure redirects to `/` without a session.
+ * @summary Finish a browser sign-in with Telegram
+ */
+export const finishTelegramLogin = async (params?: FinishTelegramLoginParams, options?: Parameters<typeof apiFetch>[1]): Promise<finishTelegramLoginResponse> => {
+
+  return apiFetch<finishTelegramLoginResponse>(getFinishTelegramLoginUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFinishTelegramLoginQueryKey = (params?: FinishTelegramLoginParams,) => {
+    return [
+    `/api/v1/auth/telegram/callback`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFinishTelegramLoginQueryOptions = <TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFinishTelegramLoginQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof finishTelegramLogin>>> = ({ signal }) => finishTelegramLogin(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FinishTelegramLoginQueryResult = NonNullable<Awaited<ReturnType<typeof finishTelegramLogin>>>
+export type FinishTelegramLoginQueryError = ErrorType<void>
+
+
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+ params: undefined |  FinishTelegramLoginParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishTelegramLogin>>,
+          TError,
+          Awaited<ReturnType<typeof finishTelegramLogin>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+ params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof finishTelegramLogin>>,
+          TError,
+          Awaited<ReturnType<typeof finishTelegramLogin>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+ params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Finish a browser sign-in with Telegram
+ */
+
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+ params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFinishTelegramLoginQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type analyzeInstrumentResponse200 = {
   data: InstrumentAnalysisResponse

@@ -78,8 +78,8 @@ type SessionOptions struct {
 	Now func() time.Time
 }
 
-// Sessions exchanges verified Telegram init data for opaque session tokens and
-// finds the users of those tokens. Tokens expire after idleTTL without use and
+// Sessions issues opaque session tokens for verified Telegram users, from Mini
+// App init data or a browser sign-in, and finds the users of those tokens. Tokens expire after idleTTL without use and
 // after absoluteTTL in any case.
 type Sessions struct {
 	store       SessionStore
@@ -106,6 +106,12 @@ func (sessions *Sessions) Exchange(ctx context.Context, rawInitData string) (Iss
 	if err != nil {
 		return IssuedSession{}, err
 	}
+	return sessions.Issue(ctx, telegramID)
+}
+
+// Issue issues a session for the application user of a verified Telegram ID.
+// It fails with ErrAccessDenied when no application user has that ID.
+func (sessions *Sessions) Issue(ctx context.Context, telegramID int64) (IssuedSession, error) {
 	user, err := sessions.store.FindByTelegramID(ctx, telegramID)
 	if errors.Is(err, ErrUserNotFound) {
 		return IssuedSession{}, ErrAccessDenied

@@ -17,6 +17,7 @@ var stubDependencies = httpapi.Dependencies{
 	History:           struct{ httpapi.CandleHistory }{},
 	GridLimits:        struct{ httpapi.GridLimits }{},
 	Sessions:          struct{ httpapi.Sessions }{},
+	TelegramLogin:     struct{ httpapi.TelegramLogin }{},
 	Authenticator:     struct{ httpapi.Authenticator }{},
 	APITokens:         struct{ httpapi.APITokens }{},
 	Chart:             struct{ httpapi.ChartService }{},

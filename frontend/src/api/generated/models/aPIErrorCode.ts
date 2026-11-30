@@ -5,9 +5,12 @@
  * HTTP API for service health, cryptocurrency market analysis, and candle history.
  *
  * Live candles use the same-origin WebSocket endpoint `/api/v1/live/candles`.
- * Clients exchange Telegram Mini App init data for a session token with
- * `POST /api/v1/auth/session` and send `Authorization: Bearer <token>` to every
- * other operation. A request rejected with `401` needs a new session.
+ * The Mini App exchanges Telegram Mini App init data for a session token with
+ * `POST /api/v1/auth/session` and sends `Authorization: Bearer <token>` to every
+ * other operation. A browser signs in with Telegram OpenID Connect through
+ * `GET /api/v1/auth/telegram/login` and receives the same session in the
+ * `__Host-session` cookie, which authenticates requests without an
+ * `Authorization` header. A request rejected with `401` needs a new session.
  *
  * Every response carries an `X-Request-ID` header: the caller's own
  * `X-Request-ID` when it is a safe value, otherwise one the server assigns.
@@ -15,7 +18,8 @@
  *
  * The client offers the WebSocket subprotocol `crypto-scanner.live.v1` followed by
  * its session token as a second subprotocol (`Sec-WebSocket-Protocol`); the token is
- * never placed in the URL. The handshake fails with `401` for a missing or invalid
+ * never placed in the URL. A browser signed in with the `__Host-session` cookie
+ * offers only `crypto-scanner.live.v1`, and the cookie authenticates it. The handshake fails with `401` for a missing or invalid
  * token, `403` (`session_required`) for an API token, `429` (`rate_limited`) when the
  * user holds the most live connections, and `503` (`unavailable`) when the server
  * does; on success the server selects
@@ -51,6 +55,7 @@ export const APIErrorCode = {
   market_cap_missing: 'market_cap_missing',
   market_cap_unavailable: 'market_cap_unavailable',
   market_data_unavailable: 'market_data_unavailable',
+  origin_mismatch: 'origin_mismatch',
   rate_limited: 'rate_limited',
   scanner_indicator_exists: 'scanner_indicator_exists',
   scanner_indicator_limit: 'scanner_indicator_limit',

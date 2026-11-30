@@ -1,4 +1,5 @@
-// Package telegram verifies Telegram Mini App init data.
+// Package telegram verifies Telegram Mini App init data and signs browsers in
+// with Telegram OpenID Connect.
 package telegram
 
 import (

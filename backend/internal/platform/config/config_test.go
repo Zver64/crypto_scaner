@@ -18,6 +18,9 @@ func TestLoadServerRejectsMissingRequiredSettingsWithoutLeakingValues(t *testing
 		"TELEGRAM_BOT_TOKEN",
 		"TELEGRAM_INIT_DATA_MAX_AGE",
 		"ADMIN_TELEGRAM_ID",
+		"PUBLIC_URL",
+		"TELEGRAM_OIDC_CLIENT_ID",
+		"TELEGRAM_OIDC_CLIENT_SECRET",
 	}
 
 	for _, name := range required {
@@ -48,6 +51,8 @@ func TestLoadServerRejectsInvalidSettingsPreciselyAndSafely(t *testing.T) {
 		{name: "retry attempts", variable: "SYNC_RETRY_ATTEMPTS", value: "many", wantError: "SYNC_RETRY_ATTEMPTS must be a positive integer"},
 		{name: "shutdown timeout", variable: "SHUTDOWN_TIMEOUT", value: "later", wantError: "SHUTDOWN_TIMEOUT must be a positive duration"},
 		{name: "administrator Telegram ID", variable: "ADMIN_TELEGRAM_ID", value: "not-an-id", wantError: "ADMIN_TELEGRAM_ID must be a positive base-10 integer"},
+		{name: "public URL scheme", variable: "PUBLIC_URL", value: "http://scanner.example.com", wantError: "PUBLIC_URL must be an HTTPS origin such as https://scanner.example.com"},
+		{name: "public URL path", variable: "PUBLIC_URL", value: "https://scanner.example.com/app", wantError: "PUBLIC_URL must be an HTTPS origin such as https://scanner.example.com"},
 		{name: "API docs", variable: "API_DOCS_ENABLED", value: "sometimes", wantError: "API_DOCS_ENABLED must be a boolean"},
 	}
 
@@ -141,15 +146,18 @@ func TestLoadDatabaseURLBuildsEscapedURLFromPostgresSettings(t *testing.T) {
 func setRequiredEnvironment(t *testing.T) {
 	t.Helper()
 	values := map[string]string{
-		"DATABASE_URL":               "",
-		"POSTGRES_HOST":              "127.0.0.1",
-		"POSTGRES_PORT":              "5432",
-		"POSTGRES_USER":              "scanner",
-		"POSTGRES_PASSWORD":          "secret",
-		"POSTGRES_DB":                "scanner",
-		"TELEGRAM_BOT_TOKEN":         "123456:token",
-		"TELEGRAM_INIT_DATA_MAX_AGE": "24h",
-		"ADMIN_TELEGRAM_ID":          "123456789",
+		"DATABASE_URL":                "",
+		"POSTGRES_HOST":               "127.0.0.1",
+		"POSTGRES_PORT":               "5432",
+		"POSTGRES_USER":               "scanner",
+		"POSTGRES_PASSWORD":           "secret",
+		"POSTGRES_DB":                 "scanner",
+		"TELEGRAM_BOT_TOKEN":          "123456:token",
+		"TELEGRAM_INIT_DATA_MAX_AGE":  "24h",
+		"ADMIN_TELEGRAM_ID":           "123456789",
+		"PUBLIC_URL":                  "https://scanner.example.com",
+		"TELEGRAM_OIDC_CLIENT_ID":     "123456789",
+		"TELEGRAM_OIDC_CLIENT_SECRET": "secret",
 	}
 	for key, value := range values {
 		t.Setenv(key, value)

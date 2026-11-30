@@ -42,6 +42,7 @@ const (
 	APIErrorCodeMarketCapMissing           APIErrorCode = "market_cap_missing"
 	APIErrorCodeMarketCapUnavailable       APIErrorCode = "market_cap_unavailable"
 	APIErrorCodeMarketDataUnavailable      APIErrorCode = "market_data_unavailable"
+	APIErrorCodeOriginMismatch             APIErrorCode = "origin_mismatch"
 	APIErrorCodeRateLimited                APIErrorCode = "rate_limited"
 	APIErrorCodeScannerIndicatorExists     APIErrorCode = "scanner_indicator_exists"
 	APIErrorCodeScannerIndicatorLimit      APIErrorCode = "scanner_indicator_limit"
@@ -99,6 +100,8 @@ func (e APIErrorCode) Valid() bool {
 	case APIErrorCodeMarketCapUnavailable:
 		return true
 	case APIErrorCodeMarketDataUnavailable:
+		return true
+	case APIErrorCodeOriginMismatch:
 		return true
 	case APIErrorCodeRateLimited:
 		return true
@@ -2263,6 +2266,13 @@ type UnprocessableAnalysis = ErrorResponse
 // UserNotFound defines model for UserNotFound.
 type UserNotFound = ErrorResponse
 
+// FinishTelegramLoginParams defines parameters for FinishTelegramLogin.
+type FinishTelegramLoginParams struct {
+	Code                                  *string `form:"code,omitempty" json:"code,omitempty"`
+	State                                 *string `form:"state,omitempty" json:"state,omitempty"`
+	UnderscoreUnderscoreHostTelegramLogin *string `form:"__Host-telegram-login,omitempty" json:"__Host-telegram-login,omitempty"`
+}
+
 // ListChartIndicatorsParams defines parameters for ListChartIndicators.
 type ListChartIndicatorsParams struct {
 	Interval CandleInterval `form:"interval" json:"interval"`
@@ -3034,6 +3044,8 @@ type ClientInterface interface {
 
 	// DeleteSession Revoke the current session
 	//
+	// A session presented in the `__Host-session` cookie is revoked and the cookie is removed.
+	//
 	// Corresponds with DELETE /api/v1/auth/session (the `DeleteSession` operationId).
 	DeleteSession(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3041,6 +3053,27 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/auth/session (the `CreateSession` operationId).
 	CreateSession(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishTelegramLogin Finish a browser sign-in with Telegram
+	//
+	// Telegram redirects the browser here. The server matches `state` with the
+	// `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+	// a verified ID token, and sets the session in the `__Host-session` cookie,
+	// then redirects to `/`. A Telegram user who is not an application user is
+	// redirected to `/?auth_error=access_denied` without a session; any other
+	// failure redirects to `/` without a session.
+	//
+	// Corresponds with GET /api/v1/auth/telegram/callback (the `FinishTelegramLogin` operationId).
+	FinishTelegramLogin(ctx context.Context, params *FinishTelegramLoginParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartTelegramLogin Start a browser sign-in with Telegram
+	//
+	// Keeps the state, nonce, and PKCE verifier of the sign-in in the
+	// `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+	// to the Telegram authorization address.
+	//
+	// Corresponds with GET /api/v1/auth/telegram/login (the `StartTelegramLogin` operationId).
+	StartTelegramLogin(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChartIndicators List the indicators charts of an interval request
 	//
@@ -3833,6 +3866,8 @@ func (c *Client) AnalyzeMarket(ctx context.Context, body AnalyzeMarketJSONReques
 
 // DeleteSession Revoke the current session
 //
+// A session presented in the `__Host-session` cookie is revoked and the cookie is removed.
+//
 // Corresponds with DELETE /api/v1/auth/session (the `DeleteSession` operationId).
 func (c *Client) DeleteSession(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteSessionRequest(c.Server)
@@ -3851,6 +3886,47 @@ func (c *Client) DeleteSession(ctx context.Context, reqEditors ...RequestEditorF
 // Corresponds with POST /api/v1/auth/session (the `CreateSession` operationId).
 func (c *Client) CreateSession(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateSessionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishTelegramLogin Finish a browser sign-in with Telegram
+//
+// Telegram redirects the browser here. The server matches `state` with the
+// `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+// a verified ID token, and sets the session in the `__Host-session` cookie,
+// then redirects to `/`. A Telegram user who is not an application user is
+// redirected to `/?auth_error=access_denied` without a session; any other
+// failure redirects to `/` without a session.
+//
+// Corresponds with GET /api/v1/auth/telegram/callback (the `FinishTelegramLogin` operationId).
+func (c *Client) FinishTelegramLogin(ctx context.Context, params *FinishTelegramLoginParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishTelegramLoginRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartTelegramLogin Start a browser sign-in with Telegram
+//
+// Keeps the state, nonce, and PKCE verifier of the sign-in in the
+// `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+// to the Telegram authorization address.
+//
+// Corresponds with GET /api/v1/auth/telegram/login (the `StartTelegramLogin` operationId).
+func (c *Client) StartTelegramLogin(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartTelegramLoginRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -4982,6 +5058,116 @@ func NewCreateSessionRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewFinishTelegramLoginRequest constructs an http.Request for the FinishTelegramLogin method
+func NewFinishTelegramLoginRequest(server string, params *FinishTelegramLoginParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/telegram/callback")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Code != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.UnderscoreUnderscoreHostTelegramLogin != nil {
+			var cookieParam0 string
+
+			cookieParam0, err = runtime.StyleParamWithOptions("simple", true, "__Host-telegram-login", *params.UnderscoreUnderscoreHostTelegramLogin, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationCookie, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			cookie0 := &http.Cookie{
+				Name:  "__Host-telegram-login",
+				Value: cookieParam0,
+			}
+			req.AddCookie(cookie0)
+		}
+	}
+	return req, nil
+}
+
+// NewStartTelegramLoginRequest constructs an http.Request for the StartTelegramLogin method
+func NewStartTelegramLoginRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/telegram/login")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListChartIndicatorsRequest constructs an http.Request for the ListChartIndicators method
 func NewListChartIndicatorsRequest(server string, params *ListChartIndicatorsParams) (*http.Request, error) {
 	var err error
@@ -5910,6 +6096,8 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSessionWithResponse Revoke the current session
 	//
+	// A session presented in the `__Host-session` cookie is revoked and the cookie is removed.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/auth/session (the `DeleteSession` operationId).
@@ -5921,6 +6109,31 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/auth/session (the `CreateSession` operationId).
 	CreateSessionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CreateSessionResponse, error)
+
+	// FinishTelegramLoginWithResponse Finish a browser sign-in with Telegram
+	//
+	// Telegram redirects the browser here. The server matches `state` with the
+	// `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+	// a verified ID token, and sets the session in the `__Host-session` cookie,
+	// then redirects to `/`. A Telegram user who is not an application user is
+	// redirected to `/?auth_error=access_denied` without a session; any other
+	// failure redirects to `/` without a session.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/auth/telegram/callback (the `FinishTelegramLogin` operationId).
+	FinishTelegramLoginWithResponse(ctx context.Context, params *FinishTelegramLoginParams, reqEditors ...RequestEditorFn) (*FinishTelegramLoginResponse, error)
+
+	// StartTelegramLoginWithResponse Start a browser sign-in with Telegram
+	//
+	// Keeps the state, nonce, and PKCE verifier of the sign-in in the
+	// `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+	// to the Telegram authorization address.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/auth/telegram/login (the `StartTelegramLogin` operationId).
+	StartTelegramLoginWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartTelegramLoginResponse, error)
 
 	// ListChartIndicatorsWithResponse List the indicators charts of an interval request
 	//
@@ -7687,6 +7900,11 @@ func (r AnalyzeMarketResponse) ContentType() string {
 	return ""
 }
 
+// DeleteSessionResponse204Headers the declared response headers of an HTTP 204 response for DeleteSession
+type DeleteSessionResponse204Headers struct {
+	SetCookie *string
+}
+
 type DeleteSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7696,6 +7914,8 @@ type DeleteSessionResponse struct {
 	JSON403 *SessionRequired
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *DeleteSessionResponse204Headers
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -7798,6 +8018,90 @@ func (r CreateSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// FinishTelegramLoginResponse302Headers the declared response headers of an HTTP 302 response for FinishTelegramLogin
+type FinishTelegramLoginResponse302Headers struct {
+	Location  *string
+	SetCookie *string
+}
+
+type FinishTelegramLoginResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers302 the parsed response headers for an HTTP 302 response
+	Headers302 *FinishTelegramLoginResponse302Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishTelegramLoginResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishTelegramLoginResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishTelegramLoginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishTelegramLoginResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartTelegramLoginResponse302Headers the declared response headers of an HTTP 302 response for StartTelegramLogin
+type StartTelegramLoginResponse302Headers struct {
+	Location  *string
+	SetCookie *string
+}
+
+type StartTelegramLoginResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// Headers302 the parsed response headers for an HTTP 302 response
+	Headers302 *StartTelegramLoginResponse302Headers
+}
+
+// GetBody returns the raw response body bytes
+func (r StartTelegramLoginResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartTelegramLoginResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartTelegramLoginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartTelegramLoginResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -9174,6 +9478,8 @@ func (c *ClientWithResponses) AnalyzeMarketWithResponse(ctx context.Context, bod
 
 // DeleteSessionWithResponse Revoke the current session
 //
+// A session presented in the `__Host-session` cookie is revoked and the cookie is removed.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /api/v1/auth/session (the `DeleteSession` operationId).
@@ -9196,6 +9502,43 @@ func (c *ClientWithResponses) CreateSessionWithResponse(ctx context.Context, req
 		return nil, err
 	}
 	return ParseCreateSessionResponse(rsp)
+}
+
+// FinishTelegramLoginWithResponse Finish a browser sign-in with Telegram
+//
+// Telegram redirects the browser here. The server matches `state` with the
+// `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+// a verified ID token, and sets the session in the `__Host-session` cookie,
+// then redirects to `/`. A Telegram user who is not an application user is
+// redirected to `/?auth_error=access_denied` without a session; any other
+// failure redirects to `/` without a session.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/auth/telegram/callback (the `FinishTelegramLogin` operationId).
+func (c *ClientWithResponses) FinishTelegramLoginWithResponse(ctx context.Context, params *FinishTelegramLoginParams, reqEditors ...RequestEditorFn) (*FinishTelegramLoginResponse, error) {
+	rsp, err := c.FinishTelegramLogin(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishTelegramLoginResponse(rsp)
+}
+
+// StartTelegramLoginWithResponse Start a browser sign-in with Telegram
+//
+// Keeps the state, nonce, and PKCE verifier of the sign-in in the
+// `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+// to the Telegram authorization address.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/auth/telegram/login (the `StartTelegramLogin` operationId).
+func (c *ClientWithResponses) StartTelegramLoginWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartTelegramLoginResponse, error) {
+	rsp, err := c.StartTelegramLogin(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartTelegramLoginResponse(rsp)
 }
 
 // ListChartIndicatorsWithResponse List the indicators charts of an interval request
@@ -10753,6 +11096,19 @@ func ParseDeleteSessionResponse(rsp *http.Response) (*DeleteSessionResponse, err
 
 	}
 
+	switch {
+	case rsp.StatusCode == 204:
+		var headers DeleteSessionResponse204Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers204 = &headers
+	}
+
 	return response, nil
 }
 
@@ -10798,6 +11154,78 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 		}
 		response.JSON500 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseFinishTelegramLoginResponse parses an HTTP response from a FinishTelegramLoginWithResponse call
+func ParseFinishTelegramLoginResponse(rsp *http.Response) (*FinishTelegramLoginResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishTelegramLoginResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
+		var headers FinishTelegramLoginResponse302Headers
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers302 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseStartTelegramLoginResponse parses an HTTP response from a StartTelegramLoginWithResponse call
+func ParseStartTelegramLoginResponse(rsp *http.Response) (*StartTelegramLoginResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartTelegramLoginResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
+		var headers StartTelegramLoginResponse302Headers
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers302 = &headers
 	}
 
 	return response, nil

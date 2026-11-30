@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"net/http"
@@ -17,7 +18,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func TestSameWebSocketOrigin(t *testing.T) {
+func TestSameOrigin(t *testing.T) {
 	tests := []struct {
 		name   string
 		host   string
@@ -37,8 +38,8 @@ func TestSameWebSocketOrigin(t *testing.T) {
 			if test.origin != "" {
 				request.Header.Set("Origin", test.origin)
 			}
-			if got := sameWebSocketOrigin(request); got != test.want {
-				t.Fatalf("sameWebSocketOrigin() = %t, want %t", got, test.want)
+			if got := sameOrigin(request); got != test.want {
+				t.Fatalf("sameOrigin() = %t, want %t", got, test.want)
 			}
 		})
 	}
@@ -66,7 +67,9 @@ func (liveTestService) Unsubscribe(string, kline.Key) {}
 func (liveTestService) RemoveClient(string)           {}
 
 // The handshake authenticates the session token offered after the live
-// protocol, so no unauthenticated or API token socket is ever upgraded.
+// protocol, or the session cookie when only the live protocol is offered, so
+// no unauthenticated or API token socket is ever upgraded, and other sites
+// cannot use the cookie.
 func TestLiveCandleHandshakeAuthenticatesSession(t *testing.T) {
 	charts := newTestChartService(t, newChartHistoryStub())
 	server := httptest.NewServer(newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)))
@@ -75,10 +78,16 @@ func TestLiveCandleHandshakeAuthenticatesSession(t *testing.T) {
 	tests := []struct {
 		name      string
 		protocols []string
+		cookie    string
+		origin    string
 		status    int
 	}{
 		{name: "session", protocols: []string{liveCandleProtocol, "valid"}, status: http.StatusSwitchingProtocols},
 		{name: "missing token", protocols: []string{liveCandleProtocol}, status: http.StatusUnauthorized},
+		{name: "session cookie", protocols: []string{liveCandleProtocol}, cookie: "valid", status: http.StatusSwitchingProtocols},
+		{name: "offered token wins over cookie", protocols: []string{liveCandleProtocol, "expired"}, cookie: "valid", status: http.StatusUnauthorized},
+		{name: "invalid session cookie", protocols: []string{liveCandleProtocol}, cookie: "expired", status: http.StatusUnauthorized},
+		{name: "session cookie from another site", protocols: []string{liveCandleProtocol}, cookie: "valid", origin: "https://attacker.example", status: http.StatusForbidden},
 		{name: "unknown protocol", protocols: []string{"other", "valid"}, status: http.StatusUnauthorized},
 		{name: "invalid token", protocols: []string{liveCandleProtocol, "expired"}, status: http.StatusUnauthorized},
 		{name: "API token", protocols: []string{liveCandleProtocol, "cst_valid"}, status: http.StatusForbidden},
@@ -86,7 +95,11 @@ func TestLiveCandleHandshakeAuthenticatesSession(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			dialer := websocket.Dialer{Subprotocols: test.protocols, HandshakeTimeout: 2 * time.Second}
-			connection, response, err := dialer.Dial(url, http.Header{"Origin": {server.URL}})
+			header := http.Header{"Origin": {cmp.Or(test.origin, server.URL)}}
+			if test.cookie != "" {
+				header.Set("Cookie", sessionCookie+"="+test.cookie)
+			}
+			connection, response, err := dialer.Dial(url, header)
 			if response == nil {
 				t.Fatalf("Dial() error = %v", err)
 			}

@@ -34,3 +34,13 @@ type User struct {
 type UserStore interface {
 	FindByTelegramID(context.Context, int64) (User, error)
 }
+
+// LoginChallenge holds the secrets of one browser sign-in with Telegram
+// OpenID Connect, which the browser keeps until Telegram redirects it back:
+// State binds the redirect to the browser, Nonce the ID token to the sign-in,
+// and Verifier is the PKCE code verifier.
+type LoginChallenge struct {
+	State    string
+	Nonce    string
+	Verifier string
+}

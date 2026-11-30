@@ -31,13 +31,18 @@ type ServerConfig struct {
 	HTTPAddress            string
 	LogLevel               string
 	TelegramInitDataMaxAge time.Duration
-	SessionIdleTTL         time.Duration
-	SessionAbsoluteTTL     time.Duration
-	SyncWorkers            int
-	SyncRetryAttempts      int
-	ShutdownTimeout        time.Duration
-	CoinGeckoDemoAPIKey    string
-	APIDocsEnabled         bool
+	// PublicURL is the HTTPS origin browsers open the service at, without a
+	// trailing slash.
+	PublicURL                string
+	TelegramOIDCClientID     string
+	TelegramOIDCClientSecret string
+	SessionIdleTTL           time.Duration
+	SessionAbsoluteTTL       time.Duration
+	SyncWorkers              int
+	SyncRetryAttempts        int
+	ShutdownTimeout          time.Duration
+	CoinGeckoDemoAPIKey      string
+	APIDocsEnabled           bool
 }
 
 // LoadServer reads and validates server configuration from the environment.
@@ -55,6 +60,15 @@ func LoadServer() (ServerConfig, error) {
 		return ServerConfig{}, err
 	}
 	if cfg.HTTPAddress, err = LoadHTTPAddress(); err != nil {
+		return ServerConfig{}, err
+	}
+	if cfg.PublicURL, err = publicURL("PUBLIC_URL"); err != nil {
+		return ServerConfig{}, err
+	}
+	if cfg.TelegramOIDCClientID, err = required("TELEGRAM_OIDC_CLIENT_ID"); err != nil {
+		return ServerConfig{}, err
+	}
+	if cfg.TelegramOIDCClientSecret, err = required("TELEGRAM_OIDC_CLIENT_SECRET"); err != nil {
 		return ServerConfig{}, err
 	}
 	cfg.CoinGeckoDemoAPIKey = os.Getenv("COINGECKO_DEMO_API_KEY")
@@ -146,6 +160,21 @@ func required(name string) (string, error) {
 		return "", fmt.Errorf("%s is required", name)
 	}
 	return value, nil
+}
+
+// publicURL reads an HTTPS origin, such as https://scanner.example.com, and
+// returns it without a trailing slash.
+func publicURL(name string) (string, error) {
+	value, err := required(name)
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil ||
+		strings.TrimSuffix(parsed.Path, "/") != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("%s must be an HTTPS origin such as https://scanner.example.com", name)
+	}
+	return parsed.Scheme + "://" + parsed.Host, nil
 }
 
 func positiveDuration(name string, fallback time.Duration) (time.Duration, error) {

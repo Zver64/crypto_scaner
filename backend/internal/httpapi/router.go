@@ -64,6 +64,8 @@ type Dependencies struct {
 	GridLimits   GridLimits
 	// Sessions issues and revokes session tokens.
 	Sessions Sessions
+	// TelegramLogin signs browsers in with Telegram.
+	TelegramLogin TelegramLogin
 	// Authenticator authenticates HTTP and WebSocket requests.
 	Authenticator Authenticator
 	// APITokens serves the administrator's API tokens.
@@ -136,6 +138,8 @@ func newHandler(logger *slog.Logger, dependencies Dependencies, options Options,
 	router := http.NewServeMux()
 	router.Handle("/health/", operations)
 	router.Handle("POST /api/v1/auth/session", requireInitData(limitRequestBody(validator(operations))))
+	router.Handle("GET /api/v1/auth/telegram/login", validator(operations))
+	router.Handle("GET "+TelegramCallbackPath, validator(operations))
 	if err := registerSecuredOperations(router, spec, authenticate, defaultJSONContentType(limitRequestBody(validator(operations)))); err != nil {
 		panic(fmt.Sprintf("route OpenAPI contract: %v", err))
 	}

@@ -193,6 +193,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	sessions := auth.NewSessions(store, authtelegram.New(cfg.TelegramBotToken, cfg.TelegramInitDataMaxAge, authtelegram.Options{}),
 		cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL, logger, auth.SessionOptions{})
 	apiTokens := auth.NewAPITokens(store, logger, auth.APITokensOptions{})
+	telegramLogin := authtelegram.NewLogin(ctx, cfg.TelegramOIDCClientID, cfg.TelegramOIDCClientSecret, cfg.PublicURL+httpapi.TelegramCallbackPath)
 	handler, err := httpapi.New(logger, httpapi.Dependencies{
 		Readiness:     store,
 		Analysis:      analysisService,
@@ -200,6 +201,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 		History:       store,
 		GridLimits:    gridlimits.New(exchange, binance.NewUsdM(), coinM, store, logger, gridlimits.Options{}),
 		Sessions:      sessions,
+		TelegramLogin: telegramLogin,
 		Authenticator: auth.NewAuthenticator(sessions, apiTokens, cfg.AdminTelegramID),
 		APITokens:     apiTokens,
 		Chart:         chartService,

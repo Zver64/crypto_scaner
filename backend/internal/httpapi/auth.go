@@ -5,15 +5,19 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"crypto-scanner/internal/auth"
 )
 
-// Sessions exchanges Telegram init data for session tokens and revokes them.
-// Exchange fails with auth.ErrUnauthenticated or auth.ErrAccessDenied.
+// Sessions issues session tokens for Telegram init data or a Telegram ID
+// verified by a browser sign-in, and revokes them. Exchange fails with
+// auth.ErrUnauthenticated or auth.ErrAccessDenied, Issue with
+// auth.ErrAccessDenied.
 type Sessions interface {
 	Exchange(ctx context.Context, rawInitData string) (auth.IssuedSession, error)
+	Issue(ctx context.Context, telegramID int64) (auth.IssuedSession, error)
 	Revoke(ctx context.Context, token string) error
 }
 
@@ -25,9 +29,15 @@ type Authenticator interface {
 
 type userContextKey struct{}
 
-// credentialContextKey holds the presented credential: the init data of a
-// session exchange, or the session token of an authenticated request.
+// credentialContextKey holds the presented credential.
 type credentialContextKey struct{}
+
+// credential is the init data of a session exchange, or the session token of
+// an authenticated request, which cookie reports presented in sessionCookie.
+type credential struct {
+	value  string
+	cookie bool
+}
 
 // UserFromContext returns the application user attached by the authentication middleware.
 func UserFromContext(ctx context.Context) (auth.User, bool) {
@@ -35,9 +45,9 @@ func UserFromContext(ctx context.Context) (auth.User, bool) {
 	return user, ok
 }
 
-func credentialFromContext(ctx context.Context) string {
-	credential, _ := ctx.Value(credentialContextKey{}).(string)
-	return credential
+func credentialFromContext(ctx context.Context) credential {
+	presented, _ := ctx.Value(credentialContextKey{}).(credential)
+	return presented
 }
 
 // Authentication failure messages shared by HTTP and WebSocket clients.
@@ -47,25 +57,66 @@ const (
 	initDataInvalidMessage        = "Telegram authentication is invalid or expired"
 )
 
-// requireSession protects handlers with "Authorization: Bearer <session token>".
+// requireSession protects handlers with "Authorization: Bearer <token>" or,
+// for a request without an Authorization header, the session in
+// sessionCookie. A request authenticated by the cookie that may change state
+// (any method but GET, HEAD, and OPTIONS) must come from the same origin.
 func requireSession(authenticator Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-			token, ok := authorizationCredential(request.Header.Get("Authorization"), "Bearer")
+			presented, ok := sessionCredential(request)
 			if !ok {
 				writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
 				return
 			}
-			user, err := authenticator.Authenticate(request.Context(), token)
+			if presented.cookie && !safeMethod(request.Method) && !sameOrigin(request) {
+				writeAPIError(response, http.StatusForbidden, "origin_mismatch", "The request must come from the origin of this service", nil)
+				return
+			}
+			user, err := authenticator.Authenticate(request.Context(), presented.value)
 			if err != nil {
 				writeAuthenticationError(response, request, logger, err)
 				return
 			}
 			ctx := context.WithValue(request.Context(), userContextKey{}, user)
-			ctx = context.WithValue(ctx, credentialContextKey{}, token)
+			ctx = context.WithValue(ctx, credentialContextKey{}, presented)
 			next.ServeHTTP(response, request.WithContext(ctx))
 		})
 	}
+}
+
+// sessionCredential returns the Bearer token of the Authorization header or,
+// without that header, the session in sessionCookie.
+func sessionCredential(request *http.Request) (credential, bool) {
+	if header := request.Header.Get("Authorization"); header != "" {
+		token, ok := authorizationCredential(header, "Bearer")
+		return credential{value: token}, ok
+	}
+	return sessionCookieCredential(request)
+}
+
+// sessionCookieCredential returns the session in sessionCookie.
+func sessionCookieCredential(request *http.Request) (credential, bool) {
+	cookie, err := request.Cookie(sessionCookie)
+	if err != nil || cookie.Value == "" {
+		return credential{}, false
+	}
+	return credential{value: cookie.Value, cookie: true}, true
+}
+
+// safeMethod reports a method that must not change state (RFC 9110).
+func safeMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+}
+
+// sameOrigin reports a request whose Origin header names the requested host.
+func sameOrigin(request *http.Request) bool {
+	raw := request.Header.Get("Origin")
+	if raw == "" {
+		return false
+	}
+	origin, err := url.Parse(raw)
+	return err == nil && (origin.Scheme == "http" || origin.Scheme == "https") && strings.EqualFold(origin.Host, request.Host)
 }
 
 // writeAuthenticationError answers a request whose token Authenticator.Authenticate
@@ -95,7 +146,7 @@ func requireInitData(next http.Handler) http.Handler {
 			writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
 			return
 		}
-		next.ServeHTTP(response, request.WithContext(context.WithValue(request.Context(), credentialContextKey{}, initData)))
+		next.ServeHTTP(response, request.WithContext(context.WithValue(request.Context(), credentialContextKey{}, credential{value: initData})))
 	})
 }
 
@@ -134,7 +185,7 @@ func authorizationCredential(header, scheme string) (string, bool) {
 }
 
 func (api *api) CreateSession(ctx context.Context, _ CreateSessionRequestObject) (CreateSessionResponseObject, error) {
-	issued, err := api.Sessions.Exchange(ctx, credentialFromContext(ctx))
+	issued, err := api.Sessions.Exchange(ctx, credentialFromContext(ctx).value)
 	switch {
 	case err == nil:
 		return CreateSession201JSONResponse{Token: issued.Token, ExpiresAt: issued.ExpiresAt}, nil
@@ -149,9 +200,17 @@ func (api *api) CreateSession(ctx context.Context, _ CreateSessionRequestObject)
 	}
 }
 
+// DeleteSession revokes the presented session; a session presented in
+// sessionCookie also loses its cookie.
 func (api *api) DeleteSession(ctx context.Context, _ DeleteSessionRequestObject) (DeleteSessionResponseObject, error) {
-	if err := api.Sessions.Revoke(ctx, credentialFromContext(ctx)); err != nil {
+	presented := credentialFromContext(ctx)
+	if err := api.Sessions.Revoke(ctx, presented.value); err != nil {
 		return DeleteSession500JSONResponse{api.internalError(ctx, "delete_session", err)}, nil
 	}
-	return DeleteSession204Response{}, nil
+	var revoked DeleteSession204Response
+	if presented.cookie {
+		removal := expiredCookie(sessionCookie).String()
+		revoked.Headers.SetCookie = &removal
+	}
+	return revoked, nil
 }

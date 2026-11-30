@@ -103,9 +103,8 @@ In addition to the usual review checks, every review also checks decomposition, 
 
 ## Commits
 
-Use Conventional Commit messages. Use `feat:` and `fix:` only when a release
-should receive the matching SemVer bump; use `!` or `BREAKING CHANGE:` only for
-a genuine breaking change.
+Use Conventional Commit messages. Use `!` or `BREAKING CHANGE:` only for a
+genuine breaking change.
 Do not add AI or tool attribution (such as `Co-Authored-By` trailers) to commit messages or pull requests.
 Create commits only when the user asks.
 

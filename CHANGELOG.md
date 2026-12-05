@@ -1,5 +1,17 @@
 # Changelog
 
+## [9.5.0](https://github.com/Zver64/crypto_scaner/compare/v9.4.0...v9.5.0) (2026-12-05)
+
+
+### Features
+
+* measure price changes on the chart with a ruler ([080cb68](https://github.com/Zver64/crypto_scaner/commit/080cb687efd5f2c458ba52ad7e03ff90cad59f6d))
+
+
+### Bug Fixes
+
+* snap the chart crosshair to candle open, high, low, and close ([09fabdf](https://github.com/Zver64/crypto_scaner/commit/09fabdf92f3e3907e81b35c8ee8f41263b3b10f6))
+
 ## [9.4.0](https://github.com/Zver64/crypto_scaner/compare/v9.3.0...v9.4.0) (2026-12-05)
 
 

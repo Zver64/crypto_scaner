@@ -6,8 +6,8 @@ import {
 	gridCountCap,
 	gridCountForRange,
 	gridCountForStep,
-	gridCountStepError,
 	gridCountStepPercent,
+	gridCountStepWarning,
 } from "@/features/instrument-analysis/grid-estimator/grid-range";
 
 describe("grid count step", () => {
@@ -17,12 +17,13 @@ describe("grid count step", () => {
 		expect(gridCountStepPercent(range, "geometric")).toBeGreaterThan(5);
 	});
 
-	it("rejects a step outside the hourly-to-daily range", () => {
-		expect(gridCountStepError(2, 1, 3)).toBeNull();
-		expect(gridCountStepError(0.5, 1, 3)).toContain("from 1% to 3%");
-		expect(gridCountStepError(4, 1, null)).toBeNull();
-		expect(gridCountStepError(0.5, 1, null)).toContain("at least 1%");
-		expect(gridCountStepError(0.5, null, 3)).toBeNull();
+	it("warns about a step outside the hourly-to-daily range", () => {
+		expect(gridCountStepWarning(2, 1, 3)).toBeNull();
+		expect(gridCountStepWarning(0.5, 1, 3)).toContain("outside 1% to 3%");
+		expect(gridCountStepWarning(4, 1, 3)).toContain("outside 1% to 3%");
+		expect(gridCountStepWarning(4, 1, null)).toBeNull();
+		expect(gridCountStepWarning(0.5, 1, null)).toContain("below 1%");
+		expect(gridCountStepWarning(0.5, null, 3)).toBeNull();
 	});
 });
 

@@ -23,8 +23,8 @@ import {
 	evenUpperBound,
 	gridCountCap,
 	gridCountForRange,
-	gridCountStepError,
 	gridCountStepPercent,
+	gridCountStepWarning,
 } from "@/features/instrument-analysis/grid-estimator/grid-range";
 import { marketMinimumInvestment } from "@/features/instrument-analysis/grid-estimator/investment-minimum";
 import type {
@@ -103,6 +103,13 @@ export function useGridMarket({
 	// The grid counts Binance accepts for the committed grid; the form checks
 	// the grid count against them.
 	const gridCounts = gridCountRange(market, committed, gridType, gridLimits);
+	// Warns when the committed grid's minimum step leaves the hourly-to-daily
+	// range.
+	const gridCountWarning = gridCountStepWarning(
+		gridCountStepPercent(committed, gridType),
+		hourlyRange,
+		dailyRange,
+	);
 	const maxCount: GridCountCap = (range) =>
 		gridCountCap(market, range, gridLimits);
 
@@ -246,17 +253,14 @@ export function useGridMarket({
 		applyRange({ ...committedRange(current()), lowerPrice }, { lowerMarkup });
 	}
 
-	const typedCountStep = (gridCount: string) => {
+	// Commits a typed grid count and moves the step to its step, even outside
+	// the slider's hourly-to-daily range, so later range changes keep it.
+	function commitGridCount(gridCount: string) {
 		const marketValues = current();
-		return gridCountStepPercent(
+		const stepPercent = gridCountStepPercent(
 			{ ...marketValues.committed, gridCount },
 			marketValues.gridType,
 		);
-	};
-
-	// Commits an accepted grid count and moves the step slider to its step.
-	function commitGridCount(gridCount: string) {
-		const stepPercent = typedCountStep(gridCount);
 		if (stepPercent !== null && hourlyRange !== null) {
 			form.setFieldValue(
 				marketField(market, "rangePercent"),
@@ -299,12 +303,6 @@ export function useGridMarket({
 		if (field === "lowerPrice") {
 			return lowerPriceLimitError(bounds, value, priceUnit) ?? undefined;
 		}
-		if (field === "gridCount") {
-			return (
-				gridCountStepError(typedCountStep(value), hourlyRange, dailyRange) ??
-				undefined
-			);
-		}
 		return undefined;
 	}
 
@@ -321,6 +319,7 @@ export function useGridMarket({
 		dailyRange,
 		defaultRangePercent,
 		estimate,
+		gridCountWarning,
 		gridCounts,
 		hourlyRange,
 		minimumInvestment,

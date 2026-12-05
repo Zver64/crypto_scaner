@@ -12,7 +12,7 @@ import type { useGridMarket } from "@/features/instrument-analysis/grid-estimato
 
 interface GridPriceInputsProps extends Pick<
 	ReturnType<typeof useGridMarket>,
-	"commitError" | "commitField"
+	"commitError" | "commitField" | "gridCountWarning"
 > {
 	committed: GridInput;
 	disabled: boolean;
@@ -34,6 +34,7 @@ export function GridPriceInputs({
 	committed,
 	disabled,
 	form,
+	gridCountWarning,
 	gridCounts,
 	investmentAsset,
 	market,
@@ -45,6 +46,7 @@ export function GridPriceInputs({
 		label: string;
 		name: GridInputField;
 		placeholder?: string;
+		warning?: string;
 	}[] = [
 		{
 			allowDecimal: true,
@@ -63,6 +65,7 @@ export function GridPriceInputs({
 			placeholder: gridCounts
 				? `${gridCounts.min}–${gridCounts.max}`
 				: undefined,
+			warning: gridCountWarning ?? undefined,
 		},
 		{
 			allowDecimal: true,
@@ -73,7 +76,7 @@ export function GridPriceInputs({
 	];
 	return (
 		<SimpleGrid cols={2} spacing="md">
-			{inputs.map(({ allowDecimal, label, name, placeholder }) => (
+			{inputs.map(({ allowDecimal, label, name, placeholder, warning }) => (
 				<form.AppField
 					key={name}
 					listeners={{
@@ -103,6 +106,7 @@ export function GridPriceInputs({
 								}
 							}}
 							required
+							warning={warning}
 						/>
 					)}
 				</form.AppField>

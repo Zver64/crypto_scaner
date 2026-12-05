@@ -345,10 +345,10 @@ export function gridCountStepPercent(
 }
 
 /**
- * Returns why a grid count's minimum step leaves the hourly-to-daily range, or
- * null when it stays inside or no hourly range bounds it.
+ * Returns a warning that a grid count's minimum step leaves the hourly-to-daily
+ * range, or null when it stays inside or no hourly range bounds it.
  */
-export function gridCountStepError(
+export function gridCountStepWarning(
 	stepPercent: number | null,
 	hourlyRange: number | null,
 	dailyRange: number | null,
@@ -361,9 +361,9 @@ export function gridCountStepError(
 	) {
 		return null;
 	}
-	return `Minimum grid step would be ${formatRangePercent(stepPercent)}; it must be ${
+	return `Minimum grid step is ${formatRangePercent(stepPercent)}, ${
 		dailyRange === null
-			? `at least ${formatRangePercent(hourlyRange)}`
-			: `from ${formatRangePercent(hourlyRange)} to ${formatRangePercent(dailyRange)}`
+			? `below ${formatRangePercent(hourlyRange)}`
+			: `outside ${formatRangePercent(hourlyRange)} to ${formatRangePercent(dailyRange)}`
 	}`;
 }

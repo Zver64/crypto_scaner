@@ -3,6 +3,7 @@ import {
 	Button,
 	Group,
 	Input,
+	type InputWrapperProps,
 	NumberInput,
 	type NumberInputProps,
 	useMantineTheme,
@@ -33,6 +34,9 @@ interface NumberFieldProps extends Omit<
 	asString?: boolean;
 	// Values chosen with one tap, shown as buttons beside the input.
 	presets?: readonly NumberFieldPreset[];
+	// Shown below the input in place of the description, without blocking the
+	// value the way an error does.
+	warning?: string;
 }
 
 // Holds what NumberInput emits: a number, or a string while it is empty or
@@ -43,6 +47,7 @@ export function NumberField({
 	label,
 	presets,
 	required,
+	warning,
 	withAsterisk,
 	...props
 }: NumberFieldProps) {
@@ -67,7 +72,18 @@ export function NumberField({
 				}
 			: { onChange: field.handleChange }),
 	};
-	const wrapper = { description, label, required, withAsterisk };
+	const wrapper = {
+		label,
+		required,
+		withAsterisk,
+		...(warning
+			? {
+					description: warning,
+					descriptionProps: { c: "yellow" },
+					inputWrapperOrder: ["label", "input", "description", "error"],
+				}
+			: { description }),
+	} satisfies InputWrapperProps;
 	if (!presets?.length) return <NumberInput {...input} {...wrapper} />;
 	// The label and description stand above the row, so the buttons line up
 	// with the input. The row keeps the gap Mantine leaves below a label.

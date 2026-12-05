@@ -7,6 +7,10 @@ import {
 	gridLevels,
 	parseGridInput,
 } from "@/features/instrument-analysis/grid-estimator/calculator/grid";
+import {
+	coinmGridMargin,
+	usdmGridMargin,
+} from "@/features/instrument-analysis/grid-estimator/calculator/minimum-investment";
 import type {
 	GridInput,
 	GridType,
@@ -31,6 +35,10 @@ export interface FuturesGridInput extends GridInput {
 	direction: PositionDirection;
 	gridType: GridType;
 	leverage: number;
+	// The quantity step of an order: in coins for linear contracts, or the
+	// contract value in USD for inverse ones. Null leaves quantities unrounded.
+	lot: Decimal | null;
+	maintenanceMarginRate: Decimal;
 }
 
 // Amounts are in the margin currency: the quote for linear contracts, the
@@ -47,6 +55,9 @@ export interface FuturesGridEstimate {
 	// Null when the position can never be liquidated.
 	liquidationPrice: Decimal | null;
 	lowerPrice: Decimal;
+	// The quantity of every order: coins for linear contracts, USD for inverse
+	// ones.
+	orderQuantity: Decimal;
 	stepPercentMaximum: Decimal;
 	stepPercentMinimum: Decimal;
 	tradeMaximum: FuturesGridTrade;
@@ -89,7 +100,7 @@ function gridTrade(
 	};
 }
 
-// Returns the price at which the isolated margin balance equals the
+// Returns the price at which the margin balance equals the
 // maintenance margin, or null when the position can never be liquidated.
 // `quantity` is the position size in coins, `notional` its entry value in the
 // quote, and `margin` is in the quote for linear and in the coin for inverse
@@ -100,9 +111,9 @@ function liquidationPriceOf(
 	quantity: Decimal,
 	notional: Decimal,
 	margin: Decimal,
+	mmr: Decimal,
 ): Decimal | null {
 	const one = new GridDecimal(1);
-	const mmr = FUTURES_GRID_MAINTENANCE_MARGIN_RATE;
 	let price: Decimal;
 	if (contract === "linear") {
 		// WB ± Q·(LP − EP) = MMR·Q·LP.
@@ -122,14 +133,13 @@ function liquidationPriceOf(
 }
 
 /**
- * Estimates a futures grid with equal quote (USD) notional per order and the
- * whole investment as isolated margin: in the quote for linear contracts, in
- * the coin for inverse ones, converted at the current price. The liquidation price assumes
- * the price moves straight against the grid without a completed trade: orders
- * on the far side of the current price fill at market when the bot starts,
- * the rest fill one by one as their level is reached, and the position is
- * liquidated as soon as the price reaches its liquidation price, possibly
- * before every order has filled. Fees are left out of the liquidation.
+ * Estimates a futures grid the way Binance sizes and checks it. Every order
+ * holds the same quantity: the investment over the margin one unit of it
+ * needs (coins for linear contracts, USD for inverse ones), rounded down to
+ * the lot. Orders sit on every level but the one nearest the current price;
+ * those on its far side fill at market when the bot starts. The liquidation
+ * price is that of the whole position, every order filled, with the
+ * investment as margin and without fees.
  */
 export function calculateFuturesGrid(
 	input: FuturesGridInput,
@@ -153,56 +163,68 @@ export function calculateFuturesGrid(
 
 	const levels = gridLevels(lowerPrice, upperPrice, gridCount, input.gridType);
 	const isLinear = input.contract === "linear";
-	// Quote (USD) notional of each grid order.
-	const allocationPerOrder = investment
-		.times(input.leverage)
-		.times(isLinear ? 1 : currentPrice)
-		.div(gridCount);
-	assertSupportedGridValue(allocationPerOrder, "Allocation per order", true);
+	const position = {
+		direction: input.direction,
+		leverage: input.leverage,
+		price: currentPrice,
+	};
+	const one = new GridDecimal(1);
+	const unitMargin = isLinear
+		? usdmGridMargin(levels, position, one)
+		: coinmGridMargin(levels, position, one);
+	const exactQuantity = investment.div(unitMargin);
+	// Coins of each order for linear contracts, USD for inverse ones.
+	const quantity = input.lot
+		? exactQuantity.toNearest(input.lot, GridDecimal.ROUND_DOWN)
+		: exactQuantity;
+	if (!quantity.gt(0))
+		throw new RangeError("Investment is too small for one order per level");
 
-	// Long buy orders sit on every level but the upper one, short sell orders
-	// on every level but the lower one, in the order the price reaches them.
-	const orderPrices = isLong ? levels.slice(0, -1).reverse() : levels.slice(1);
+	const nearest = levels.reduce((closest, level) =>
+		level.minus(currentPrice).abs().lt(closest.minus(currentPrice).abs())
+			? level
+			: closest,
+	);
 	const filledAtMarket = (price: Decimal) =>
-		isLong ? price.gte(currentPrice) : price.lte(currentPrice);
-	const reached = (liquidationPrice: Decimal, price: Decimal) =>
-		isLong ? liquidationPrice.gte(price) : liquidationPrice.lte(price);
-
-	let quantity = new GridDecimal(0);
+		isLong ? price.gt(currentPrice) : price.lt(currentPrice);
+	let positionQuantity = new GridDecimal(0);
 	let notional = new GridDecimal(0);
-	let liquidationPrice: Decimal | null = null;
-	for (const orderPrice of orderPrices) {
-		const fillPrice = filledAtMarket(orderPrice) ? currentPrice : orderPrice;
-		if (liquidationPrice && reached(liquidationPrice, fillPrice)) break;
-		quantity = quantity.plus(allocationPerOrder.div(fillPrice));
-		notional = notional.plus(allocationPerOrder);
-		liquidationPrice = liquidationPriceOf(
-			input.contract,
-			isLong,
-			quantity,
-			notional,
-			investment,
+	for (const level of levels) {
+		if (level === nearest) continue;
+		const fillPrice = filledAtMarket(level) ? currentPrice : level;
+		positionQuantity = positionQuantity.plus(
+			isLinear ? quantity : quantity.div(fillPrice),
 		);
+		notional = notional.plus(isLinear ? quantity.times(fillPrice) : quantity);
 	}
-	assertSupportedGridValue(quantity, "Position quantity", true);
+	assertSupportedGridValue(positionQuantity, "Position quantity", true);
+	const liquidationPrice = liquidationPriceOf(
+		input.contract,
+		isLong,
+		positionQuantity,
+		notional,
+		investment,
+		input.maintenanceMarginRate,
+	);
 
-	const steps = levels
-		.slice(0, -1)
-		.map((lower, index) =>
-			gridTrade(
-				lower,
-				levels[index + 1],
-				input.direction,
-				input.contract,
-				allocationPerOrder,
-			),
+	const steps = levels.slice(0, -1).map((lower, index) => {
+		const upper = levels[index + 1];
+		const openPrice = isLong ? lower : upper;
+		return gridTrade(
+			lower,
+			upper,
+			input.direction,
+			input.contract,
+			isLinear ? quantity.times(openPrice) : quantity,
 		);
+	});
 	const trades = extremes(steps, (trade) => trade.profit);
 	const stepPercents = extremes(steps, (trade) => trade.stepPercent);
 
 	return {
 		liquidationPrice,
 		lowerPrice,
+		orderQuantity: quantity,
 		stepPercentMaximum: stepPercents.maximum.stepPercent,
 		stepPercentMinimum: stepPercents.minimum.stepPercent,
 		tradeMaximum: trades.maximum,

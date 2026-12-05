@@ -87,19 +87,15 @@ export function spotGridMinimumInvestment(
 }
 
 /**
- * Returns the smallest investment, in USDT, a Binance USDT-M long or short
- * grid bot accepts for `levels` (ascending, rounded to the tick size),
- * unrounded. Every order holds the minimum quantity.
+ * Returns the margin, in USDT, a Binance USDT-M long or short grid bot needs
+ * for `quantity` coins on each of `levels` (ascending): the initial margin of
+ * every order and the loss of the orders filled at market at `price`.
  */
-export function usdmGridMinimumInvestment(
+export function usdmGridMargin(
 	levels: readonly Decimal[],
 	{ direction, leverage, price }: FuturesGridPosition,
-	{ minNotional, minQty, stepSize }: GridOrderLimits,
+	quantity: Decimal,
 ): Decimal {
-	const quantity = GridDecimal.max(
-		minQty,
-		ceilToStep(minNotional.div(levels[0]), stepSize),
-	);
 	const isLong = direction === "long";
 	const notional = sum(
 		levels.map((level) => (isLong ? level : GridDecimal.max(level, price))),
@@ -117,16 +113,33 @@ export function usdmGridMinimumInvestment(
 }
 
 /**
- * Returns the smallest investment, in the coin, a Binance COIN-M long or short
+ * Returns the smallest investment, in USDT, a Binance USDT-M long or short
  * grid bot accepts for `levels` (ascending, rounded to the tick size),
- * unrounded. Every order holds the minimum number of contracts.
+ * unrounded. Every order holds the minimum quantity.
  */
-export function coinmGridMinimumInvestment(
+export function usdmGridMinimumInvestment(
+	levels: readonly Decimal[],
+	position: FuturesGridPosition,
+	{ minNotional, minQty, stepSize }: GridOrderLimits,
+): Decimal {
+	const quantity = GridDecimal.max(
+		minQty,
+		ceilToStep(minNotional.div(levels[0]), stepSize),
+	);
+	return usdmGridMargin(levels, position, quantity);
+}
+
+/**
+ * Returns the margin, in the coin, a Binance COIN-M long or short grid bot
+ * needs for orders of `value` USD on each of `levels` (ascending): the initial
+ * margin of every order and the loss of the orders filled at market at
+ * `price`.
+ */
+export function coinmGridMargin(
 	levels: readonly Decimal[],
 	{ direction, leverage, price }: FuturesGridPosition,
-	{ contractSize, minQty }: CoinmGridOrderLimits,
+	value: Decimal,
 ): Decimal {
-	const value = minQty.times(contractSize);
 	const isLong = direction === "long";
 	const coinValue = (level: Decimal) => new GridDecimal(1).div(level);
 	const notional = sum(
@@ -149,4 +162,17 @@ export function coinmGridMinimumInvestment(
 		value.times(marketLoss),
 		leverage,
 	);
+}
+
+/**
+ * Returns the smallest investment, in the coin, a Binance COIN-M long or short
+ * grid bot accepts for `levels` (ascending, rounded to the tick size),
+ * unrounded. Every order holds the minimum number of contracts.
+ */
+export function coinmGridMinimumInvestment(
+	levels: readonly Decimal[],
+	position: FuturesGridPosition,
+	{ contractSize, minQty }: CoinmGridOrderLimits,
+): Decimal {
+	return coinmGridMargin(levels, position, minQty.times(contractSize));
 }

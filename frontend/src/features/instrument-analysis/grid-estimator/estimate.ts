@@ -8,6 +8,7 @@ import { validPositiveNumber } from "@/features/instrument-analysis/grid-estimat
 import { calculateArithmeticSpotGrid } from "@/features/instrument-analysis/grid-estimator/calculator/arithmetic-spot-grid";
 import {
 	calculateFuturesGrid,
+	FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 	type FuturesContract,
 	type FuturesGridEstimate,
 } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
@@ -106,10 +107,16 @@ export function calculateSpotGridInput(
 	);
 }
 
+/**
+ * Calculates a futures grid with the general maintenance margin rate. `lot`
+ * is the market's quantity step (see `FuturesGridInput`), or null without its
+ * Binance limits.
+ */
 export function calculateFuturesGridInput(
 	input: GridInput,
 	{ currentPrice, ...options }: FuturesGridOptions,
 	contract: FuturesContract,
+	lot: Decimal | null,
 ): GridCalculation<FuturesGridEstimate> | null {
 	return calculateGrid(input, () => {
 		if (currentPrice === null)
@@ -119,8 +126,21 @@ export function calculateFuturesGridInput(
 			...options,
 			contract,
 			currentPrice,
+			lot,
+			maintenanceMarginRate: FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 		});
 	});
+}
+
+// The quantity step of a futures market's orders: the USDT-M lot step in
+// coins, or the COIN-M contract value in USD; null without its limits.
+function futuresLot(
+	market: Exclude<GridMarket, "spot">,
+	limits: GridLimitsResponse | null,
+): Decimal | null {
+	const lot =
+		market === "usdm" ? limits?.usdm?.step_size : limits?.coinm?.contract_size;
+	return validPositiveNumber(lot) ? new GridDecimal(lot) : null;
 }
 
 function profitSplit(
@@ -351,13 +371,14 @@ export function liquidationRangeBar(
 
 /**
  * Calculates the estimate of the selected market's grid; COIN-M amounts are in
- * `baseAsset`.
+ * `baseAsset`. Futures order quantities follow the market's Binance lot.
  */
 export function gridMarketEstimate(
 	market: GridMarket,
 	input: GridInput,
 	options: FuturesGridOptions,
 	baseAsset: string,
+	limits: GridLimitsResponse | null,
 ): GridMarketEstimate {
 	if (market === "spot") {
 		const calculation = calculateSpotGridInput(input, options.gridType);
@@ -371,6 +392,7 @@ export function gridMarketEstimate(
 		input,
 		options,
 		FUTURES_CONTRACTS[market],
+		futuresLot(market, limits),
 	);
 	const futuresEstimate = calculation?.estimate ?? null;
 	return {

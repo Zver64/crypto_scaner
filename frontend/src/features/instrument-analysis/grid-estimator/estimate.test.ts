@@ -199,11 +199,12 @@ describe("calculateFuturesGridInput", () => {
 	} as const;
 	const futuresInput = { ...validInput, upperPrice: "121", gridCount: "2" };
 
-	it("shows one geometric trade", () => {
+	it("shows USDT-M geometric trades, which differ in USDT by level", () => {
 		const calculation = calculateFuturesGridInput(
 			futuresInput,
 			options,
 			"linear",
+			null,
 		);
 		const values = futuresGridEstimateValues(
 			calculation?.estimate ?? null,
@@ -211,8 +212,11 @@ describe("calculateFuturesGridInput", () => {
 		);
 
 		expect(calculation?.error).toBeNull();
-		expect(values.profitSplits.map((split) => split.label)).toEqual([
-			"Grid step",
+		expect(
+			values.profitSplits.map(({ label, stepPercent }) => [label, stepPercent]),
+		).toEqual([
+			["Lowest grid step", "10%"],
+			["Highest grid step", "10%"],
 		]);
 	});
 
@@ -224,6 +228,7 @@ describe("calculateFuturesGridInput", () => {
 				gridType: "arithmetic",
 			},
 			"linear",
+			null,
 		);
 
 		expect(
@@ -240,6 +245,7 @@ describe("calculateFuturesGridInput", () => {
 			{ ...futuresInput, investment: "2" },
 			options,
 			"BTC",
+			null,
 		);
 
 		expect(estimate.error).toBeNull();
@@ -252,8 +258,8 @@ describe("calculateFuturesGridInput", () => {
 				],
 			),
 		).toEqual([
-			["Lowest grid step", "10%", "0.2592 BTC"],
-			["Highest grid step", "10%", "0.2852 BTC"],
+			["Lowest grid step", "10%", "0.1372 BTC"],
+			["Highest grid step", "10%", "0.151 BTC"],
 		]);
 	});
 
@@ -265,6 +271,7 @@ describe("calculateFuturesGridInput", () => {
 				currentPrice: null,
 			},
 			"linear",
+			null,
 		);
 
 		expect(calculation?.estimate).toBeNull();

@@ -94,6 +94,7 @@ export function useGridMarket({
 		committed,
 		{ currentPrice: anchor, direction, gridType, leverage },
 		baseAsset,
+		gridLimits,
 	);
 	// The smallest investment Binance accepts for the committed grid; the
 	// form checks the investment against it.

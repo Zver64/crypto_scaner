@@ -14,6 +14,7 @@ import {
 import type { GridInput } from "@/features/instrument-analysis/grid-estimator/calculator/types";
 import {
 	gridCountRange,
+	gridMarketCountFits,
 	gridMarketEstimate,
 	priceAsset,
 } from "@/features/instrument-analysis/grid-estimator/estimate";
@@ -104,6 +105,15 @@ export function useGridMarket({
 	// The grid counts Binance accepts for the committed grid; the form checks
 	// the grid count against them.
 	const gridCounts = gridCountRange(market, committed, gridType, gridLimits);
+	// The nearest grid counts at which a futures grid spends the investment
+	// fully.
+	const gridCountFits = gridMarketCountFits(
+		market,
+		committed,
+		{ currentPrice: anchor, direction, gridType, leverage },
+		gridLimits,
+		gridCounts,
+	);
 	// Warns when the committed grid's minimum step leaves the hourly-to-daily
 	// range.
 	const gridCountWarning = gridCountStepWarning(
@@ -320,6 +330,7 @@ export function useGridMarket({
 		dailyRange,
 		defaultRangePercent,
 		estimate,
+		gridCountFits,
 		gridCountWarning,
 		gridCounts,
 		hourlyRange,

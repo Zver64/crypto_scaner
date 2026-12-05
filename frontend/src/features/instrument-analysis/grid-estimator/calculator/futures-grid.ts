@@ -147,22 +147,11 @@ function liquidationPriceOf(
 	return price.gt(0) ? price : null;
 }
 
-/**
- * Estimates a futures grid the way Binance sizes and checks it. Every order
- * holds the same quantity: the investment over the margin one unit of it
- * needs (coins for linear contracts, USD for inverse ones), rounded down to
- * the lot. Orders sit on every level but the one nearest the current price.
- * A long or short grid fills those on the far side of the price at market when
- * the bot starts; a neutral grid fills nothing and buys below the price and
- * sells above it. A side's liquidation price is where the position
- * it fills order by order, as the price moves straight away from the current
- * one, is liquidated, with the investment as margin and without fees. Binance
- * shows the whole side's position filled, which agrees unless the liquidation
- * comes before the side's last order.
- */
-export function calculateFuturesGrid(
-	input: FuturesGridInput,
-): FuturesGridEstimate {
+// Checks a futures grid's input and sizes its orders the way Binance does:
+// every order holds the investment over the margin one unit of it needs
+// (coins for linear contracts, USD for inverse ones), rounded down to the lot.
+// The quantity is zero when the investment is below one lot an order.
+function sizeFuturesGrid(input: FuturesGridInput) {
 	const { gridCount, investment, lowerPrice, upperPrice } =
 		parseGridInput(input);
 	if (!Number.isFinite(input.currentPrice) || input.currentPrice <= 0) {
@@ -178,26 +167,114 @@ export function calculateFuturesGrid(
 		);
 	}
 	const currentPrice = new GridDecimal(input.currentPrice);
-	const { direction } = input;
-
 	const levels = gridLevels(lowerPrice, upperPrice, gridCount, input.gridType);
-	const isLinear = input.contract === "linear";
 	const position = {
-		direction,
+		direction: input.direction,
 		leverage: input.leverage,
 		price: currentPrice,
 	};
 	const one = new GridDecimal(1);
-	const unitMargin = isLinear
-		? usdmGridMargin(levels, position, one)
-		: coinmGridMargin(levels, position, one);
+	const unitMargin =
+		input.contract === "linear"
+			? usdmGridMargin(levels, position, one)
+			: coinmGridMargin(levels, position, one);
 	const exactQuantity = investment.div(unitMargin);
 	// Coins of each order for linear contracts, USD for inverse ones.
 	const quantity = input.lot
 		? exactQuantity.toNearest(input.lot, GridDecimal.ROUND_DOWN)
 		: exactQuantity;
+	return {
+		currentPrice,
+		investment,
+		levels,
+		lowerPrice,
+		quantity,
+		upperPrice,
+	};
+}
+
+/**
+ * The grid counts nearest to a grid's own that spend the investment fully:
+ * the last counts before the order quantity drops a lot. Null when there is
+ * none on that side.
+ */
+export interface FuturesGridCountFits {
+	next: number | null;
+	previous: number | null;
+}
+
+/**
+ * Returns the grid counts from `min` to `max` nearest to the input's, below
+ * and above it, after which the order quantity drops a lot. The quantity falls
+ * as the grid count grows, so each is found by binary search. Null without a
+ * lot or when the input's grid cannot be sized.
+ */
+export function futuresGridCountFits(
+	input: FuturesGridInput,
+	min: number,
+	max: number,
+): FuturesGridCountFits | null {
+	if (!input.lot) return null;
+	const quantityAt = (gridCount: number) => {
+		try {
+			return sizeFuturesGrid({ ...input, gridCount: String(gridCount) })
+				.quantity;
+		} catch {
+			return new GridDecimal(0);
+		}
+	};
+	const count = Number(input.gridCount);
+	const quantity = quantityAt(count);
+	if (!quantity.gt(0) || count < min || count > max) return null;
+	// The largest count from `low` to `high` whose quantity reaches `target`,
+	// or null when none does.
+	const lastReaching = (low: number, high: number, target: Decimal) => {
+		let found: number | null = null;
+		while (low <= high) {
+			const middle = Math.floor((low + high) / 2);
+			if (quantityAt(middle).gte(target)) {
+				found = middle;
+				low = middle + 1;
+			} else {
+				high = middle - 1;
+			}
+		}
+		return found;
+	};
+	// The end of the input's own quantity, unless the input is that end, then
+	// the end of the next lower quantity.
+	const end = lastReaching(count + 1, max, quantity);
+	const nextQuantity = quantityAt(count + 1);
+	return {
+		next:
+			end ??
+			(count < max && nextQuantity.gt(0)
+				? lastReaching(count + 1, max, nextQuantity)
+				: null),
+		previous: lastReaching(min, count - 1, quantity.plus(input.lot)),
+	};
+}
+
+/**
+ * Estimates a futures grid the way Binance sizes and checks it (see
+ * `sizeFuturesGrid`). Orders sit on every level but the one nearest the
+ * current price. A long or short grid fills those on the far side of the price
+ * at market when the bot starts; a neutral grid fills nothing and buys below
+ * the price and sells above it. A side's liquidation price is where the
+ * position it fills order by order, as the price moves straight away from the
+ * current one, is liquidated, with the investment as margin and without fees.
+ * Binance shows the whole side's position filled, which agrees unless the
+ * liquidation comes before the side's last order.
+ */
+export function calculateFuturesGrid(
+	input: FuturesGridInput,
+): FuturesGridEstimate {
+	const { currentPrice, investment, levels, lowerPrice, quantity, upperPrice } =
+		sizeFuturesGrid(input);
 	if (!quantity.gt(0))
 		throw new RangeError("Investment is too small for one order per level");
+	const { direction } = input;
+	const isLinear = input.contract === "linear";
 
 	const nearest = levels.reduce((closest, level) =>
 		level.minus(currentPrice).abs().lt(closest.minus(currentPrice).abs())

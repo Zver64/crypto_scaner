@@ -11,7 +11,9 @@ import {
 	FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 	type FuturesContract,
 	type FuturesGridEstimate,
+	type FuturesGridCountFits,
 	type FuturesGridLiquidation,
+	futuresGridCountFits,
 } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 import { calculateGeometricSpotGrid } from "@/features/instrument-analysis/grid-estimator/calculator/geometric-spot-grid";
 import {
@@ -447,6 +449,33 @@ export function gridMarketEstimate(
 		futuresEstimate,
 		values: futuresGridEstimateValues(futuresEstimate, market, baseAsset, lot),
 	};
+}
+
+/**
+ * Returns the grid counts within `gridCounts` nearest to the input's at which
+ * a futures grid's orders spend the investment fully, or null for spot, for a
+ * futures grid without its lot or current price, or without `gridCounts`.
+ */
+export function gridMarketCountFits(
+	market: GridMarket,
+	input: GridInput,
+	{ currentPrice, ...options }: FuturesGridOptions,
+	limits: GridLimitsResponse | null,
+	gridCounts: GridCountRange | null,
+): FuturesGridCountFits | null {
+	if (market === "spot" || currentPrice === null || !gridCounts) return null;
+	return futuresGridCountFits(
+		{
+			...input,
+			...options,
+			contract: FUTURES_CONTRACTS[market],
+			currentPrice,
+			lot: futuresLot(market, limits),
+			maintenanceMarginRate: FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
+		},
+		gridCounts.min,
+		gridCounts.max,
+	);
 }
 
 // The ascending price levels of a grid, or null while its range is invalid or

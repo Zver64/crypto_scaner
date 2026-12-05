@@ -5,6 +5,7 @@ import {
 	calculateFuturesGrid,
 	type FuturesGridEstimate,
 	type FuturesGridInput,
+	futuresGridCountFits,
 	type PositionSide,
 } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 
@@ -302,6 +303,38 @@ describe("calculateFuturesGrid", () => {
 		{ ...longFixture, lot: new Decimal(2) },
 	])("rejects invalid input %#", (input) => {
 		expect(() => calculateFuturesGrid(input)).toThrow(RangeError);
+	});
+});
+
+describe("futuresGridCountFits", () => {
+	// 13, 12, 12, 11, 11, and 10 contracts from 21 to 26 grids.
+	const input: FuturesGridInput = {
+		...uniusd,
+		currentPrice: 3.778,
+		direction: "neutral",
+	};
+
+	it("finds the nearest counts before the order quantity drops", () => {
+		expect(futuresGridCountFits({ ...input, gridCount: "23" }, 2, 60)).toEqual({
+			next: 24,
+			previous: 22,
+		});
+		expect(futuresGridCountFits({ ...input, gridCount: "24" }, 2, 60)).toEqual({
+			next: 26,
+			previous: 22,
+		});
+	});
+
+	it("keeps to the accepted counts", () => {
+		expect(futuresGridCountFits({ ...input, gridCount: "24" }, 24, 24)).toEqual(
+			{ next: null, previous: null },
+		);
+	});
+
+	it("needs a lot", () => {
+		expect(
+			futuresGridCountFits({ ...input, gridCount: "23", lot: null }, 2, 60),
+		).toBeNull();
 	});
 });
 

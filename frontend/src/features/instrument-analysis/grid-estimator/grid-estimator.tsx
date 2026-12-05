@@ -48,6 +48,7 @@ export function GridEstimator({
 		dailyRange,
 		defaultRangePercent,
 		estimate,
+		gridCountFits,
 		gridCountWarning,
 		gridCounts,
 		hourlyRange,
@@ -158,6 +159,7 @@ export function GridEstimator({
 				disabled={disabled}
 				commitError={commitError}
 				form={form}
+				gridCountFits={gridCountFits}
 				gridCountWarning={gridCountWarning}
 				gridCounts={gridCounts}
 				investmentAsset={marginAsset(market, marketOptions.baseAsset)}

@@ -77,3 +77,7 @@ export const DIRECTION_OPTIONS: { label: string; value: PositionDirection }[] =
 		{ label: "Long", value: "long" },
 		{ label: "Neutral", value: "neutral" },
 	];
+
+// The width of the grid count buttons beside its input, in pixels, enough for
+// a three-digit count.
+export const GRID_COUNT_FIT_WIDTH = 48;

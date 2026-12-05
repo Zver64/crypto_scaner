@@ -316,10 +316,12 @@ describe("futuresGridCountFits", () => {
 
 	it("finds the nearest counts before the order quantity drops", () => {
 		expect(futuresGridCountFits({ ...input, gridCount: "23" }, 2, 60)).toEqual({
+			isFit: false,
 			next: 24,
 			previous: 22,
 		});
 		expect(futuresGridCountFits({ ...input, gridCount: "24" }, 2, 60)).toEqual({
+			isFit: true,
 			next: 26,
 			previous: 22,
 		});
@@ -327,7 +329,7 @@ describe("futuresGridCountFits", () => {
 
 	it("keeps to the accepted counts", () => {
 		expect(futuresGridCountFits({ ...input, gridCount: "24" }, 24, 24)).toEqual(
-			{ next: null, previous: null },
+			{ isFit: true, next: null, previous: null },
 		);
 	});
 

@@ -199,6 +199,8 @@ function sizeFuturesGrid(input: FuturesGridInput) {
  * none on that side.
  */
 export interface FuturesGridCountFits {
+	// Whether the grid's own count is one of them.
+	isFit: boolean;
 	next: number | null;
 	previous: number | null;
 }
@@ -246,6 +248,7 @@ export function futuresGridCountFits(
 	const end = lastReaching(count + 1, max, quantity);
 	const nextQuantity = quantityAt(count + 1);
 	return {
+		isFit: end === null,
 		next:
 			end ??
 			(count < max && nextQuantity.gt(0)

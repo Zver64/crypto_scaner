@@ -77,7 +77,7 @@ export function GridPriceInputs({
 			fits:
 				market === "spot"
 					? undefined
-					: (gridCountFits ?? { next: null, previous: null }),
+					: (gridCountFits ?? { isFit: false, next: null, previous: null }),
 			label: "Grid count",
 			name: "gridCount",
 			placeholder: gridCounts
@@ -180,6 +180,11 @@ export function GridPriceInputs({
 									styles={
 										fits && {
 											input: {
+												// A committed count that spends the investment fully
+												// is green.
+												...(isCommitted && fits.isFit
+													? { color: colors.green[6] }
+													: {}),
 												paddingInlineEnd: fitPadding,
 												paddingInlineStart: fitPadding,
 											},

@@ -1,6 +1,7 @@
 import { alpha, type MantineColorScheme } from "@mantine/core";
 import {
 	type CandlestickSeriesPartialOptions,
+	CrosshairMode,
 	type DeepPartial,
 	type HistogramSeriesPartialOptions,
 	type LineSeriesPartialOptions,
@@ -62,6 +63,8 @@ export const barSpacing = 7.5;
 
 function chartOptionsFor({ background, grid, text }: SchemeColors) {
 	return {
+		// Snaps to the open, high, low, or close of a candle, not only its close.
+		crosshair: { mode: CrosshairMode.MagnetOHLC },
 		grid: { horzLines: { color: grid }, vertLines: { color: grid } },
 		layout: { background: { color: background }, textColor: text },
 		leftPriceScale: { borderColor: grid },

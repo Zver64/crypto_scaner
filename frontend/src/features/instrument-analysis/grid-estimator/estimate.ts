@@ -125,8 +125,8 @@ export function calculateFuturesGridInput(
 
 function profitSplit(
 	unit: string,
-	{ grossProfit, profit, profitPercent }: GridTradeAmounts,
-	label?: string,
+	{ grossProfit, profit, profitPercent, stepPercent }: GridTradeAmounts,
+	label: string,
 ): GridProfitSplit {
 	const feeCost = grossProfit.minus(profit);
 	const feeShareOfGross = feeCost.div(grossProfit).times(100);
@@ -145,6 +145,7 @@ function profitSplit(
 		feeShareOfGross: `${formatNumber(feeShareOfGross.toFixed())}% of gross`,
 		isLoss: profit.lt(0),
 		label,
+		stepPercent: `${formatNumber(stepPercent.toFixed())}%`,
 	};
 }
 
@@ -154,8 +155,8 @@ function sameValue(left: Decimal, right: Decimal): boolean {
 		.eq(right.toSignificantDigits(TRADE_COMPARISON_DIGITS));
 }
 
-// Splits the lowest- and highest-profit trades, or one trade when both earn
-// the same.
+// Splits the lowest- and highest-profit trades, labelled by their grid steps,
+// or one trade when both earn the same at the same step.
 function tradeProfitSplits(
 	unit: string,
 	lowest: GridTradeAmounts,
@@ -164,12 +165,13 @@ function tradeProfitSplits(
 	const isSame =
 		sameValue(lowest.grossProfit, highest.grossProfit) &&
 		sameValue(lowest.profit, highest.profit) &&
-		sameValue(lowest.profitPercent, highest.profitPercent);
+		sameValue(lowest.profitPercent, highest.profitPercent) &&
+		sameValue(lowest.stepPercent, highest.stepPercent);
 	return isSame
-		? [profitSplit(unit, lowest)]
+		? [profitSplit(unit, lowest, "Grid step")]
 		: [
-				profitSplit(unit, lowest, "Lowest-profit trade"),
-				profitSplit(unit, highest, "Highest-profit trade"),
+				profitSplit(unit, lowest, "Lowest grid step"),
+				profitSplit(unit, highest, "Highest grid step"),
 			];
 }
 
@@ -184,6 +186,7 @@ export function spotGridProfitSplits(
 		grossProfit: estimate.allocationPerBuy.times(stepPercent).div(100),
 		profit,
 		profitPercent,
+		stepPercent,
 	});
 	if ("cycleProfit" in estimate) {
 		return [
@@ -194,6 +197,7 @@ export function spotGridProfitSplits(
 					estimate.cycleProfit,
 					estimate.cycleProfitPercent,
 				),
+				"Grid step",
 			),
 		];
 	}
@@ -281,6 +285,7 @@ export function profitSplitRows(
 		],
 		key: split.label ?? "every-trade",
 		label: split.label,
+		summary: split.stepPercent,
 		segments: [
 			{ color: colors.fee, key: "fees", percentage: split.feeSegmentPercent },
 			{

@@ -71,12 +71,14 @@ describe("calculateSpotGridInput", () => {
 					feeSegmentPercent: 2.1989,
 					feeShareOfGross: "2.199% of gross",
 					isLoss: false,
+					label: "Grid step",
+					stepPercent: "10%",
 				},
 			],
 		});
 	});
 
-	it("pairs arithmetic lowest- and highest-profit trade splits", () => {
+	it("labels arithmetic lowest- and highest-profit trades by their steps", () => {
 		const calculation = calculateSpotGridInput(validInput, "arithmetic");
 		expect(calculation?.estimate).not.toBeNull();
 		if (!calculation?.estimate) return;
@@ -90,7 +92,8 @@ describe("calculateSpotGridInput", () => {
 				feeSegmentPercent: 2.3988,
 				feeShareOfGross: "2.399% of gross",
 				isLoss: false,
-				label: "Lowest-profit trade",
+				label: "Lowest grid step",
+				stepPercent: "9.091%",
 			},
 			{
 				cleanProfit: "10.76 USDT",
@@ -100,7 +103,8 @@ describe("calculateSpotGridInput", () => {
 				feeSegmentPercent: 2.1989,
 				feeShareOfGross: "2.199% of gross",
 				isLoss: false,
-				label: "Highest-profit trade",
+				label: "Highest grid step",
+				stepPercent: "10%",
 			},
 		]);
 	});
@@ -148,6 +152,8 @@ describe("calculateSpotGridInput", () => {
 				feeSegmentPercent: 100,
 				feeShareOfGross: "200.1% of gross",
 				isLoss: true,
+				label: "Grid step",
+				stepPercent: "0.1%",
 			},
 		]);
 	});
@@ -206,11 +212,11 @@ describe("calculateFuturesGridInput", () => {
 
 		expect(calculation?.error).toBeNull();
 		expect(values.profitSplits.map((split) => split.label)).toEqual([
-			undefined,
+			"Grid step",
 		]);
 	});
 
-	it("pairs the lowest- and highest-profit arithmetic trades", () => {
+	it("labels the lowest- and highest-profit arithmetic trades by their steps", () => {
 		const calculation = calculateFuturesGridInput(
 			futuresInput,
 			{
@@ -225,7 +231,7 @@ describe("calculateFuturesGridInput", () => {
 				calculation?.estimate ?? null,
 				"USDT",
 			).profitSplits.map((split) => split.label),
-		).toEqual(["Lowest-profit trade", "Highest-profit trade"]);
+		).toEqual(["Lowest grid step", "Highest grid step"]);
 	});
 
 	it("shows COIN-M geometric trades in the coin, which differ by level", () => {
@@ -238,13 +244,16 @@ describe("calculateFuturesGridInput", () => {
 
 		expect(estimate.error).toBeNull();
 		expect(
-			estimate.values.profitSplits.map(({ cleanProfit, label }) => [
-				label,
-				cleanProfit,
-			]),
+			estimate.values.profitSplits.map(
+				({ cleanProfit, label, stepPercent }) => [
+					label,
+					stepPercent,
+					cleanProfit,
+				],
+			),
 		).toEqual([
-			["Lowest-profit trade", "0.2592 BTC"],
-			["Highest-profit trade", "0.2852 BTC"],
+			["Lowest grid step", "10%", "0.2592 BTC"],
+			["Highest grid step", "10%", "0.2852 BTC"],
 		]);
 	});
 

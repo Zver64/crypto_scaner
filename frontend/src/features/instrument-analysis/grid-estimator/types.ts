@@ -32,8 +32,11 @@ export interface GridProfitSplit {
 	feeSegmentPercent: number;
 	feeShareOfGross: string;
 	isLoss: boolean;
-	// Absent when every trade of the grid shows the same result.
+	// Names the trade by its grid step: the lowest or the highest when trades
+	// differ, or just the grid step. Absent without an estimate.
 	label?: string;
+	// The price step of the trade, e.g. "0.52%"; absent without an estimate.
+	stepPercent?: string;
 }
 
 /** The amounts of one grid trade, in the margin currency. */
@@ -41,6 +44,7 @@ export interface GridTradeAmounts {
 	grossProfit: Decimal;
 	profit: Decimal;
 	profitPercent: Decimal;
+	stepPercent: Decimal;
 }
 
 export type ProfitSplitRow = ComponentProps<

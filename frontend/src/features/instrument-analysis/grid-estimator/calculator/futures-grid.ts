@@ -39,6 +39,8 @@ export interface FuturesGridTrade {
 	grossProfit: Decimal;
 	profit: Decimal;
 	profitPercent: Decimal;
+	// The price step of the trade relative to its lower price, in percent.
+	stepPercent: Decimal;
 }
 
 export interface FuturesGridEstimate {
@@ -83,6 +85,7 @@ function gridTrade(
 		grossProfit: openAmount.times(grossReturn),
 		profit,
 		profitPercent: netReturn.times(100),
+		stepPercent: upper.minus(lower).div(lower).times(100),
 	};
 }
 
@@ -183,29 +186,27 @@ export function calculateFuturesGrid(
 	}
 	assertSupportedGridValue(quantity, "Position quantity", true);
 
-	const steps = levels.slice(0, -1).map((lower, index) => {
-		const upper = levels[index + 1];
-		return {
-			percent: upper.minus(lower).div(lower).times(100),
-			trade: gridTrade(
+	const steps = levels
+		.slice(0, -1)
+		.map((lower, index) =>
+			gridTrade(
 				lower,
-				upper,
+				levels[index + 1],
 				input.direction,
 				input.contract,
 				allocationPerOrder,
 			),
-		};
-	});
-	const trades = extremes(steps, (step) => step.trade.profit);
-	const stepPercents = extremes(steps, (step) => step.percent);
+		);
+	const trades = extremes(steps, (trade) => trade.profit);
+	const stepPercents = extremes(steps, (trade) => trade.stepPercent);
 
 	return {
 		liquidationPrice,
 		lowerPrice,
-		stepPercentMaximum: stepPercents.maximum.percent,
-		stepPercentMinimum: stepPercents.minimum.percent,
-		tradeMaximum: trades.maximum.trade,
-		tradeMinimum: trades.minimum.trade,
+		stepPercentMaximum: stepPercents.maximum.stepPercent,
+		stepPercentMinimum: stepPercents.minimum.stepPercent,
+		tradeMaximum: trades.maximum,
+		tradeMinimum: trades.minimum,
 		upperPrice,
 	};
 }

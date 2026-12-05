@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.4.0](https://github.com/Zver64/crypto_scaner/compare/v9.3.0...v9.4.0) (2026-12-05)
+
+
+### Features
+
+* show a futures grid count that spends the investment fully in green ([da3016e](https://github.com/Zver64/crypto_scaner/commit/da3016e6f7c47ec00263f5f199772d1219084016))
+
 ## [9.3.0](https://github.com/Zver64/crypto_scaner/compare/v9.2.0...v9.3.0) (2026-12-05)
 
 

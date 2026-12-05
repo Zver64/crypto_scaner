@@ -44,6 +44,7 @@ import type {
 	GridCalculation,
 	GridCalculatorFormValues,
 	GridEstimateValues,
+	FuturesMarket,
 	GridMarket,
 	GridMarketEstimate,
 	GridProfitSplit,
@@ -131,6 +132,27 @@ export function calculateFuturesGridInput(
 			maintenanceMarginRate: FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 		});
 	});
+}
+
+// The quantity of a futures grid's orders: coins for USDT-M, and contracts
+// for COIN-M, or USD without its contract value.
+function contractsText(contracts: Decimal): string {
+	return formatAmount(contracts, contracts.eq(1) ? "contract" : "contracts");
+}
+
+function orderQuantityText(
+	market: FuturesMarket,
+	quantity: Decimal,
+	baseAsset: string,
+	lot: Decimal | null,
+): string {
+	const amount =
+		market === "usdm"
+			? formatAmount(quantity, baseAsset)
+			: lot
+				? contractsText(quantity.div(lot))
+				: formatAmount(quantity, "USD");
+	return `Order quantity: ${amount}`;
 }
 
 // The quantity step of a futures market's orders: the USDT-M lot step in
@@ -245,12 +267,13 @@ export function spotGridEstimateValues(
 	estimate: SpotGridEstimate | null,
 ): GridEstimateValues {
 	if (!estimate) return emptyEstimateValues("USDT");
-	return { profitSplits: spotGridProfitSplits(estimate) };
+	return { orderQuantity: null, profitSplits: spotGridProfitSplits(estimate) };
 }
 
 function emptyEstimateValues(unit: string): GridEstimateValues {
 	const zero = formatAmount(0, unit);
 	return {
+		orderQuantity: null,
 		profitSplits: [
 			{
 				cleanProfit: zero,
@@ -271,10 +294,19 @@ function emptyEstimateValues(unit: string): GridEstimateValues {
  */
 export function futuresGridEstimateValues(
 	estimate: FuturesGridEstimate | null,
-	unit: string,
+	market: FuturesMarket,
+	baseAsset: string,
+	lot: Decimal | null,
 ): GridEstimateValues {
+	const unit = marginAsset(market, baseAsset);
 	if (!estimate) return emptyEstimateValues(unit);
 	return {
+		orderQuantity: orderQuantityText(
+			market,
+			estimate.orderQuantity,
+			baseAsset,
+			lot,
+		),
 		profitSplits: tradeProfitSplits(
 			unit,
 			estimate.tradeMinimum,
@@ -402,20 +434,18 @@ export function gridMarketEstimate(
 			values: spotGridEstimateValues(calculation?.estimate ?? null),
 		};
 	}
+	const lot = futuresLot(market, limits);
 	const calculation = calculateFuturesGridInput(
 		input,
 		options,
 		FUTURES_CONTRACTS[market],
-		futuresLot(market, limits),
+		lot,
 	);
 	const futuresEstimate = calculation?.estimate ?? null;
 	return {
 		error: calculation?.error ?? null,
 		futuresEstimate,
-		values: futuresGridEstimateValues(
-			futuresEstimate,
-			marginAsset(market, baseAsset),
-		),
+		values: futuresGridEstimateValues(futuresEstimate, market, baseAsset, lot),
 	};
 }
 

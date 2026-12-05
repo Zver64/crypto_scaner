@@ -31,18 +31,30 @@ interface SegmentedValueGroupRow {
 }
 
 interface SegmentedValueGroupProps {
+	description?: string;
 	rows: readonly SegmentedValueGroupRow[];
 	title: string;
 }
 
-export function SegmentedValueGroup({ rows, title }: SegmentedValueGroupProps) {
+export function SegmentedValueGroup({
+	description,
+	rows,
+	title,
+}: SegmentedValueGroupProps) {
 	const { colors } = themeToVars(useMantineTheme());
 	return (
 		<Paper withBorder radius="md" p="md" role="group" aria-label={title}>
 			<Stack gap="md">
-				<Title order={3} size="md">
-					{title}
-				</Title>
+				<Stack gap={4}>
+					<Title order={3} size="md">
+						{title}
+					</Title>
+					{description ? (
+						<Text c="dimmed" size="sm">
+							{description}
+						</Text>
+					) : null}
+				</Stack>
 				{rows.map((row) => (
 					<Stack gap="sm" key={row.key}>
 						{row.label || row.summary ? (

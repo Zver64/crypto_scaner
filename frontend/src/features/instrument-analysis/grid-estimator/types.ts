@@ -99,6 +99,8 @@ export interface LiquidationRangeBarLayout {
 }
 
 export interface GridEstimateValues {
+	// The quantity of every order of a futures grid; null for spot grids.
+	orderQuantity: string | null;
 	profitSplits: GridProfitSplit[];
 }
 

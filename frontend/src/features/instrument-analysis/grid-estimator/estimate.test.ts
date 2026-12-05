@@ -23,6 +23,7 @@ const validInput = {
 };
 
 const zeroValues = {
+	orderQuantity: null,
 	profitSplits: [
 		{
 			cleanProfit: "0 USDT",
@@ -63,6 +64,7 @@ describe("calculateSpotGridInput", () => {
 
 		expect(calculation?.error).toBeNull();
 		expect(spotGridEstimateValues(calculation?.estimate ?? null)).toEqual({
+			orderQuantity: null,
 			profitSplits: [
 				{
 					cleanProfit: "10.76 USDT",
@@ -209,7 +211,9 @@ describe("calculateFuturesGridInput", () => {
 		);
 		const values = futuresGridEstimateValues(
 			calculation?.estimate ?? null,
-			"USDT",
+			"usdm",
+			"BTC",
+			null,
 		);
 
 		expect(calculation?.error).toBeNull();
@@ -235,7 +239,9 @@ describe("calculateFuturesGridInput", () => {
 		expect(
 			futuresGridEstimateValues(
 				calculation?.estimate ?? null,
-				"USDT",
+				"usdm",
+				"BTC",
+				null,
 			).profitSplits.map((split) => split.label),
 		).toEqual(["Lowest grid step", "Highest grid step"]);
 	});
@@ -278,6 +284,72 @@ describe("calculateFuturesGridInput", () => {
 		expect(calculation?.estimate).toBeNull();
 		expect(calculation?.error).toBe("The current price is unavailable");
 	});
+});
+
+describe("gridMarketEstimate", () => {
+	it.each([
+		["usdm", 3.812, "Order quantity: 10 UNI"],
+		["coinm", 3.807, "Order quantity: 14 contracts"],
+		// Without the contract value, unrounded.
+		["coinm", 3.807, "Order quantity: 144.2 USD", null],
+	] as const)(
+		"shows the %s order quantity of Binance's neutral UNI grid",
+		(market, currentPrice, expected, contractSize: number | null = 10) => {
+			const uni: GridLimitsResponse = {
+				coinm: contractSize
+					? {
+							contract_size: contractSize,
+							equal_qty_precision: 0,
+							mark_price: 3.807,
+							min_qty: 1,
+							step_size: 1,
+							symbol: "UNIUSD_PERP",
+							tick_size: 0.001,
+						}
+					: null,
+				spot: {
+					ask_multiplier_up: 5,
+					average_price: 3.81,
+					bid_multiplier_down: 0.2,
+					max_price: 0,
+					min_notional: 5,
+					min_price: 0.001,
+					min_qty: 0.01,
+					step_size: 0.01,
+					tick_size: 0.001,
+				},
+				symbol: "UNIUSDT",
+				usdm: {
+					mark_price: 3.812,
+					min_notional: 5,
+					min_qty: 1,
+					step_size: 1,
+					symbol: "UNIUSDT",
+					tick_size: 0.001,
+				},
+			};
+
+			expect(
+				gridMarketEstimate(
+					market,
+					{
+						gridCount: "20",
+						investment: "100",
+						lowerPrice: "3.4",
+						upperPrice: "4.2",
+					},
+					{
+						currentPrice,
+						direction: "neutral",
+						gridType: "arithmetic",
+						leverage: 10,
+					},
+					"UNI",
+					uni,
+				).values.orderQuantity,
+			).toBe(expected);
+		},
+	);
 });
 
 describe("liquidationRangeBar", () => {

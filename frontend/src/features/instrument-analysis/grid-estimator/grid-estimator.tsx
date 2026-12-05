@@ -179,6 +179,7 @@ export function GridEstimator({
 					/>
 				) : null}
 				<SegmentedValueGroup
+					description={values.orderQuantity ?? undefined}
 					title="Profit per trade"
 					rows={profitSplitRows(values.profitSplits, {
 						fee: colors.orange[6],

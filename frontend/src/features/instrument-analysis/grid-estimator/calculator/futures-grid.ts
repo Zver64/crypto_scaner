@@ -22,7 +22,11 @@ export const FUTURES_GRID_FEE_RATE = new GridDecimal("0.0002");
 // A general maintenance margin rate rather than a per-symbol exchange bracket,
 // conservative for most symbols' first bracket.
 export const FUTURES_GRID_MAINTENANCE_MARGIN_RATE = new GridDecimal("0.01");
-export const FUTURES_GRID_MAX_LEVERAGE = 15;
+
+/** The highest leverage the calculator accepts for a grid direction. */
+export function futuresGridMaxLeverage(direction: PositionDirection): number {
+	return direction === "neutral" ? 40 : 20;
+}
 
 // Linear contracts are margined and settled in the quote currency; inverse
 // contracts have a fixed USD notional and are margined and settled in the coin.
@@ -165,10 +169,10 @@ export function calculateFuturesGrid(
 	if (
 		!Number.isFinite(input.leverage) ||
 		input.leverage < 1 ||
-		input.leverage > FUTURES_GRID_MAX_LEVERAGE
+		input.leverage > futuresGridMaxLeverage(input.direction)
 	) {
 		throw new RangeError(
-			`Leverage must be from 1 to ${FUTURES_GRID_MAX_LEVERAGE}`,
+			`Leverage must be from 1 to ${futuresGridMaxLeverage(input.direction)}`,
 		);
 	}
 	const currentPrice = new GridDecimal(input.currentPrice);

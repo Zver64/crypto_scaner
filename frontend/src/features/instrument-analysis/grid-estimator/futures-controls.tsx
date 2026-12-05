@@ -1,12 +1,12 @@
 import { SegmentedControl } from "@mantine/core";
+import { useSelector } from "@tanstack/react-form";
 
-import { FUTURES_GRID_MAX_LEVERAGE } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
+import { futuresGridMaxLeverage } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 import { DIRECTION_OPTIONS } from "@/features/instrument-analysis/grid-estimator/config";
 import { marketField } from "@/features/instrument-analysis/grid-estimator/fields";
 import type { GridMarket } from "@/features/instrument-analysis/grid-estimator/types";
 import type { useGridCalculatorForm } from "@/features/instrument-analysis/grid-estimator/use-grid-calculator-form";
-
-const LEVERAGE_SCALE_VALUES = [1, 5, 10, FUTURES_GRID_MAX_LEVERAGE];
+import { leverageScaleValues } from "@/features/instrument-analysis/grid-estimator/utils";
 
 interface FuturesControlsProps {
 	disabled: boolean;
@@ -20,9 +20,24 @@ export function FuturesControls({
 	form,
 	market,
 }: FuturesControlsProps) {
+	const maxLeverage = useSelector(form.store, (state) =>
+		futuresGridMaxLeverage(state.values.markets[market].direction),
+	);
 	return (
 		<>
-			<form.Field name={marketField(market, "direction")}>
+			<form.Field
+				listeners={{
+					// A direction with a lower maximum lowers the leverage to it.
+					onChange: ({ value }) => {
+						const leverageField = marketField(market, "leverage");
+						const max = futuresGridMaxLeverage(value);
+						if (form.getFieldValue(leverageField) > max) {
+							form.setFieldValue(leverageField, max);
+						}
+					},
+				}}
+				name={marketField(market, "direction")}
+			>
 				{(field) => (
 					<SegmentedControl
 						aria-label="Position direction"
@@ -40,11 +55,11 @@ export function FuturesControls({
 						disabled={disabled}
 						formatValue={(value) => `${value}×`}
 						label="Leverage"
-						max={FUTURES_GRID_MAX_LEVERAGE}
+						max={maxLeverage}
 						min={1}
-						scaleLabels={LEVERAGE_SCALE_VALUES.map((value) => ({
+						scaleLabels={leverageScaleValues(maxLeverage).map((value) => ({
 							label: `${value}×`,
-							position: ((value - 1) / (FUTURES_GRID_MAX_LEVERAGE - 1)) * 100,
+							position: ((value - 1) / (maxLeverage - 1)) * 100,
 						}))}
 						step={1}
 					/>

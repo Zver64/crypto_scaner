@@ -253,7 +253,8 @@ describe("calculateFuturesGrid", () => {
 
 	it.each([
 		{ ...longFixture, leverage: 0 },
-		{ ...longFixture, leverage: 16 },
+		{ ...longFixture, leverage: 21 },
+		{ ...longFixture, direction: "neutral" as const, leverage: 41 },
 		{ ...longFixture, currentPrice: 0 },
 		{ ...longFixture, currentPrice: Number.NaN },
 		{ ...longFixture, upperPrice: "100" },

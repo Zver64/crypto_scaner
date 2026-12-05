@@ -1,5 +1,22 @@
 # Changelog
 
+## [9.1.0](https://github.com/Zver64/crypto_scaner/compare/v9.0.0...v9.1.0) (2026-12-05)
+
+
+### Features
+
+* add a neutral futures grid to the calculator ([932b5d7](https://github.com/Zver64/crypto_scaner/commit/932b5d7c086c911ae626b7e507b1d54a1de733a0))
+* allow 20x leverage for long and short grids and 40x for neutral ones ([d8b905b](https://github.com/Zver64/crypto_scaner/commit/d8b905b00fdc4f2f6151f92580187b9b09b5633a))
+* label grid profit rows by their grid step ([2aedb33](https://github.com/Zver64/crypto_scaner/commit/2aedb331bc10855e37627598f3772a99396173b2))
+* warn instead of rejecting a grid count outside the volatility range ([11f17e7](https://github.com/Zver64/crypto_scaner/commit/11f17e702891b4a54bacb10bded6f8bb01b33ae1))
+
+
+### Bug Fixes
+
+* liquidate a futures grid side before the orders it never reaches ([1777b82](https://github.com/Zver64/crypto_scaner/commit/1777b82bedf1de582fe067aff3f80c0d18052d3e))
+* show the grid step warning only for the committed grid count ([1594093](https://github.com/Zver64/crypto_scaner/commit/1594093488cc44f3857cb248dd8bc764fbfc423b))
+* size and liquidate futures grids the way Binance does ([b37f4cd](https://github.com/Zver64/crypto_scaner/commit/b37f4cd2665cebe22c318fde1b99e4b7505d3e74))
+
 ## [9.0.0](https://github.com/Zver64/crypto_scaner/compare/v8.1.1...v9.0.0) (2026-11-30)
 
 

@@ -361,9 +361,5 @@ export function gridCountStepWarning(
 	) {
 		return null;
 	}
-	return `Minimum grid step is ${formatRangePercent(stepPercent)}, ${
-		dailyRange === null
-			? `below ${formatRangePercent(hourlyRange)}`
-			: `outside ${formatRangePercent(hourlyRange)} to ${formatRangePercent(dailyRange)}`
-	}`;
+	return "Grid step is out of range";
 }

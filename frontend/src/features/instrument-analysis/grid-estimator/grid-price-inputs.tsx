@@ -106,7 +106,11 @@ export function GridPriceInputs({
 								}
 							}}
 							required
-							warning={warning}
+							// The warning describes the committed value, so it is hidden
+							// while the field holds another one.
+							warning={
+								field.state.value === committed[name] ? warning : undefined
+							}
 						/>
 					)}
 				</form.AppField>

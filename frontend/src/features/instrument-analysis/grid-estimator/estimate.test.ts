@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
 
 import type { GridLimitsResponse } from "@/api/generated/models";
+import type { PositionDirection } from "@/features/instrument-analysis/grid-estimator/calculator/types";
 import {
 	calculateFuturesGridInput,
 	calculateSpotGridInput,
@@ -284,10 +285,12 @@ describe("liquidationRangeBar", () => {
 	const upper = new Decimal(200);
 
 	it("places a liquidation below the grid on a padded common scale", () => {
-		const bar = liquidationRangeBar(lower, upper, 150, new Decimal(80));
+		const bar = liquidationRangeBar(lower, upper, 150, [
+			{ price: new Decimal(80), side: "long" },
+		]);
 
 		// The scale spans 80–200 with 6 on each side.
-		expect(bar.liquidationPosition).toBeCloseTo((6 / 132) * 100);
+		expect(bar.liquidationPositions[0]).toBeCloseTo((6 / 132) * 100);
 		expect(bar.gridStartPosition).toBeCloseTo((26 / 132) * 100);
 		expect(bar.gridEndPosition).toBeCloseTo((126 / 132) * 100);
 		expect(bar.currentPosition).toBeCloseTo((76 / 132) * 100);
@@ -296,26 +299,46 @@ describe("liquidationRangeBar", () => {
 	});
 
 	it("measures a short liquidation above the upper price", () => {
-		const bar = liquidationRangeBar(lower, upper, 150, new Decimal(250));
+		const bar = liquidationRangeBar(lower, upper, 150, [
+			{ price: new Decimal(250), side: "short" },
+		]);
 
 		expect(bar.summary).toBe("Liquidation 25% above the upper price");
-		expect(bar.liquidationPosition).toBeGreaterThan(bar.gridEndPosition);
+		expect(bar.liquidationPositions[0]).toBeGreaterThan(bar.gridEndPosition);
 	});
 
 	it("flags a liquidation inside the grid range", () => {
-		const bar = liquidationRangeBar(lower, upper, 190, new Decimal(120));
+		const bar = liquidationRangeBar(lower, upper, 190, [
+			{ price: new Decimal(120), side: "long" },
+		]);
 
 		expect(bar.isInsideGrid).toBe(true);
 		expect(bar.summary).toBe("Liquidation inside the grid range");
 	});
 
 	it("shows only the grid without a liquidation price", () => {
-		const bar = liquidationRangeBar(lower, upper, null, null);
+		const bar = liquidationRangeBar(lower, upper, null, [
+			{ price: null, side: "long" },
+		]);
 
-		expect(bar.liquidationPosition).toBeNull();
+		expect(bar.liquidationPositions[0]).toBeNull();
 		expect(bar.currentPosition).toBeNull();
 		expect(bar.gridStartPosition).toBeCloseTo((5 / 110) * 100);
 		expect(bar.summary).toBe("No liquidation");
+	});
+
+	it("spans and describes both liquidations of a neutral grid", () => {
+		const bar = liquidationRangeBar(lower, upper, 150, [
+			{ price: new Decimal(80), side: "long" },
+			{ price: new Decimal(250), side: "short" },
+		]);
+
+		// The scale spans 80–250 with 8.5 on each side.
+		expect(bar.liquidationPositions[0]).toBeCloseTo((8.5 / 187) * 100);
+		expect(bar.liquidationPositions[1]).toBeCloseTo((178.5 / 187) * 100);
+		expect(bar.summary).toBe(
+			"Liquidation 20% below the lower price; Liquidation 25% above the upper price",
+		);
 	});
 });
 
@@ -373,7 +396,7 @@ describe("gridMinimumInvestment", () => {
 	const limits: GridLimitsResponse = { coinm, spot, symbol: "BTCUSDT", usdm };
 	const minimum = (
 		market: "spot" | "usdm" | "coinm",
-		direction: "long" | "short",
+		direction: PositionDirection,
 		limitsOverride: Partial<GridLimitsResponse> = {},
 	) =>
 		gridMinimumInvestment(
@@ -405,6 +428,42 @@ describe("gridMinimumInvestment", () => {
 			).toBe(expected);
 		},
 	);
+
+	// UNI, 3.4–4.2 in 20 arithmetic grids at 10×, against Binance: a neutral
+	// grid margins every level at its price, whatever the mark price.
+	it.each([
+		["usdm", "19.95"],
+		["coinm", "6.9362"],
+	] as const)("reserves %s margin for a neutral grid", (market, expected) => {
+		const uni: GridLimitsResponse = {
+			coinm: {
+				...coinm,
+				contract_size: 10,
+				mark_price: 3.807,
+				symbol: "UNIUSD_PERP",
+				tick_size: 0.001,
+			},
+			spot,
+			symbol: "UNIUSDT",
+			usdm: {
+				mark_price: 3.812,
+				min_notional: 5,
+				min_qty: 1,
+				step_size: 1,
+				symbol: "UNIUSDT",
+				tick_size: 0.001,
+			},
+		};
+
+		expect(
+			gridMinimumInvestment(
+				market,
+				{ ...input, lowerPrice: "3.4", upperPrice: "4.2", gridCount: "20" },
+				{ direction: "neutral", gridType: "arithmetic", leverage: 10 },
+				uni,
+			)?.toFixed(),
+		).toBe(expected);
+	});
 
 	it.each([
 		[62322.4, "long", "0.0269"],

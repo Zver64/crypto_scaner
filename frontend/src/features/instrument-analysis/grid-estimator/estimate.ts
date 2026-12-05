@@ -11,6 +11,7 @@ import {
 	FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 	type FuturesContract,
 	type FuturesGridEstimate,
+	type FuturesGridLiquidation,
 } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 import { calculateGeometricSpotGrid } from "@/features/instrument-analysis/grid-estimator/calculator/geometric-spot-grid";
 import {
@@ -317,21 +318,44 @@ export function profitSplitRows(
 	}));
 }
 
+// Describes how far a liquidation price sits from the grid.
+function liquidationSummary(
+	lowerPrice: Decimal,
+	upperPrice: Decimal,
+	liquidationPrice: Decimal | null,
+): string {
+	if (liquidationPrice === null) return "No liquidation";
+	if (liquidationPrice.lt(lowerPrice))
+		return `Liquidation ${formatNumber(
+			lowerPrice.minus(liquidationPrice).div(lowerPrice).times(100).toFixed(),
+			2,
+		)}% below the lower price`;
+	if (liquidationPrice.gt(upperPrice))
+		return `Liquidation ${formatNumber(
+			liquidationPrice.minus(upperPrice).div(upperPrice).times(100).toFixed(),
+			2,
+		)}% above the upper price`;
+	return "Liquidation inside the grid range";
+}
+
 /**
- * Places the grid range, the current price, and the liquidation price on one
- * horizontal scale that spans all three, and describes how far the
- * liquidation price sits from the grid.
+ * Places the grid range, the current price, and the liquidation prices of a
+ * grid's sides on one horizontal scale that spans them all, and describes how
+ * far each liquidation price sits from the grid.
  */
 export function liquidationRangeBar(
 	lowerPrice: Decimal,
 	upperPrice: Decimal,
 	currentPrice: number | null,
-	liquidationPrice: Decimal | null,
+	liquidations: readonly FuturesGridLiquidation[],
 ): LiquidationRangeBarLayout {
+	const liquidationPrices = liquidations.map(({ price }) => price);
 	const lower = lowerPrice.toNumber();
 	const upper = upperPrice.toNumber();
-	const liquidation = liquidationPrice?.toNumber() ?? null;
-	const prices = [lower, upper, currentPrice, liquidation].filter(
+	const liquidationNumbers = liquidationPrices.map(
+		(price) => price?.toNumber() ?? null,
+	);
+	const prices = [lower, upper, currentPrice, ...liquidationNumbers].filter(
 		(price): price is number => price !== null && Number.isFinite(price),
 	);
 	const minimum = Math.min(...prices);
@@ -340,22 +364,6 @@ export function liquidationRangeBar(
 	const position = (price: number) =>
 		span > 0 ? ((price - minimum + padding) / (span + 2 * padding)) * 100 : 50;
 
-	const isInsideGrid =
-		liquidationPrice?.gte(lowerPrice) === true &&
-		liquidationPrice.lte(upperPrice);
-	let summary = "No liquidation";
-	if (liquidationPrice?.lt(lowerPrice))
-		summary = `Liquidation ${formatNumber(
-			lowerPrice.minus(liquidationPrice).div(lowerPrice).times(100).toFixed(),
-			2,
-		)}% below the lower price`;
-	else if (liquidationPrice?.gt(upperPrice))
-		summary = `Liquidation ${formatNumber(
-			liquidationPrice.minus(upperPrice).div(upperPrice).times(100).toFixed(),
-			2,
-		)}% above the upper price`;
-	else if (isInsideGrid) summary = "Liquidation inside the grid range";
-
 	return {
 		currentPosition:
 			currentPrice !== null && Number.isFinite(currentPrice)
@@ -363,9 +371,15 @@ export function liquidationRangeBar(
 				: null,
 		gridEndPosition: position(upper),
 		gridStartPosition: position(lower),
-		isInsideGrid,
-		liquidationPosition: liquidation === null ? null : position(liquidation),
-		summary,
+		isInsideGrid: liquidationPrices.some(
+			(price) => price?.gte(lowerPrice) === true && price.lte(upperPrice),
+		),
+		liquidationPositions: liquidationNumbers.map((price) =>
+			price === null ? null : position(price),
+		),
+		summary: liquidationPrices
+			.map((price) => liquidationSummary(lowerPrice, upperPrice, price))
+			.join("; "),
 	};
 }
 

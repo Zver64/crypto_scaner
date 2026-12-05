@@ -87,24 +87,31 @@ export function spotGridMinimumInvestment(
 }
 
 /**
- * Returns the margin, in USDT, a Binance USDT-M long or short grid bot needs
- * for `quantity` coins on each of `levels` (ascending): the initial margin of
- * every order and the loss of the orders filled at market at `price`.
+ * Returns the margin, in USDT, a Binance USDT-M grid bot needs for `quantity`
+ * coins on each of `levels` (ascending): the initial margin of every order
+ * and the loss of the orders filled at market at `price`. A neutral grid
+ * fills nothing at market, so its orders are margined at their levels.
  */
 export function usdmGridMargin(
 	levels: readonly Decimal[],
 	{ direction, leverage, price }: FuturesGridPosition,
 	quantity: Decimal,
 ): Decimal {
-	const isLong = direction === "long";
+	const isShort = direction === "short";
 	const notional = sum(
-		levels.map((level) => (isLong ? level : GridDecimal.max(level, price))),
+		levels.map((level) => (isShort ? GridDecimal.max(level, price) : level)),
 	);
-	const marketLoss = sum(
-		levels.map((level) =>
-			GridDecimal.max(0, isLong ? level.minus(price) : price.minus(level)),
-		),
-	);
+	const marketLoss =
+		direction === "neutral"
+			? new GridDecimal(0)
+			: sum(
+					levels.map((level) =>
+						GridDecimal.max(
+							0,
+							isShort ? price.minus(level) : level.minus(price),
+						),
+					),
+				);
 	return futuresMinimum(
 		quantity.times(notional),
 		quantity.times(marketLoss),
@@ -113,8 +120,8 @@ export function usdmGridMargin(
 }
 
 /**
- * Returns the smallest investment, in USDT, a Binance USDT-M long or short
- * grid bot accepts for `levels` (ascending, rounded to the tick size),
+ * Returns the smallest investment, in USDT, a Binance USDT-M grid bot
+ * accepts for `levels` (ascending, rounded to the tick size),
  * unrounded. Every order holds the minimum quantity.
  */
 export function usdmGridMinimumInvestment(
@@ -130,10 +137,10 @@ export function usdmGridMinimumInvestment(
 }
 
 /**
- * Returns the margin, in the coin, a Binance COIN-M long or short grid bot
- * needs for orders of `value` USD on each of `levels` (ascending): the initial
- * margin of every order and the loss of the orders filled at market at
- * `price`.
+ * Returns the margin, in the coin, a Binance COIN-M grid bot needs for orders
+ * of `value` USD on each of `levels` (ascending): the initial margin of every
+ * order and the loss of the orders filled at market at `price`. A neutral
+ * grid fills nothing at market, so its orders are margined at their levels.
  */
 export function coinmGridMargin(
 	levels: readonly Decimal[],
@@ -147,16 +154,19 @@ export function coinmGridMargin(
 			coinValue(isLong ? GridDecimal.min(level, price) : level),
 		),
 	);
-	const marketLoss = sum(
-		levels.map((level) =>
-			GridDecimal.max(
-				0,
-				isLong
-					? coinValue(price).minus(coinValue(level))
-					: coinValue(level).minus(coinValue(price)),
-			),
-		),
-	);
+	const marketLoss =
+		direction === "neutral"
+			? new GridDecimal(0)
+			: sum(
+					levels.map((level) =>
+						GridDecimal.max(
+							0,
+							isLong
+								? coinValue(price).minus(coinValue(level))
+								: coinValue(level).minus(coinValue(price)),
+						),
+					),
+				);
 	return futuresMinimum(
 		value.times(notional),
 		value.times(marketLoss),
@@ -165,8 +175,8 @@ export function coinmGridMargin(
 }
 
 /**
- * Returns the smallest investment, in the coin, a Binance COIN-M long or short
- * grid bot accepts for `levels` (ascending, rounded to the tick size),
+ * Returns the smallest investment, in the coin, a Binance COIN-M grid bot
+ * accepts for `levels` (ascending, rounded to the tick size),
  * unrounded. Every order holds the minimum number of contracts.
  */
 export function coinmGridMinimumInvestment(

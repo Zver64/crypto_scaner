@@ -30,7 +30,8 @@ export type FuturesContract = "linear" | "inverse";
 
 export interface FuturesGridInput extends GridInput {
 	contract: FuturesContract;
-	// The price the bot starts at; orders on its far side fill at market.
+	// The price the bot starts at; long and short grids fill the orders on its
+	// far side at market.
 	currentPrice: number;
 	direction: PositionDirection;
 	gridType: GridType;
@@ -51,9 +52,19 @@ export interface FuturesGridTrade {
 	stepPercent: Decimal;
 }
 
+// The side of a position or a trade; a neutral grid holds both.
+export type PositionSide = Exclude<PositionDirection, "neutral">;
+
+export interface FuturesGridLiquidation {
+	// Null when the side can never be liquidated.
+	price: Decimal | null;
+	side: PositionSide;
+}
+
 export interface FuturesGridEstimate {
-	// Null when the position can never be liquidated.
-	liquidationPrice: Decimal | null;
+	// The liquidation of each side the grid holds: long, short, or long then
+	// short for a neutral grid.
+	liquidations: FuturesGridLiquidation[];
 	lowerPrice: Decimal;
 	// The quantity of every order: coins for linear contracts, USD for inverse
 	// ones.
@@ -73,7 +84,7 @@ export interface FuturesGridEstimate {
 function gridTrade(
 	lower: Decimal,
 	upper: Decimal,
-	direction: PositionDirection,
+	direction: PositionSide,
 	contract: FuturesContract,
 	allocation: Decimal,
 ): FuturesGridTrade {
@@ -136,10 +147,12 @@ function liquidationPriceOf(
  * Estimates a futures grid the way Binance sizes and checks it. Every order
  * holds the same quantity: the investment over the margin one unit of it
  * needs (coins for linear contracts, USD for inverse ones), rounded down to
- * the lot. Orders sit on every level but the one nearest the current price;
- * those on its far side fill at market when the bot starts. The liquidation
- * price is that of the whole position, every order filled, with the
- * investment as margin and without fees.
+ * the lot. Orders sit on every level but the one nearest the current price.
+ * A long or short grid fills those on the far side of the price at market when
+ * the bot starts; a neutral grid fills nothing and buys below the price and
+ * sells above it. The liquidation price of a side is that of its whole
+ * position, every order of the side filled, with the investment as margin and
+ * without fees.
  */
 export function calculateFuturesGrid(
 	input: FuturesGridInput,
@@ -159,12 +172,12 @@ export function calculateFuturesGrid(
 		);
 	}
 	const currentPrice = new GridDecimal(input.currentPrice);
-	const isLong = input.direction === "long";
+	const { direction } = input;
 
 	const levels = gridLevels(lowerPrice, upperPrice, gridCount, input.gridType);
 	const isLinear = input.contract === "linear";
 	const position = {
-		direction: input.direction,
+		direction,
 		leverage: input.leverage,
 		price: currentPrice,
 	};
@@ -185,35 +198,63 @@ export function calculateFuturesGrid(
 			? level
 			: closest,
 	);
-	const filledAtMarket = (price: Decimal) =>
-		isLong ? price.gt(currentPrice) : price.lt(currentPrice);
-	let positionQuantity = new GridDecimal(0);
-	let notional = new GridDecimal(0);
-	for (const level of levels) {
-		if (level === nearest) continue;
-		const fillPrice = filledAtMarket(level) ? currentPrice : level;
-		positionQuantity = positionQuantity.plus(
-			isLinear ? quantity : quantity.div(fillPrice),
+	const orders = levels.filter((level) => level !== nearest);
+	// The prices the orders of a side fill at: a neutral grid's side holds the
+	// orders on its side of the price, a long or short grid's every order, those
+	// on the far side filled at market.
+	const sideFills = (side: PositionSide): Decimal[] => {
+		const isLongSide = side === "long";
+		if (direction === "neutral")
+			return orders.filter((level) =>
+				isLongSide ? level.lt(currentPrice) : level.gt(currentPrice),
+			);
+		return orders.map((level) =>
+			(isLongSide ? level.gt(currentPrice) : level.lt(currentPrice))
+				? currentPrice
+				: level,
 		);
-		notional = notional.plus(isLinear ? quantity.times(fillPrice) : quantity);
-	}
-	assertSupportedGridValue(positionQuantity, "Position quantity", true);
-	const liquidationPrice = liquidationPriceOf(
-		input.contract,
-		isLong,
-		positionQuantity,
-		notional,
-		investment,
-		input.maintenanceMarginRate,
-	);
+	};
+	const sideLiquidation = (side: PositionSide): Decimal | null => {
+		const fills = sideFills(side);
+		if (fills.length === 0) return null;
+		const fillSum = fills.reduce(
+			(total, price) => total.plus(price),
+			new GridDecimal(0),
+		);
+		// Coins for linear contracts, USD for inverse ones.
+		const notional = isLinear
+			? quantity.times(fillSum)
+			: quantity.times(fills.length);
+		// Binance takes an inverse position's entry price as the arithmetic mean
+		// of its fill prices.
+		const positionQuantity = isLinear
+			? quantity.times(fills.length)
+			: notional.div(fillSum.div(fills.length));
+		assertSupportedGridValue(positionQuantity, "Position quantity", true);
+		return liquidationPriceOf(
+			input.contract,
+			side === "long",
+			positionQuantity,
+			notional,
+			investment,
+			input.maintenanceMarginRate,
+		);
+	};
 
 	const steps = levels.slice(0, -1).map((lower, index) => {
 		const upper = levels[index + 1];
-		const openPrice = isLong ? lower : upper;
+		// A neutral grid trades long below the price and short above it.
+		const side: PositionSide =
+			direction !== "neutral"
+				? direction
+				: lower.plus(upper).div(2).lt(currentPrice)
+					? "long"
+					: "short";
+		const openPrice = side === "long" ? lower : upper;
 		return gridTrade(
 			lower,
 			upper,
-			input.direction,
+			side,
 			input.contract,
 			isLinear ? quantity.times(openPrice) : quantity,
 		);
@@ -222,7 +263,10 @@ export function calculateFuturesGrid(
 	const stepPercents = extremes(steps, (trade) => trade.stepPercent);
 
 	return {
-		liquidationPrice,
+		liquidations: (direction === "neutral"
+			? (["long", "short"] as const)
+			: [direction]
+		).map((side) => ({ price: sideLiquidation(side), side })),
 		lowerPrice,
 		orderQuantity: quantity,
 		stepPercentMaximum: stepPercents.maximum.stepPercent,

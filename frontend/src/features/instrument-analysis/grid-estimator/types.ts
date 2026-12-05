@@ -91,8 +91,10 @@ export interface LiquidationRangeBarLayout {
 	currentPosition: number | null;
 	gridEndPosition: number;
 	gridStartPosition: number;
+	// Whether any liquidation price lies inside the grid range.
 	isInsideGrid: boolean;
-	liquidationPosition: number | null;
+	// In the order of the liquidations the layout was made for.
+	liquidationPositions: (number | null)[];
 	summary: string;
 }
 

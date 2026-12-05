@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
 	calculateFuturesGrid,
+	type FuturesGridEstimate,
 	type FuturesGridInput,
+	type PositionSide,
 } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 
 // 100 USDT at 10x in 20 arithmetic grids of 3.4–4.2 UNIUSDT, as Binance's
@@ -22,39 +24,148 @@ const uniusdt: FuturesGridInput = {
 	upperPrice: "4.2",
 };
 
-// The same grid of UNIUSD COIN-M with 100 UNI, in 10 USD contracts. Binance
-// fills its market orders near the index price, 3.807 then.
+// The same grid of UNIUSD COIN-M with 100 UNI, in 10 USD contracts.
 const uniusd: FuturesGridInput = {
 	...uniusdt,
 	contract: "inverse",
-	currentPrice: 3.807,
+	currentPrice: 3.798,
 	lot: new Decimal(10),
 	maintenanceMarginRate: new Decimal("0.025"),
 };
 
+function liquidationOf(
+	estimate: FuturesGridEstimate,
+	side: PositionSide,
+): Decimal | null | undefined {
+	return estimate.liquidations.find((liquidation) => liquidation.side === side)
+		?.price;
+}
+
+// Compares a liquidation with Binance's: within `match` digits of how far the
+// price moved while Binance was read, or exactly at the tick, as Binance
+// shows COIN-M prices rounded down to their 0.001 tick.
+function expectBinanceLiquidation(
+	liquidation: Decimal | null | undefined,
+	binance: number,
+	match: "tick" | number,
+) {
+	// Prices at the tick are equal within its 3 digits only when they match.
+	const shown =
+		match === "tick"
+			? liquidation?.toDecimalPlaces(3, Decimal.ROUND_DOWN)
+			: liquidation;
+	expect(shown?.toNumber()).toBeCloseTo(binance, match === "tick" ? 3 : match);
+}
+
 describe("calculateFuturesGrid against Binance", () => {
 	it.each([
-		{ binance: { liquidation: 2.9987, quantity: 7 }, input: uniusdt },
+		{
+			binance: { liquidation: 2.9987, quantity: 7 },
+			match: 2,
+			input: uniusdt,
+		},
 		{
 			binance: { liquidation: 4.6016, quantity: 7 },
+			match: 2,
 			input: { ...uniusdt, currentPrice: 3.81, direction: "short" },
 		},
 		// Contracts of 10 USD.
-		{ binance: { liquidation: 3.238, quantity: 110 }, input: uniusd },
+		{
+			binance: { liquidation: 3.238, quantity: 110 },
+			match: "tick",
+			input: uniusd,
+		},
+		// The price moved while Binance was read.
 		{
 			binance: { liquidation: 4.633, quantity: 110 },
-			input: { ...uniusd, direction: "short" },
+			match: 2,
+			input: { ...uniusd, currentPrice: 3.797, direction: "short" },
 		},
-	] satisfies { binance: object; input: FuturesGridInput }[])(
+	] satisfies {
+		binance: object;
+		match: "tick" | number;
+		input: FuturesGridInput;
+	}[])(
 		"sizes orders and liquidates like Binance %#",
-		({ binance, input }) => {
+		({ binance, match, input }) => {
 			const result = calculateFuturesGrid(input);
 
 			expect(result.orderQuantity.toNumber()).toBe(binance.quantity);
-			// Within how far the price moved while Binance was read.
-			expect(result.liquidationPrice?.toNumber()).toBeCloseTo(
+			expectBinanceLiquidation(
+				liquidationOf(result, input.direction === "long" ? "long" : "short"),
 				binance.liquidation,
-				2,
+				match,
+			);
+		},
+	);
+
+	const neutralUniusd: FuturesGridInput = {
+		...uniusd,
+		currentPrice: 3.778,
+		direction: "neutral",
+	};
+
+	it.each([
+		{
+			binance: { long: 2.5955, quantity: 10, short: 4.99 },
+			match: 2,
+			input: { ...uniusdt, currentPrice: 3.812, direction: "neutral" },
+		},
+		// Contracts of 10 USD.
+		{
+			binance: { long: 2.922, quantity: 140, short: 5.498 },
+			match: "tick",
+			input: { ...neutralUniusd, currentPrice: 3.807 },
+		},
+		{
+			binance: { long: 2.845, quantity: 140, short: 5.268 },
+			match: "tick",
+			input: neutralUniusd,
+		},
+		{
+			binance: { long: 2.859, quantity: 430, short: 5.225 },
+			match: "tick",
+			input: { ...neutralUniusd, investment: "300" },
+		},
+		{
+			binance: { long: 2.887, quantity: 270, short: 5.621 },
+			match: "tick",
+			input: { ...neutralUniusd, gridCount: "10" },
+		},
+		{
+			binance: { long: 2.777, quantity: 140, short: 5.929 },
+			match: "tick",
+			input: { ...neutralUniusd, lowerPrice: "3.0", upperPrice: "4.6" },
+		},
+		{
+			binance: { long: 2.649, quantity: 70, short: 6.318 },
+			match: "tick",
+			input: {
+				...neutralUniusd,
+				gridCount: "40",
+				lowerPrice: "2.6",
+				upperPrice: "5.0",
+			},
+		},
+	] satisfies {
+		binance: object;
+		match: "tick" | number;
+		input: FuturesGridInput;
+	}[])(
+		"sizes and liquidates a neutral grid like Binance %#",
+		({ binance, match, input }) => {
+			const result = calculateFuturesGrid(input);
+
+			expect(result.orderQuantity.toNumber()).toBe(binance.quantity);
+			expectBinanceLiquidation(
+				liquidationOf(result, "long"),
+				binance.long,
+				match,
+			);
+			expectBinanceLiquidation(
+				liquidationOf(result, "short"),
+				binance.short,
+				match,
 			);
 		},
 	);
@@ -101,15 +212,17 @@ describe("calculateFuturesGrid", () => {
 		});
 
 		// LP = (Q × (100 + 115) − 220) / (2Q × 0.99), Q = 1.51289398.
-		expect(long.liquidationPrice?.toFixed(6)).toBe("35.143098");
+		expect(long.liquidations.map(({ side }) => side)).toEqual(["long"]);
+		expect(liquidationOf(long, "long")?.toFixed(6)).toBe("35.143098");
 		// LP = (Q × (115 + 121) + 220) / (2Q × 1.01), Q = 220 / (351 / 2.4 + 20 / 0.8).
-		expect(short.liquidationPrice?.toFixed(6)).toBe("201.608911");
+		expect(short.liquidations.map(({ side }) => side)).toEqual(["short"]);
+		expect(liquidationOf(short, "short")?.toFixed(6)).toBe("201.608911");
 	});
 
 	it("never liquidates an unleveraged long", () => {
 		expect(
-			calculateFuturesGrid({ ...longFixture, leverage: 1 }).liquidationPrice,
-		).toBeNull();
+			calculateFuturesGrid({ ...longFixture, leverage: 1 }).liquidations,
+		).toEqual([{ price: null, side: "long" }]);
 	});
 
 	it("charges the maker fee on both legs of a trade", () => {
@@ -169,7 +282,9 @@ describe("calculateFuturesGrid with inverse contracts", () => {
 	};
 
 	it("never liquidates an unleveraged short, which hedges its margin", () => {
-		expect(calculateFuturesGrid(inverseFixture).liquidationPrice).toBeNull();
+		expect(calculateFuturesGrid(inverseFixture).liquidations).toEqual([
+			{ price: null, side: "short" },
+		]);
 	});
 
 	it("measures trade profit in the coin", () => {

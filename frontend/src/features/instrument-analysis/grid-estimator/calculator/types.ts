@@ -1,4 +1,4 @@
-export type PositionDirection = "long" | "short";
+export type PositionDirection = "long" | "short" | "neutral";
 
 export type GridType = "arithmetic" | "geometric";
 

@@ -25,8 +25,9 @@ interface LiquidationRangeBarProps {
 
 const MARKER_WIDTH = 3;
 
-// Shows the grid range, the current price, and the liquidation price on one
-// scale, so it is clear how close the liquidation sits to the grid.
+// Shows the grid range, the current price, and the liquidation prices on one
+// scale, so it is clear how close the liquidations sit to the grid. A neutral
+// grid has a liquidation for each side.
 export function LiquidationRangeBar({
 	currentPrice,
 	estimate,
@@ -35,23 +36,32 @@ export function LiquidationRangeBar({
 	const formatPrice = (price: Decimal | number) =>
 		formatAmount(price, priceUnit);
 	const { colors } = themeToVars(useMantineTheme());
-	const { liquidationPrice, lowerPrice, upperPrice } = estimate;
+	const { liquidations, lowerPrice, upperPrice } = estimate;
 	const bar = liquidationRangeBar(
 		lowerPrice,
 		upperPrice,
 		currentPrice,
-		liquidationPrice,
+		liquidations,
 	);
 	const grid = `${formatPrice(lowerPrice)} – ${formatPrice(upperPrice)}`;
-	const liquidation = liquidationPrice ? formatPrice(liquidationPrice) : null;
 	const current = currentPrice === null ? null : formatPrice(currentPrice);
+	const legend = liquidations.map(({ price, side }) => ({
+		key: side,
+		label:
+			liquidations.length === 1
+				? "Liquidation"
+				: side === "long"
+					? "Long liquidation"
+					: "Short liquidation",
+		value: price ? formatPrice(price) : null,
+	}));
 	const markers = [
 		{ color: colors.text, key: "current", position: bar.currentPosition },
-		{
+		...liquidations.map(({ side }, index) => ({
 			color: colors.red[6],
-			key: "liquidation",
-			position: bar.liquidationPosition,
-		},
+			key: `${side}-liquidation`,
+			position: bar.liquidationPositions[index],
+		})),
 	];
 
 	return (
@@ -66,9 +76,11 @@ export function LiquidationRangeBar({
 					</Text>
 				</Group>
 				<Box
-					aria-label={`Grid ${grid}${current ? `, current price ${current}` : ""}${
-						liquidation ? `, liquidation price ${liquidation}` : ""
-					}. ${bar.summary}`}
+					aria-label={`Grid ${grid}${current ? `, current price ${current}` : ""}${legend
+						.map(({ label, value }) =>
+							value ? `, ${label.toLowerCase()} price ${value}` : "",
+						)
+						.join("")}. ${bar.summary}`}
 					bg={colors.defaultHover}
 					h={14}
 					pos="relative"
@@ -97,11 +109,14 @@ export function LiquidationRangeBar({
 				</Box>
 				<Group gap="md" justify="space-between" wrap="wrap">
 					<LegendItem color={colors.teal[6]} label="Grid" value={grid} />
-					<LegendItem
-						color={colors.red[6]}
-						label="Liquidation"
-						value={liquidation ?? "None"}
-					/>
+					{legend.map(({ key, label, value }) => (
+						<LegendItem
+							color={colors.red[6]}
+							key={key}
+							label={label}
+							value={value ?? "None"}
+						/>
+					))}
 				</Group>
 			</Stack>
 		</Paper>

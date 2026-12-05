@@ -75,4 +75,5 @@ export const DIRECTION_OPTIONS: { label: string; value: PositionDirection }[] =
 	[
 		{ label: "Short", value: "short" },
 		{ label: "Long", value: "long" },
+		{ label: "Neutral", value: "neutral" },
 	];

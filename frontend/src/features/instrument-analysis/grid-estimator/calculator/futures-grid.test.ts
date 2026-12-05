@@ -137,16 +137,6 @@ describe("calculateFuturesGrid against Binance", () => {
 			match: "tick",
 			input: { ...neutralUniusd, lowerPrice: "3.0", upperPrice: "4.6" },
 		},
-		{
-			binance: { long: 2.649, quantity: 70, short: 6.318 },
-			match: "tick",
-			input: {
-				...neutralUniusd,
-				gridCount: "40",
-				lowerPrice: "2.6",
-				upperPrice: "5.0",
-			},
-		},
 	] satisfies {
 		binance: object;
 		match: "tick" | number;
@@ -169,6 +159,21 @@ describe("calculateFuturesGrid against Binance", () => {
 			);
 		},
 	);
+
+	it("liquidates a side before the orders it never reaches, unlike Binance", () => {
+		const result = calculateFuturesGrid({
+			...neutralUniusd,
+			gridCount: "40",
+			lowerPrice: "2.6",
+			upperPrice: "5.0",
+		});
+
+		expect(result.orderQuantity.toNumber()).toBe(70);
+		expectBinanceLiquidation(liquidationOf(result, "short"), 6.318, "tick");
+		// The 19 long orders from 3.70 to 2.66 are liquidated at 2.6439, before
+		// the price reaches the 2.60 one; Binance shows 2.649 for all 20 filled.
+		expect(liquidationOf(result, "long")?.toFixed(4)).toBe("2.6439");
+	});
 });
 
 describe("calculateFuturesGrid", () => {
@@ -217,6 +222,39 @@ describe("calculateFuturesGrid", () => {
 		// LP = (Q × (115 + 121) + 220) / (2Q × 1.01), Q = 220 / (351 / 2.4 + 20 / 0.8).
 		expect(short.liquidations.map(({ side }) => side)).toEqual(["short"]);
 		expect(liquidationOf(short, "short")?.toFixed(6)).toBe("201.608911");
+	});
+
+	it("liquidates a long before the orders it never reaches", () => {
+		const result = calculateFuturesGrid({
+			...longFixture,
+			currentPrice: 4,
+			gridCount: "20",
+			gridType: "arithmetic",
+			investment: "1000",
+			leverage: 10,
+			lowerPrice: "2",
+			upperPrice: "4",
+		});
+
+		// The 12 orders from 3.9 to 2.8 are liquidated at 2.7210, before the 2.7
+		// one; all 20 filled would be liquidated at 2.5821.
+		expect(liquidationOf(result, "long")?.toFixed(4)).toBe("2.7210");
+	});
+
+	it("liquidates a long at the order whose fill brings the liquidation there", () => {
+		const result = calculateFuturesGrid({
+			...longFixture,
+			currentPrice: 152,
+			gridCount: "11",
+			gridType: "arithmetic",
+			investment: "1000",
+			leverage: 13,
+			lowerPrice: "100",
+			upperPrice: "155",
+		});
+
+		// Liquidated at 114.88 before the 115 order fills, at 115.04 after it.
+		expect(liquidationOf(result, "long")?.toString()).toBe("115");
 	});
 
 	it("never liquidates an unleveraged long", () => {

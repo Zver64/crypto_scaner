@@ -154,9 +154,11 @@ function liquidationPriceOf(
  * the lot. Orders sit on every level but the one nearest the current price.
  * A long or short grid fills those on the far side of the price at market when
  * the bot starts; a neutral grid fills nothing and buys below the price and
- * sells above it. The liquidation price of a side is that of its whole
- * position, every order of the side filled, with the investment as margin and
- * without fees.
+ * sells above it. A side's liquidation price is where the position
+ * it fills order by order, as the price moves straight away from the current
+ * one, is liquidated, with the investment as margin and without fees. Binance
+ * shows the whole side's position filled, which agrees unless the liquidation
+ * comes before the side's last order.
  */
 export function calculateFuturesGrid(
 	input: FuturesGridInput,
@@ -218,31 +220,52 @@ export function calculateFuturesGrid(
 				: level,
 		);
 	};
-	const sideLiquidation = (side: PositionSide): Decimal | null => {
-		const fills = sideFills(side);
-		if (fills.length === 0) return null;
-		const fillSum = fills.reduce(
-			(total, price) => total.plus(price),
-			new GridDecimal(0),
-		);
+	// The liquidation price of a position of `count` orders whose fill prices
+	// sum to `fillSum`.
+	const positionLiquidation = (
+		isLongSide: boolean,
+		fillSum: Decimal,
+		count: number,
+	): Decimal | null => {
 		// Coins for linear contracts, USD for inverse ones.
-		const notional = isLinear
-			? quantity.times(fillSum)
-			: quantity.times(fills.length);
+		const notional = isLinear ? quantity.times(fillSum) : quantity.times(count);
 		// Binance takes an inverse position's entry price as the arithmetic mean
 		// of its fill prices.
 		const positionQuantity = isLinear
-			? quantity.times(fills.length)
-			: notional.div(fillSum.div(fills.length));
+			? quantity.times(count)
+			: notional.div(fillSum.div(count));
 		assertSupportedGridValue(positionQuantity, "Position quantity", true);
 		return liquidationPriceOf(
 			input.contract,
-			side === "long",
+			isLongSide,
 			positionQuantity,
 			notional,
 			investment,
 			input.maintenanceMarginRate,
 		);
+	};
+	// The price moves straight away from the current price, filling a side's
+	// orders one by one, those at one price together. The position is
+	// liquidated as soon as its liquidation price is reached: at an order's own
+	// price when that order's fill brings it there, or before the next order,
+	// which then never fills.
+	const sideLiquidation = (side: PositionSide): Decimal | null => {
+		const isLongSide = side === "long";
+		const beyond = (price: Decimal, level: Decimal) =>
+			isLongSide ? price.gte(level) : price.lte(level);
+		const fills = sideFills(side).sort((first, second) =>
+			isLongSide ? second.comparedTo(first) : first.comparedTo(second),
+		);
+		let fillSum = new GridDecimal(0);
+		for (const [index, fill] of fills.entries()) {
+			fillSum = fillSum.plus(fill);
+			const next = fills.at(index + 1);
+			if (next?.eq(fill)) continue;
+			const price = positionLiquidation(isLongSide, fillSum, index + 1);
+			if (price && beyond(price, fill)) return fill;
+			if (!next || (price && beyond(price, next))) return price;
+		}
+		return null;
 	};
 
 	const steps = levels.slice(0, -1).map((lower, index) => {

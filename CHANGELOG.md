@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.3.0](https://github.com/Zver64/crypto_scaner/compare/v9.2.0...v9.3.0) (2026-12-05)
+
+
+### Features
+
+* offer the nearest futures grid counts that spend the investment fully ([cba9449](https://github.com/Zver64/crypto_scaner/commit/cba944971bbd41e5ac7b03828127b24286007e48))
+
 ## [9.2.0](https://github.com/Zver64/crypto_scaner/compare/v9.1.0...v9.2.0) (2026-12-05)
 
 

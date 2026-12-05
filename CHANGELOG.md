@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.2.0](https://github.com/Zver64/crypto_scaner/compare/v9.1.0...v9.2.0) (2026-12-05)
+
+
+### Features
+
+* show the futures grid order quantity under profit per trade ([9931951](https://github.com/Zver64/crypto_scaner/commit/9931951bb6e5344b8a14cd2a07b2104707a7290f))
+
 ## [9.1.0](https://github.com/Zver64/crypto_scaner/compare/v9.0.0...v9.1.0) (2026-12-05)
 
 

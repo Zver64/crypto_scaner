@@ -1,4 +1,5 @@
 import {
+	ActionIcon,
 	Box,
 	Button,
 	Center,
@@ -11,6 +12,7 @@ import {
 	useComputedColorScheme,
 	useMatches,
 } from "@mantine/core";
+import { IconRuler } from "@tabler/icons-react";
 import { type CSSProperties, useState } from "react";
 
 import type { CandleInterval, ChartPlacement } from "@/api/generated/models";
@@ -84,6 +86,7 @@ export function PriceHistoryChart({
 		: chartIntervalOptions;
 	const [activeCandle, setActiveCandle] = useState<ChartCandle | null>(null);
 	const [comparing, setComparing] = useState(false);
+	const [measureArmed, setMeasureArmed] = useState(false);
 	usePriceComparison(comparison, comparing);
 	const colorScheme = useComputedColorScheme("dark");
 	// Phones give the chart the full card width and size it from the screen.
@@ -177,6 +180,13 @@ export function PriceHistoryChart({
 							{comparison.label}
 						</Button>
 					) : null}
+					<ActionIcon
+						onClick={() => setMeasureArmed(!measureArmed)}
+						size="input-sm"
+						variant={measureArmed ? "filled" : "default"}
+					>
+						<IconRuler size={18} />
+					</ActionIcon>
 				</Group>
 				<Box pos="relative" style={fillStyle}>
 					{!hasCandles && !isLoading ? (
@@ -188,6 +198,9 @@ export function PriceHistoryChart({
 						onVisibleLogicalRangeChange={onVisibleLogicalRangeChange}
 						options={{
 							...baseOptions,
+							// A finger dragged on the chart moves the measurement instead.
+							handleScale: !measureArmed,
+							handleScroll: !measureArmed,
 							layout: {
 								...baseOptions.layout,
 								fontSize: chartFontSize[compact ? "compact" : "regular"],
@@ -217,7 +230,9 @@ export function PriceHistoryChart({
 							currentPrice={candles.at(-1)?.close}
 							data={series.candles}
 							markers={candleMarkers}
+							measureArmed={measureArmed}
 							onActiveCandleChange={setActiveCandle}
+							onMeasureDisarm={() => setMeasureArmed(false)}
 							priceLevels={priceLevels}
 							priceResolution={series.priceResolution}
 							visibleRange={visibleRange}

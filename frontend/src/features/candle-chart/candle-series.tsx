@@ -10,6 +10,7 @@ import {
 } from "@/features/candle-chart/config";
 import { MinMaxPriceLines } from "@/features/candle-chart/min-max-price-lines";
 import { PriceLevelLines } from "@/features/candle-chart/price-level-lines";
+import { PriceMeasure } from "@/features/candle-chart/price-measure";
 import type {
 	ChartCandle,
 	ChartCandleSlot,
@@ -28,6 +29,9 @@ interface CandleSeriesProps {
 	currentPrice?: number;
 	data: readonly ChartCandleSlot[];
 	markers?: readonly ChartMarker[];
+	// The price measuring tool is selected.
+	measureArmed: boolean;
+	onMeasureDisarm(): void;
 	priceLevels?: ChartPriceLevels;
 	priceResolution: ValueResolution;
 	onActiveCandleChange(candle: ChartCandle | null): void;
@@ -38,7 +42,9 @@ export function CandleSeries({
 	currentPrice,
 	data,
 	markers,
+	measureArmed,
 	onActiveCandleChange,
+	onMeasureDisarm,
 	priceLevels,
 	priceResolution,
 	visibleRange,
@@ -80,6 +86,7 @@ export function CandleSeries({
 				/>
 			) : null}
 			{shownMarkers ? <SeriesMarkers markers={shownMarkers} /> : null}
+			<PriceMeasure armed={measureArmed} onDisarm={onMeasureDisarm} />
 		</Series>
 	);
 }

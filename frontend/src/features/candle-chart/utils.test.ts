@@ -22,10 +22,12 @@ import {
 	formatChartTime,
 	formatOhlc,
 	formatPrice,
+	formatPriceMeasure,
 	getVisibleMinMax,
 	lastVisibleCandleIndex,
 	lineMarkers,
 	lineSeriesData,
+	nearestCandlePrice,
 	nextCandleOpen,
 	withMinMaxMarkers,
 } from "@/features/candle-chart/utils";
@@ -652,5 +654,24 @@ describe("visible candles", () => {
 	it("has no extremes without visible candles", () => {
 		expect(getVisibleMinMax(slots, { from: 2, to: 2 })).toBeNull();
 		expect(getVisibleMinMax(slots, null)).toBeNull();
+	});
+});
+
+describe("nearestCandlePrice", () => {
+	const candle = { close: 104, high: 110, low: 95, open: 100 };
+
+	it("snaps to the nearest of the open, high, low and close", () => {
+		expect(nearestCandlePrice(candle, 101)).toBe(100);
+		expect(nearestCandlePrice(candle, 103)).toBe(104);
+		expect(nearestCandlePrice(candle, 120)).toBe(110);
+		expect(nearestCandlePrice(candle, 90)).toBe(95);
+	});
+});
+
+describe("formatPriceMeasure", () => {
+	it("shows the signed change and the candles between the prices", () => {
+		expect(formatPriceMeasure(100, 103.256, 14)).toBe("+3.26% · 14 bars");
+		expect(formatPriceMeasure(100, 95, 3)).toBe("-5% · 3 bars");
+		expect(formatPriceMeasure(100, 100, 0)).toBe("0% · 0 bars");
 	});
 });

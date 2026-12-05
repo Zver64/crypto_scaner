@@ -59,6 +59,17 @@ export const volumeColors = {
 	up: alpha(upColor, 0.4),
 } as const;
 
+// A price measurement: a translucent area between its points and a label with
+// the change, colored by its direction.
+export const priceMeasureColors = {
+	down: { area: alpha(downColor, 0.2), label: downColor },
+	up: { area: alpha(upColor, 0.2), label: upColor },
+} as const;
+export const priceMeasureLabelColor = white;
+// The padding inside the label and its gap from the area, in pixels.
+export const priceMeasureLabelPadding = 4;
+export const priceMeasureLabelGap = 4;
+
 export const barSpacing = 7.5;
 
 function chartOptionsFor({ background, grid, text }: SchemeColors) {

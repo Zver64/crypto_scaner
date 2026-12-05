@@ -65,7 +65,10 @@ import type {
 	ValueResolution,
 } from "@/features/candle-chart/types";
 import { formatNumber } from "@/utils/number-format";
-import { formatRangePercent } from "@/utils/range-percent";
+import {
+	displayedPercentSign,
+	formatRangePercent,
+} from "@/utils/range-percent";
 
 // The chart-ready data of a snapshot, created once by its source: candle
 // slots with whitespace for missing candles, volume bars, the panes, and every
@@ -637,6 +640,30 @@ export function formatCandleRange(
 	candle: Pick<PriceCandle, "open" | "high" | "low">,
 ): string {
 	return formatRangePercent(((candle.high - candle.low) / candle.open) * 100);
+}
+
+// The open, high, low or close of the candle nearest to the price.
+export function nearestCandlePrice(
+	candle: Pick<PriceCandle, "open" | "high" | "low" | "close">,
+	price: number,
+): number {
+	return [candle.high, candle.low, candle.close].reduce(
+		(nearest, value) =>
+			Math.abs(value - price) < Math.abs(nearest - price) ? value : nearest,
+		candle.open,
+	);
+}
+
+// The change from one price to another and the number of candles between
+// them.
+export function formatPriceMeasure(
+	from: number,
+	to: number,
+	candles: number,
+): string {
+	const change = ((to - from) / from) * 100;
+	const sign = displayedPercentSign(change, 2) > 0 ? "+" : "";
+	return `${sign}${formatRangePercent(change, 2)} · ${candles} bars`;
 }
 
 export function isChartCandle(value: unknown): value is ChartCandle {

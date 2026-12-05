@@ -194,6 +194,18 @@ export interface PriceHistoryChartProps {
 }
 
 export type ChartCandle = CandlestickData<UTCTimestamp>;
+// A point of a price measurement: a price of a candle.
+export interface PriceMeasurePoint {
+	time: UTCTimestamp;
+	price: number;
+}
+// A measurement between two points; its end follows the pointer until it is
+// done.
+export interface PriceMeasure {
+	from: PriceMeasurePoint;
+	to: PriceMeasurePoint;
+	done: boolean;
+}
 export type ChartCandleSlot = ChartCandle | WhitespaceData<UTCTimestamp>;
 export type ChartMarker = SeriesMarkerBar<UTCTimestamp>;
 // A price of a candle, such as its high.

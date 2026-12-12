@@ -1,5 +1,12 @@
 # Changelog
 
+## [9.6.0](https://github.com/Zver64/crypto_scaner/compare/v9.5.0...v9.6.0) (2026-12-12)
+
+
+### Features
+
+* notify the administrator only of recurring errors ([4c27f44](https://github.com/Zver64/crypto_scaner/commit/4c27f445884b302ed91e21c126c3289a9b24fa00))
+
 ## [9.5.0](https://github.com/Zver64/crypto_scaner/compare/v9.4.0...v9.5.0) (2026-12-05)
 
 

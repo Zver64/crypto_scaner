@@ -133,13 +133,13 @@ func TestSynchronizerRetriesEmptyCatalogBeforeRefreshInterval(t *testing.T) {
 	})
 }
 
-func TestSynchronizerWarnsOnceWhileProviderIsDegradedAndNeverForEmptyCatalog(t *testing.T) {
+func TestSynchronizerWarnsWhileProviderIsDegradedAndNeverForEmptyCatalog(t *testing.T) {
 	cases := []struct {
 		name        string
 		instruments []market.Instrument
-		wantWarns   int
+		wantWarns   bool
 	}{
-		{name: "provider degraded", instruments: []market.Instrument{{BaseAsset: "BTC", QuoteAsset: "USDT"}}, wantWarns: 1},
+		{name: "provider degraded", instruments: []market.Instrument{{BaseAsset: "BTC", QuoteAsset: "USDT"}}, wantWarns: true},
 		{name: "empty catalog"},
 	}
 	for _, tc := range cases {
@@ -157,8 +157,8 @@ func TestSynchronizerWarnsOnceWhileProviderIsDegradedAndNeverForEmptyCatalog(t *
 				if err := <-result; err != nil {
 					t.Fatal(err)
 				}
-				if warns := strings.Count(logs.String(), "level=WARN"); warns != tc.wantWarns {
-					t.Fatalf("warnings=%d, want %d:\n%s", warns, tc.wantWarns, logs.String())
+				if warns := strings.Contains(logs.String(), "level=WARN"); warns != tc.wantWarns {
+					t.Fatalf("warnings=%t, want %t:\n%s", warns, tc.wantWarns, logs.String())
 				}
 			})
 		})

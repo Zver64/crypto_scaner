@@ -2,6 +2,7 @@ package closedindicator
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 
 	"crypto-scanner/internal/indicator"
@@ -42,12 +43,6 @@ func (cache *tableCache) setTargets(targets []indicator.Target) {
 			}
 		}
 	}
-}
-
-// holds reports whether key is the table value of a current target.
-func (cache *tableCache) holds(key pairKey) bool {
-	_, ok := cache.keys[key.target]
-	return ok && key.points == 1
 }
 
 func (cache *tableCache) get(key pairKey) (Value, bool) {
@@ -97,7 +92,6 @@ func (tracker *Tracker) SetTargets(targets []indicator.Target) error {
 	}
 	tracker.mu.Lock()
 	tracker.table.setTargets(targets)
-	tracker.forgetFailures()
 	tracker.mu.Unlock()
 	return nil
 }
@@ -107,7 +101,7 @@ func (tracker *Tracker) SetTargets(targets []indicator.Target) error {
 // window of the history when it is deep enough and over stored candles
 // otherwise. A value that cannot be loaded has no outputs, so a table shows
 // it as missing; the other values are served and cached all the same. A
-// failing pair is warned about once until it succeeds.
+// failing pair is warned about.
 func (tracker *Tracker) Latest(ctx context.Context, instrumentIDs []int64) map[int64][]Value {
 	result := make(map[int64][]Value, len(instrumentIDs))
 	var missing []Subscription
@@ -140,7 +134,7 @@ func (tracker *Tracker) Latest(ctx context.Context, instrumentIDs []int64) map[i
 		failed = nil
 	}
 	tracker.mu.Lock()
-	failures := tracker.settle(computed, failed)
+	failures := byTarget(failed)
 	for _, subscription := range missing {
 		key := subscription.pair()
 		value, ok := computed[key]
@@ -168,7 +162,7 @@ func (tracker *Tracker) Latest(ctx context.Context, instrumentIDs []int64) map[i
 		result[id] = values
 	}
 	tracker.mu.Unlock()
-	tracker.warn(ctx, "load closed indicators failed", failures)
+	tracker.logFailures(ctx, slog.LevelWarn, "load closed indicators failed", failures)
 	return result
 }
 

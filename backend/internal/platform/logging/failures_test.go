@@ -10,9 +10,8 @@ import (
 	"crypto-scanner/internal/platform/logging"
 )
 
-// A key warns when it starts failing, logs repeats at INFO, and warns again
-// only after it recovered; keys are independent.
-func TestFailuresWarnOncePerFailure(t *testing.T) {
+// Every failure warns; a recovery is logged once, only for a failing key.
+func TestFailuresLogRecoveryOnce(t *testing.T) {
 	var output bytes.Buffer
 	failures := logging.NewFailures[string](slog.New(slog.NewTextHandler(&output, nil)))
 	ctx := context.Background()
@@ -29,7 +28,7 @@ func TestFailuresWarnOncePerFailure(t *testing.T) {
 		fields := strings.Fields(line)
 		levels = append(levels, strings.TrimPrefix(fields[1], "level=")+" "+strings.TrimPrefix(fields[2], "msg="))
 	}
-	want := []string{"WARN failed", "INFO failed", "WARN failed", "INFO recovered", "WARN failed"}
+	want := []string{"WARN failed", "WARN failed", "WARN failed", "INFO recovered", "WARN failed"}
 	if strings.Join(levels, ",") != strings.Join(want, ",") {
 		t.Fatalf("records = %q, want %q", levels, want)
 	}

@@ -200,11 +200,10 @@ func (result progress) advance(current snapshot, entry Entry, instrument Instrum
 // catchUpFailed delays the catch-up of instrument by entry after err, a
 // failed one: the instrument waits, neither caught up nor evaluated, until
 // its retry delay passes, so no missed candle is skipped, while other
-// instruments and strategies go on. Only the first failure since the
-// instrument last caught up is warned about.
+// instruments and strategies go on.
 func (monitor *Monitor) catchUpFailed(ctx context.Context, entry Entry, instrument Instrument, err error) {
 	monitor.delayCatchUp(entry.ID, instrument.ID)
-	monitor.failures.Warn(ctx, catchUpFailure(entry, instrument), "strategy catch-up failed", "strategy_id", entry.ID, "symbol", instrument.Symbol, "error", err)
+	monitor.logger.ErrorContext(ctx, "strategy catch-up failed", "strategy_id", entry.ID, "symbol", instrument.Symbol, "error", err)
 }
 
 // catchUpStalled delays the catch-up of instrument by entry, like a failed
@@ -215,10 +214,8 @@ func (monitor *Monitor) catchUpStalled(ctx context.Context, entry Entry, instrum
 	monitor.logger.InfoContext(ctx, "strategy catch-up processed no candle", "strategy_id", entry.ID, "symbol", instrument.Symbol, "retry_at", retry.at.UTC())
 }
 
-// caughtUp forgets the retry of the catch-up of instrument by entry, and its
-// failure.
+// caughtUp forgets the retry of the catch-up of instrument by entry.
 func (monitor *Monitor) caughtUp(entry Entry, instrument Instrument) {
-	monitor.failures.Forget(catchUpFailure(entry, instrument))
 	delete(monitor.catchUps[entry.ID], instrument.ID)
 	if len(monitor.catchUps[entry.ID]) == 0 {
 		delete(monitor.catchUps, entry.ID)
@@ -256,9 +253,4 @@ func (monitor *Monitor) nextCatchUp() (time.Time, bool) {
 		}
 	}
 	return next, !next.IsZero()
-}
-
-// catchUpFailure is the failure of the catch-up of instrument by entry.
-func catchUpFailure(entry Entry, instrument Instrument) failureKey {
-	return failureKey{operation: "catch-up", strategy: entry.ID, instrument: instrument.ID}
 }

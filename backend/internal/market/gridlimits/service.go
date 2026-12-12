@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"crypto-scanner/internal/market"
-	"crypto-scanner/internal/platform/logging"
 
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
@@ -185,26 +184,25 @@ type futuresMarket[C any] struct {
 	symbol     func(C) string
 	contracts  cache[map[string]C]
 	markPrices cache[float64]
-	// failures warns once per base asset while its data keeps failing.
-	failures *logging.Failures[string]
+	logger     *slog.Logger
 }
 
 func newFuturesMarket[C any](name string, exchange Futures[C], symbol func(C) string, logger *slog.Logger) *futuresMarket[C] {
 	return &futuresMarket[C]{
-		name: name, exchange: exchange, symbol: symbol, failures: logging.NewFailures[string](logger),
+		name: name, exchange: exchange, symbol: symbol, logger: logger,
 		contracts: newCache[map[string]C](filtersTTL), markPrices: newCache[float64](priceTTL),
 	}
 }
 
 // contract returns the contract of a base asset and its mark price; ok is
 // false when the market has no such trading contract or its data is
-// unavailable, which is logged once per base asset while it keeps failing.
+// unavailable, which is logged.
 func (futures *futuresMarket[C]) contract(ctx context.Context, now func() time.Time, baseAsset string) (contract C, markPrice float64, ok bool) {
 	contracts, expired, err := futures.contracts.get(ctx, now, "", func(ctx context.Context, _ string) (map[string]C, error) {
 		return futures.exchange.Contracts(ctx)
 	})
 	if err != nil && !expired {
-		futures.failures.Warn(ctx, baseAsset, "futures contracts unavailable; serving grid limits without them", "market", futures.name, "base_asset", baseAsset, "error", err)
+		futures.logger.WarnContext(ctx, "futures contracts unavailable; serving grid limits without them", "market", futures.name, "base_asset", baseAsset, "error", err)
 		return contract, 0, false
 	}
 	contract, ok = contracts[baseAsset]
@@ -215,12 +213,10 @@ func (futures *futuresMarket[C]) contract(ctx context.Context, now func() time.T
 	}
 	switch {
 	case markErr != nil:
-		futures.failures.Warn(ctx, baseAsset, "futures mark price unavailable; serving grid limits without it", "market", futures.name, "symbol", futures.symbol(contract), "error", markErr)
+		futures.logger.WarnContext(ctx, "futures mark price unavailable; serving grid limits without it", "market", futures.name, "symbol", futures.symbol(contract), "error", markErr)
 		return contract, 0, false
 	case err != nil:
-		futures.failures.Warn(ctx, baseAsset, "futures contracts refresh failed; using the expired contracts", "market", futures.name, "base_asset", baseAsset, "error", err)
-	default:
-		futures.failures.Forget(baseAsset)
+		futures.logger.WarnContext(ctx, "futures contracts refresh failed; using the expired contracts", "market", futures.name, "base_asset", baseAsset, "error", err)
 	}
 	return contract, markPrice, ok
 }
@@ -233,11 +229,9 @@ type Service struct {
 	now         func() time.Time
 	prices      cache[float64]
 	filters     cache[SpotFilters]
-	// filterFailures warns once per symbol while its filters refresh keeps
-	// failing.
-	filterFailures *logging.Failures[string]
-	usdm           *futuresMarket[UsdmContract]
-	coinm          *futuresMarket[CoinmContract]
+	logger      *slog.Logger
+	usdm        *futuresMarket[UsdmContract]
+	coinm       *futuresMarket[CoinmContract]
 }
 
 func New(exchange Exchange, usdm Futures[UsdmContract], coinm Futures[CoinmContract], instruments Instruments, logger *slog.Logger, options Options) *Service {
@@ -247,7 +241,7 @@ func New(exchange Exchange, usdm Futures[UsdmContract], coinm Futures[CoinmContr
 	}
 	logger = logger.With("module", "gridlimits")
 	return &Service{
-		exchange: exchange, instruments: instruments, now: now, filterFailures: logging.NewFailures[string](logger),
+		exchange: exchange, instruments: instruments, now: now, logger: logger,
 		prices:  newCache[float64](priceTTL),
 		filters: newCache[SpotFilters](filtersTTL),
 		usdm:    newFuturesMarket("USD-M", usdm, func(contract UsdmContract) string { return contract.Symbol }, logger),
@@ -296,10 +290,8 @@ func (service *Service) spot(ctx context.Context, symbol string) (SpotLimits, er
 	group.Go(func() error {
 		value, expired, err := service.filters.get(groupCtx, service.now, symbol, service.exchange.SpotFilters)
 		if err != nil && expired {
-			service.filterFailures.Warn(ctx, symbol, "price filters refresh failed; using the expired filters", "symbol", symbol, "error", err)
+			service.logger.WarnContext(ctx, "price filters refresh failed; using the expired filters", "symbol", symbol, "error", err)
 			err = nil
-		} else if err == nil {
-			service.filterFailures.Forget(symbol)
 		}
 		filters = value
 		return err

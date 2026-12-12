@@ -61,7 +61,7 @@ func (monitor *Monitor) check(ctx context.Context, state map[uuid.UUID]map[int64
 	if len(left) > 0 {
 		forgetFailure := failureKey{operation: "forget states", strategy: entry.ID}
 		if err := monitor.store.DeleteStrategyStates(ctx, entry.ID, left); err != nil {
-			monitor.failures.Warn(ctx, forgetFailure, "forget strategy states failed", "strategy_id", entry.ID, "error", err)
+			monitor.failures.Error(ctx, forgetFailure, "forget strategy states failed", "strategy_id", entry.ID, "error", err)
 			monitor.storeFailed()
 		} else {
 			monitor.failures.Recover(ctx, forgetFailure, "forget strategy states recovered", "strategy_id", entry.ID)
@@ -173,7 +173,7 @@ func (monitor *Monitor) check(ctx context.Context, state map[uuid.UUID]map[int64
 	// meanwhile, or a repeated evaluation, never alerts.
 	stored, err := monitor.store.SaveStrategyStates(ctx, entry.ID, entry.Revision, changes)
 	if err != nil {
-		monitor.failures.Warn(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID, "error", err)
+		monitor.failures.Error(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID, "error", err)
 		monitor.storeFailed()
 		return
 	}
@@ -235,7 +235,7 @@ func (monitor *Monitor) baseline(ctx context.Context, state map[uuid.UUID]map[in
 	if err != nil {
 		// The transaction may have committed; the stored flag decides
 		// whether the retry is still needed.
-		monitor.failures.Warn(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID, "error", err)
+		monitor.failures.Error(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID, "error", err)
 		monitor.StrategiesChanged([]uuid.UUID{entry.ID})
 		monitor.storeFailed()
 		return
@@ -261,13 +261,11 @@ func (monitor *Monitor) baseline(ctx context.Context, state map[uuid.UUID]map[in
 // A strategy changed since entry was listed stays enabled and is evaluated
 // afresh. Its trading states go as a manual disable removes them.
 func (monitor *Monitor) halt(ctx context.Context, entry Entry, err error) {
-	disableFailure := failureKey{operation: "disable", strategy: entry.ID}
 	disabled, disableErr := monitor.strategies.DisableAtRevision(ctx, entry.ID, entry.Revision)
 	if disableErr != nil {
-		monitor.failures.Warn(ctx, disableFailure, "disable halted strategy failed", "strategy_id", entry.ID, "reason", err, "error", disableErr)
+		monitor.logger.ErrorContext(ctx, "disable halted strategy failed", "strategy_id", entry.ID, "reason", err, "error", disableErr)
 		return
 	}
-	monitor.failures.Forget(disableFailure)
 	if !disabled {
 		return
 	}

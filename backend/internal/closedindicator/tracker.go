@@ -99,14 +99,9 @@ type Tracker struct {
 	synced   map[market.CandleInterval]struct{}
 	refresh  bool
 	listener func([]Change)
-	// failing holds the tracked and table pairs whose latest calculation
-	// failed; a pair is warned about again only after it succeeded.
-	failing *logging.Failures[pairKey]
 	// invalidTargets holds the invalid targets of each subscriber, warned
 	// about when they become invalid.
 	invalidTargets *logging.Failures[invalidTarget]
-	// loads holds the intervals whose latest window load failed.
-	loads *logging.Failures[market.CandleInterval]
 }
 
 // invalidTarget is a target invalid for a subscriber.
@@ -129,8 +124,7 @@ func New(store Store, registry *indicator.Registry, targets []indicator.Target, 
 		store: store, registry: registry, logger: logger, subscribers: map[string][]Subscription{}, invalid: map[string]map[string]error{},
 		wake: make(chan struct{}, 1), tracked: map[pairKey]Subscription{}, windows: windows{}, values: map[pairKey]Value{},
 		versions: map[historyKey]uint64{}, table: newTableCache(targets), synced: map[market.CandleInterval]struct{}{},
-		failing: logging.NewFailures[pairKey](logger), invalidTargets: logging.NewFailures[invalidTarget](logger),
-		loads: logging.NewFailures[market.CandleInterval](logger),
+		invalidTargets: logging.NewFailures[invalidTarget](logger),
 	}, nil
 }
 
@@ -185,7 +179,9 @@ func (tracker *Tracker) warnInvalid(ctx context.Context, bySubscriber map[string
 			return key.subscriber != subscriber || still
 		})
 		for _, key := range slices.Sorted(maps.Keys(invalid)) {
-			tracker.invalidTargets.Warn(ctx, invalidTarget{subscriber, key}, "skip invalid closed indicator subscription", "module", "closed_indicator", "subscriber", subscriber, "target", key, "error", invalid[key])
+			if tracker.invalidTargets.Mark(invalidTarget{subscriber, key}) {
+				tracker.logger.WarnContext(ctx, "skip invalid closed indicator subscription", "module", "closed_indicator", "subscriber", subscriber, "target", key, "error", invalid[key])
+			}
 		}
 	}
 }
@@ -323,7 +319,6 @@ func (tracker *Tracker) resubscribe(due map[pairKey]Subscription) {
 	}
 	previous := tracker.tracked
 	tracker.tracked = next
-	tracker.forgetFailures()
 	tracker.windows.plan(next)
 	for key, subscription := range next {
 		_, tracked := previous[key]
@@ -375,17 +370,12 @@ func (tracker *Tracker) fill(ctx context.Context, loads map[historyKey]load, due
 	if ctx.Err() != nil {
 		return false
 	}
-	failing := map[market.CandleInterval]struct{}{}
 	for at, err := range failed {
-		failing[at.interval] = struct{}{}
-		tracker.loads.Warn(ctx, at.interval, "load closed indicator history failed", "module", "closed_indicator", "interval", at.interval, "error", err)
+		tracker.logger.ErrorContext(ctx, "load closed indicator history failed", "module", "closed_indicator", "interval", at.interval, "error", err)
 	}
 	tracker.mu.Lock()
 	defer tracker.mu.Unlock()
 	for key, started := range loads {
-		if _, ok := failing[key.interval]; !ok {
-			tracker.loads.Forget(key.interval)
-		}
 		if _, ok := failed[readGroup{key.interval, started.depth}]; ok {
 			tracker.windows.fail(key, started)
 		} else if tracker.windows.install(key, started, histories[key]) {
@@ -399,7 +389,7 @@ func (tracker *Tracker) fill(ctx context.Context, loads map[historyKey]load, due
 // changed; a value calculated before a newer change of its history is left
 // to that change's recalculation. A pair whose calculation fails marks its
 // history dirty, so the next round of its interval recalculates it, and is
-// warned about once until it succeeds.
+// warned about.
 func (tracker *Tracker) recalculate(ctx context.Context, current calculation) {
 	if len(current.due) == 0 {
 		return
@@ -411,7 +401,7 @@ func (tracker *Tracker) recalculate(ctx context.Context, current calculation) {
 		_, tracked := tracker.tracked[key]
 		return !tracked
 	})
-	failures := tracker.settle(computed, failed)
+	failures := byTarget(failed)
 	for key, subscription := range current.due {
 		at := subscription.history()
 		if _, tracked := tracker.tracked[key]; !tracked {
@@ -435,35 +425,25 @@ func (tracker *Tracker) recalculate(ctx context.Context, current calculation) {
 	}
 	listener := tracker.listener
 	tracker.mu.Unlock()
-	tracker.warn(ctx, "recalculate closed indicator failed", failures)
+	tracker.logFailures(ctx, slog.LevelError, "recalculate closed indicator failed", failures)
 	if listener != nil && len(changes) > 0 {
 		listener(changes)
 	}
 }
 
-// failure is an error of the failing pairs of one target, their number, and
-// the number of those that newly fail.
+// failure is an error of the failing pairs of one target and their number.
 type failure struct {
-	err                error
-	instruments, fresh int
+	err         error
+	instruments int
 }
 
-// settle forgets the failures of the pairs in succeeded and records those in
-// failed. It returns the failures by target, counting the pairs that were
-// not failing yet, so a failing pair is warned about once until it succeeds.
-// It must be called with the lock held.
-func (tracker *Tracker) settle(succeeded map[pairKey]Value, failed map[pairKey]error) map[string]failure {
-	for key := range succeeded {
-		tracker.failing.Forget(key)
-	}
+// byTarget groups the failures of failed pairs by target.
+func byTarget(failed map[pairKey]error) map[string]failure {
 	failures := map[string]failure{}
 	for key, err := range failed {
 		current := failures[key.target]
 		if current.err == nil {
 			current.err = err
-		}
-		if tracker.failing.Mark(key) {
-			current.fresh++
 		}
 		current.instruments++
 		failures[key.target] = current
@@ -471,24 +451,10 @@ func (tracker *Tracker) settle(succeeded map[pairKey]Value, failed map[pairKey]e
 	return failures
 }
 
-// warn logs one record per target of failures: a warning when some of its
-// pairs newly fail, otherwise an INFO record.
-func (tracker *Tracker) warn(ctx context.Context, message string, failures map[string]failure) {
+// logFailures logs one record per target of failures at level.
+func (tracker *Tracker) logFailures(ctx context.Context, level slog.Level, message string, failures map[string]failure) {
 	for _, target := range slices.Sorted(maps.Keys(failures)) {
 		failure := failures[target]
-		level := slog.LevelInfo
-		if failure.fresh > 0 {
-			level = slog.LevelWarn
-		}
 		tracker.logger.Log(ctx, level, message, "module", "closed_indicator", "target", target, "instruments", failure.instruments, "error", failure.err)
 	}
-}
-
-// forgetFailures drops the failing pairs that are neither tracked nor table
-// pairs. It must be called with the lock held.
-func (tracker *Tracker) forgetFailures() {
-	tracker.failing.Retain(func(key pairKey) bool {
-		_, tracked := tracker.tracked[key]
-		return tracked || tracker.table.holds(key)
-	})
 }

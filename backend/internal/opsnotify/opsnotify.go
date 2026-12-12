@@ -1,12 +1,13 @@
-// Package opsnotify delivers the process's warning and error log records to
-// the administrator, collapsing repeats into one hourly summary.
+// Package opsnotify delivers the process's error log records to the
+// administrator when they recur, so a lasting failure reaches them and a
+// passing one does not.
 package opsnotify
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -21,9 +22,12 @@ const (
 	// maxLineLength caps each line of a message, so one long line cannot
 	// push the message and the other attributes past Telegram's limit.
 	maxLineLength = 1000
-	// repeatWindow is how long repeats of a delivered record are only counted.
-	repeatWindow = time.Hour
-	flushPeriod  = time.Minute
+	// threshold records of one module and message within window reach the
+	// administrator; they are then silent for quietPeriod.
+	threshold   = 3
+	window      = 5 * time.Minute
+	quietPeriod = time.Hour
+	cleanPeriod = time.Minute
 )
 
 // Queue buffers forwarded log records until the Notifier runs.
@@ -50,20 +54,17 @@ type Sender interface {
 	SendAdministratorMessage(ctx context.Context, text string) error
 }
 
-// message is one notification and the level of the record it reports.
-type message struct {
-	level slog.Level
-	text  string
-}
-
+// group holds the recent records of one module and message.
 type group struct {
-	since   time.Time
-	repeats int
-	latest  slog.Record
+	// recent are the times of its records within window, not yet sent.
+	recent []time.Time
+	latest slog.Record
+	// sent is when it last reached the administrator.
+	sent time.Time
 }
 
-// Notifier sends the first record of every level, module, and message at once
-// and its repeats as one summary per hour.
+// Notifier sends a record of a module and message when it recurs threshold
+// times within window, at most once per quietPeriod.
 type Notifier struct {
 	queue  *Queue
 	sender Sender
@@ -73,7 +74,7 @@ type Notifier struct {
 	groups map[string]*group
 	// unsent holds the messages whose delivery Run's cancellation aborted;
 	// Flush sends them.
-	unsent []message
+	unsent []string
 }
 
 func New(queue *Queue, sender Sender, coins telegramhtml.Coins, logger *slog.Logger) (*Notifier, error) {
@@ -84,94 +85,100 @@ func New(queue *Queue, sender Sender, coins telegramhtml.Coins, logger *slog.Log
 }
 
 func (n *Notifier) Run(ctx context.Context) error {
-	ticker := time.NewTicker(flushPeriod)
+	ticker := time.NewTicker(cleanPeriod)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case record := <-n.queue.records:
-			if first, ok := n.receive(record); ok {
-				n.send(ctx, first)
+			if text, ok := n.receive(record); ok {
+				n.send(ctx, text)
 			}
 		case now := <-ticker.C:
-			for _, summary := range n.summaries(now, repeatWindow) {
-				n.send(ctx, summary)
-			}
-			n.sendDropped(ctx)
+			n.forget(now)
+			n.logDropped(ctx)
 		}
 	}
 }
 
 // Flush sends, for the shutdown of the process, the messages whose delivery
-// Run's cancellation aborted, the records still queued, and every pending
-// summary, errors before warnings. Call it only after Run returned.
+// Run's cancellation aborted, the records still queued that reach threshold,
+// and the latest record of every group that recurred within window but has
+// not reached it, so the failure that stops the process is delivered. Call it
+// only after Run returned.
 func (n *Notifier) Flush(ctx context.Context) {
-	messages := n.unsent
+	texts := n.unsent
 	n.unsent = nil
 	for drained := false; !drained; {
 		select {
 		case record := <-n.queue.records:
-			if first, ok := n.receive(record); ok {
-				messages = append(messages, first)
+			if text, ok := n.receive(record); ok {
+				texts = append(texts, text)
 			}
 		default:
 			drained = true
 		}
 	}
-	messages = append(messages, n.summaries(time.Now(), 0)...)
-	slices.SortStableFunc(messages, func(a, b message) int { return cmp.Compare(b.level, a.level) })
-	for _, item := range messages {
-		n.send(ctx, item)
-	}
-	n.sendDropped(ctx)
-}
-
-// receive groups record and returns its message when it is the first of its
-// group; repeats are only counted.
-func (n *Notifier) receive(record slog.Record) (message, bool) {
-	key := record.Level.String() + "\x00" + module(record) + "\x00" + record.Message
-	if existing, ok := n.groups[key]; ok {
-		existing.repeats++
-		existing.latest = record
-		return message{}, false
-	}
-	n.groups[key] = &group{since: time.Now(), latest: record}
-	return message{level: record.Level, text: format(n.coins, record, 0)}, true
-}
-
-// summaries returns the summaries of the repeats of groups older than window
-// and forgets the groups without repeats.
-func (n *Notifier) summaries(now time.Time, window time.Duration) []message {
-	var result []message
-	for key, existing := range n.groups {
-		if now.Sub(existing.since) < window {
-			continue
+	now := time.Now()
+	for _, key := range slices.Sorted(maps.Keys(n.groups)) {
+		current := n.groups[key]
+		if len(current.recent) > 0 && now.Sub(current.recent[len(current.recent)-1]) < window {
+			texts = append(texts, format(n.coins, current.latest))
 		}
-		if existing.repeats == 0 {
-			delete(n.groups, key)
-			continue
-		}
-		result = append(result, message{level: existing.latest.Level, text: format(n.coins, existing.latest, existing.repeats)})
-		existing.since, existing.repeats = now, 0
 	}
-	return result
+	for _, text := range texts {
+		n.send(ctx, text)
+	}
+	n.logDropped(ctx)
 }
 
-func (n *Notifier) sendDropped(ctx context.Context) {
+// receive counts record and returns its message when its group reached
+// threshold within window and was not sent within quietPeriod.
+func (n *Notifier) receive(record slog.Record) (string, bool) {
+	key := module(record) + "\x00" + record.Message
+	at := record.Time
+	current, ok := n.groups[key]
+	if !ok {
+		current = &group{}
+		n.groups[key] = current
+	}
+	if !current.sent.IsZero() && at.Sub(current.sent) < quietPeriod {
+		return "", false
+	}
+	current.recent = slices.DeleteFunc(current.recent, func(earlier time.Time) bool { return at.Sub(earlier) >= window })
+	current.recent = append(current.recent, at)
+	current.latest = record
+	if len(current.recent) < threshold {
+		return "", false
+	}
+	current.sent, current.recent = at, nil
+	return format(n.coins, record), true
+}
+
+// forget drops the groups that neither recurred within window nor were sent
+// within quietPeriod before now.
+func (n *Notifier) forget(now time.Time) {
+	maps.DeleteFunc(n.groups, func(_ string, current *group) bool {
+		return now.Sub(current.sent) >= quietPeriod && (len(current.recent) == 0 || now.Sub(current.recent[len(current.recent)-1]) >= window)
+	})
+}
+
+// logDropped logs, without notifying, the records the full queue dropped.
+func (n *Notifier) logDropped(ctx context.Context) {
 	if dropped := n.queue.dropped.Swap(0); dropped > 0 {
-		n.send(ctx, message{level: slog.LevelWarn, text: telegramhtml.Title(fmt.Sprintf("⚠️ %d log records were dropped because the notification queue was full", dropped))})
+		n.logger.InfoContext(ctx, "log records were dropped because the notification queue was full", "dropped", dropped)
 	}
 }
 
-// send delivers item; a delivery that ctx's cancellation aborts is kept for
+// send delivers text; a delivery that ctx's cancellation aborts is kept for
 // Flush, so stopping Run never loses the message it was sending.
-func (n *Notifier) send(ctx context.Context, item message) {
-	err := n.sender.SendAdministratorMessage(ctx, item.text)
+func (n *Notifier) send(ctx context.Context, text string) {
+	err := n.sender.SendAdministratorMessage(ctx, text)
 	switch {
 	case err == nil:
 	case ctx.Err() != nil:
-		n.unsent = append(n.unsent, item)
+		n.unsent = append(n.unsent, text)
 	default:
 		n.logger.WarnContext(ctx, "administrator notification failed", "error", err)
 	}
@@ -194,7 +201,7 @@ func module(record slog.Record) string {
 // a symbol, linked to the coin. The message and values are joined into one
 // line each and capped, so a message too long for Telegram ends at a whole
 // line and keeps the message and the first attributes.
-func format(coins telegramhtml.Coins, record slog.Record, repeats int) string {
+func format(coins telegramhtml.Coins, record slog.Record) string {
 	icon := "⚠️"
 	if record.Level >= slog.LevelError {
 		icon = "🛑"
@@ -204,9 +211,6 @@ func format(coins telegramhtml.Coins, record slog.Record, repeats int) string {
 		title += " · " + name
 	}
 	lines := []string{telegramhtml.Title(title), line(record.Message)}
-	if repeats > 0 {
-		lines = append(lines, fmt.Sprintf("Repeated %d times in the last hour; latest:", repeats))
-	}
 	record.Attrs(func(attr slog.Attr) bool {
 		switch attr.Key {
 		case "module": // in the title

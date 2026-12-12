@@ -175,7 +175,7 @@ func (sessions *Sessions) Revoke(ctx context.Context, token string) error {
 
 // Run deletes expired sessions hourly until ctx is cancelled.
 func (sessions *Sessions) Run(ctx context.Context) error {
-	// pruneFailure warns once while pruning keeps failing.
+	// pruneFailure logs the recovery of pruning after a failure.
 	pruneFailure := logging.NewFailure(sessions.logger)
 	for {
 		if backoff.Sleep(ctx, prunePeriod) != nil {

@@ -180,11 +180,14 @@ func (worker *streamWorker[K]) publishStatus(connected bool, epoch int64, err er
 	worker.pool.statuses.publish(worker.keys(), connected, epoch, err)
 }
 
+// failingReconnects is the number of reconnects in a row, none holding a
+// connection for a minute, from which a worker is failing rather than
+// reconnecting, and logs at ERROR.
+const failingReconnects = 3
+
 // run keeps one connection open while the worker has subscriptions.
 func (worker *streamWorker[K]) run(ctx context.Context) {
 	failures := 0
-	// reconnects warns once while connections keep failing within a minute.
-	reconnects := logging.NewFailure(worker.pool.logger)
 	for ctx.Err() == nil {
 		if worker.count() == 0 {
 			select {
@@ -201,18 +204,20 @@ func (worker *streamWorker[K]) run(ctx context.Context) {
 		}
 		if errors.Is(err, errStreamWorkerIdle) || time.Since(connectedAt) >= time.Minute {
 			failures = 0
-			reconnects.Forget()
 		}
 		if errors.Is(err, errStreamWorkerIdle) {
 			continue
 		}
 		worker.publishStatus(false, epoch, err)
 		args := []any{"module", worker.pool.kind.module, "operation", "reconnect", "stream", worker.pool.kind.label, "error", err}
-		if errors.Is(err, errStreamRotation) {
-			worker.pool.logger.InfoContext(ctx, "Binance WebSocket reconnecting", args...)
-		} else {
-			reconnects.Warn(ctx, "Binance WebSocket reconnecting", args...)
+		level := slog.LevelWarn
+		switch {
+		case errors.Is(err, errStreamRotation):
+			level = slog.LevelInfo
+		case failures >= failingReconnects:
+			level = slog.LevelError
 		}
+		worker.pool.logger.Log(ctx, level, "Binance WebSocket reconnecting", args...)
 		if backoff.Sleep(ctx, backoff.Jitter(backoff.Exponential(time.Second, 30*time.Second, failures), 0.5)) != nil {
 			return
 		}

@@ -87,11 +87,11 @@ type Monitor struct {
 	ops     chan liveOperation
 	refresh chan struct{}
 	sends   chan Fired
-	// loadFailure warns once while loads of the alerts keep failing.
+	// loadFailure logs the recovery of loads of the alerts after a failure.
 	loadFailure *logging.Failure
-	// fireFailure warns once while persisting fired alerts keeps failing.
+	// fireFailure logs the recovery of persisting fired alerts after a failure.
 	fireFailure *logging.Failure
-	// deliveries warn once per Telegram ID while its deliveries keep failing.
+	// deliveries log the recovery of deliveries to a Telegram ID after a failure.
 	deliveries *logging.Failures[int64]
 }
 
@@ -139,7 +139,7 @@ func (m *Monitor) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		m.loadFailure.Warn(ctx, "initial price alerts load failed", "error", err)
+		m.loadFailure.Error(ctx, "initial price alerts load failed", "error", err)
 		if backoff.Sleep(ctx, backoff.Exponential(retryDelay, maxRetryDelay, failures)) != nil {
 			return nil
 		}
@@ -206,7 +206,7 @@ func (m *Monitor) refreshAll(ctx context.Context, states map[string]*symbolState
 		}
 	}
 	if err := m.reload(ctx, states, subscribed); err != nil {
-		m.loadFailure.Warn(ctx, "refresh price alerts failed", "error", err)
+		m.loadFailure.Error(ctx, "refresh price alerts failed", "error", err)
 		return false
 	}
 	m.loadFailure.Recover(ctx, "price alerts load recovered")
@@ -380,7 +380,7 @@ func (m *Monitor) fire(ctx context.Context, s *symbolState, a Alert, price strin
 func (m *Monitor) deliver(ctx context.Context, item Fired) {
 	fired, err := m.store.FireAlert(ctx, item.Alert.ID, item.Alert.Version)
 	if err != nil {
-		m.fireFailure.Warn(ctx, "fire price alert failed", "alert_id", item.Alert.ID, "error", err)
+		m.fireFailure.Error(ctx, "fire price alert failed", "alert_id", item.Alert.ID, "error", err)
 		m.Changed()
 		return
 	}
@@ -389,7 +389,7 @@ func (m *Monitor) deliver(ctx context.Context, item Fired) {
 		return
 	}
 	if err := m.sender.Send(ctx, item.Alert.TelegramID, message(m.coins, item)); err != nil {
-		m.deliveries.Warn(ctx, item.Alert.TelegramID, "price alert Telegram delivery failed", "alert_id", item.Alert.ID, "telegram_id", item.Alert.TelegramID, "error", err)
+		m.deliveries.Error(ctx, item.Alert.TelegramID, "price alert Telegram delivery failed", "alert_id", item.Alert.ID, "telegram_id", item.Alert.TelegramID, "error", err)
 		return
 	}
 	m.deliveries.Recover(ctx, item.Alert.TelegramID, "price alert Telegram delivery recovered", "telegram_id", item.Alert.TelegramID)

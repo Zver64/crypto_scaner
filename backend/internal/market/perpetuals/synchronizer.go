@@ -56,7 +56,7 @@ func (s *Synchronizer) Run(ctx context.Context) error {
 	case state.LastSucceededAt != nil:
 		delay = s.interval - time.Since(*state.LastSucceededAt)
 	}
-	// refreshFailure warns once while refreshes keep failing.
+	// refreshFailure logs the recovery of refreshes after a failure.
 	refreshFailure := logging.NewFailure(s.logger)
 	for failures := 0; ; {
 		if backoff.Sleep(ctx, max(delay, 0)) != nil {

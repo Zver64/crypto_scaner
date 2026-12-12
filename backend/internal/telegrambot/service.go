@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"crypto-scanner/internal/auth"
-	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/telegramhtml"
 
 	telegram "github.com/go-telegram/bot"
@@ -28,11 +27,6 @@ const (
 	callbackConfirm = "confirm"
 	callbackCancel  = "cancel"
 	menuText        = "Add users here. Delete them in the Mini App settings."
-	// clientQuietPeriod re-arms the client failure warning: while polling
-	// fails, errors follow each other within the client's backoff (at most
-	// 5s), and a successful long poll lasts its timeout (1 minute), so an
-	// error after a longer silence starts a new failure.
-	clientQuietPeriod = 2 * time.Minute
 	// getMeTimeout bounds the getMe call that names the bot, the Bot API
 	// client's own default for it.
 	getMeTimeout = 5 * time.Second
@@ -70,11 +64,6 @@ type Service struct {
 	// runDone holds the Done channel of Run's context, so the errors handler
 	// tells the errors of the shutdown apart the moment it begins.
 	runDone atomic.Pointer[<-chan struct{}]
-	// clientFailure warns once while the client keeps failing; lastClientError
-	// is when it last reported an error. clientMu guards both.
-	clientMu        sync.Mutex
-	clientFailure   *logging.Failure
-	lastClientError time.Time
 }
 
 // operation is one Add user flow: a picker request, then the chosen person
@@ -103,7 +92,7 @@ func New(ctx context.Context, token string, administratorID int64, users auth.Us
 	if logger == nil {
 		return nil, fmt.Errorf("logger is required")
 	}
-	service := &Service{users: users, access: access, administratorID: administratorID, logger: logger, clientFailure: logging.NewFailure(logger), operations: map[string]*operation{}}
+	service := &Service{users: users, access: access, administratorID: administratorID, logger: logger, operations: map[string]*operation{}}
 	botOptions := []telegram.Option{
 		telegram.WithAllowedUpdates(telegram.AllowedUpdates{"message", "callback_query"}),
 		telegram.WithDefaultHandler(service.handleUpdate),
@@ -117,7 +106,7 @@ func New(ctx context.Context, token string, administratorID int64, users auth.Us
 				service.logger.Info("Telegram Bot API client failed", "module", "telegram_bot", "error", err)
 				return
 			}
-			service.clientFailed(err)
+			service.logger.Warn("Telegram Bot API client failed", "module", "telegram_bot", "error", err)
 		}),
 	}
 	if options.ServerURL != "" {
@@ -156,19 +145,6 @@ func (service *Service) Run(ctx context.Context) error {
 	service.runDone.Store(&done)
 	service.bot.Start(ctx)
 	return nil
-}
-
-// clientFailed logs an error of the Bot API client, warning once while
-// errors keep following each other within clientQuietPeriod.
-func (service *Service) clientFailed(err error) {
-	service.clientMu.Lock()
-	defer service.clientMu.Unlock()
-	now := time.Now()
-	if !service.lastClientError.IsZero() && now.Sub(service.lastClientError) > clientQuietPeriod {
-		service.clientFailure.Forget()
-	}
-	service.lastClientError = now
-	service.clientFailure.Warn(context.Background(), "Telegram Bot API client failed", "module", "telegram_bot", "error", err)
 }
 
 // stopping reports that Run's context is done.

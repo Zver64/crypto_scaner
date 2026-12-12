@@ -12,8 +12,7 @@ const redacted = "[REDACTED]"
 
 // Options are the optional logger settings.
 type Options struct {
-	// Forward receives a copy of every redacted record at warning level or
-	// above, with the attributes added through With, whatever the configured
+	// Forward receives a copy of every redacted record at error level, with the attributes added through With, whatever the configured
 	// level. It must not block.
 	Forward func(slog.Record)
 }
@@ -35,13 +34,13 @@ type safeHandler struct {
 }
 
 // Enabled reports levels the output writes and, with forwarding, every
-// warning or above, because the configured level limits only the output.
+// error, because the configured level limits only the output.
 func (h *safeHandler) Enabled(ctx context.Context, level slog.Level) bool {
 	return h.forwards(level) || h.next.Enabled(ctx, level)
 }
 
 func (h *safeHandler) forwards(level slog.Level) bool {
-	return h.forward != nil && level >= slog.LevelWarn
+	return h.forward != nil && level >= slog.LevelError
 }
 
 func (h *safeHandler) Handle(ctx context.Context, record slog.Record) error {

@@ -46,9 +46,8 @@ func NewCoinMetadataSynchronizer(resolver *Resolver, source InstrumentSource, lo
 }
 
 func (s *CoinMetadataSynchronizer) Run(ctx context.Context) error {
-	// Each failure warns once while it keeps recurring, such as during a
-	// provider outage.
-	bootstrapFailure, refreshFailure := logging.NewFailure(s.logger), logging.NewFailure(s.logger)
+	// bootstrapFailure logs the recovery of the bootstrap after a failure.
+	bootstrapFailure := logging.NewFailure(s.logger)
 	for {
 		err := s.runOperation(ctx, "bootstrap", s.resolver.Bootstrap)
 		if ctx.Err() != nil {
@@ -75,12 +74,11 @@ func (s *CoinMetadataSynchronizer) Run(ctx context.Context) error {
 		}
 		switch {
 		case err == nil:
-			refreshFailure.Forget()
 			s.logger.InfoContext(ctx, "coin metadata refresh completed", "module", "coin_metadata")
 		case errors.Is(err, errInstrumentCatalogEmpty):
 			s.logger.InfoContext(ctx, "coin metadata refresh not ready yet", "module", "coin_metadata", "error", err)
 		default:
-			refreshFailure.Warn(ctx, "coin metadata refresh failed", "module", "coin_metadata", "error", err)
+			s.logger.WarnContext(ctx, "coin metadata refresh failed", "module", "coin_metadata", "error", err)
 		}
 		if backoff.Sleep(ctx, delay) != nil {
 			return nil

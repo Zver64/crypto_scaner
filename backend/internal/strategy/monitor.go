@@ -132,7 +132,7 @@ type Monitor struct {
 	// catchUps are the catch-up retries of the instruments of each
 	// strategy. Only Run's goroutine uses it.
 	catchUps map[uuid.UUID]map[int64]*catchUpRetry
-	// failures warns once about each failure that keeps recurring.
+	// failures logs the recovery of each failure.
 	failures *logging.Failures[failureKey]
 
 	mu sync.Mutex
@@ -151,11 +151,10 @@ type message struct {
 }
 
 // failureKey names a recurring failure of the monitor: an operation and the
-// strategy, instrument, and Telegram recipient it concerns, if any.
+// strategy and Telegram recipient it concerns, if any.
 type failureKey struct {
 	operation  string
 	strategy   uuid.UUID
-	instrument int64
 	telegramID int64
 }
 
@@ -222,7 +221,7 @@ func (monitor *Monitor) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		monitor.failures.Warn(ctx, loadStatesFailure, "initial strategy states load failed", "error", err)
+		monitor.failures.Error(ctx, loadStatesFailure, "initial strategy states load failed", "error", err)
 		if backoff.Sleep(ctx, backoff.Exponential(retryDelay, maxRetryDelay, failures)) != nil {
 			return nil
 		}
@@ -295,7 +294,7 @@ func (monitor *Monitor) round(ctx context.Context, state map[uuid.UUID]map[int64
 	}()
 	if monitor.resync {
 		if err := monitor.loadStates(ctx, state); err != nil {
-			monitor.failures.Warn(ctx, loadStatesFailure, "reload strategy states failed", "error", err)
+			monitor.failures.Error(ctx, loadStatesFailure, "reload strategy states failed", "error", err)
 			monitor.failed = true
 			return
 		}
@@ -378,7 +377,7 @@ func (monitor *Monitor) evaluate(ctx context.Context, state map[uuid.UUID]map[in
 	instrumentsFailure := failureKey{operation: "load instruments"}
 	listed, err := monitor.store.ListStrategyInstruments(ctx)
 	if err != nil {
-		monitor.failures.Warn(ctx, instrumentsFailure, "load monitored instruments failed", "error", err)
+		monitor.failures.Error(ctx, instrumentsFailure, "load monitored instruments failed", "error", err)
 		requeue()
 		return
 	}
@@ -388,7 +387,7 @@ func (monitor *Monitor) evaluate(ctx context.Context, state map[uuid.UUID]map[in
 	recipientsFailure := failureKey{operation: "load recipients"}
 	recipients, err := monitor.store.ListStrategyRecipients(ctx, monitor.administratorID)
 	if err != nil {
-		monitor.failures.Warn(ctx, recipientsFailure, "load strategy recipients failed", "error", err)
+		monitor.failures.Error(ctx, recipientsFailure, "load strategy recipients failed", "error", err)
 		requeue()
 		return
 	}
@@ -437,7 +436,7 @@ func (monitor *Monitor) deliver(ctx context.Context, item message) {
 	key := failureKey{operation: "deliver", telegramID: item.telegramID}
 	for _, text := range item.texts {
 		if err := monitor.sender.Send(ctx, item.telegramID, text); err != nil {
-			monitor.failures.Warn(ctx, key, "strategy Telegram delivery failed", "telegram_id", item.telegramID, "error", err)
+			monitor.failures.Error(ctx, key, "strategy Telegram delivery failed", "telegram_id", item.telegramID, "error", err)
 			return
 		}
 	}

@@ -61,7 +61,7 @@ func (monitor *Monitor) signalRanges(ctx context.Context, entry Entry, now time.
 	if err != nil {
 		// A stopping monitor sends without ranges and warns about nothing.
 		if ctx.Err() == nil {
-			monitor.failures.Warn(ctx, signalRangesFailure, "load signal ranges failed", "error", err)
+			monitor.failures.Error(ctx, signalRangesFailure, "load signal ranges failed", "error", err)
 		}
 		return coinRanges{}
 	}

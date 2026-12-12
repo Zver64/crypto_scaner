@@ -84,20 +84,20 @@ func TestNewRedactsOpaqueValuesAndSensitiveKeyVariants(t *testing.T) {
 	}
 }
 
-func TestWarningsAreForwardedBelowTheConfiguredLevel(t *testing.T) {
+func TestErrorsAreForwardedAboveTheConfiguredLevel(t *testing.T) {
 	var output bytes.Buffer
 	var forwarded []string
 	logger := logging.New(&output, "error", logging.Options{Forward: func(record slog.Record) {
 		forwarded = append(forwarded, record.Message)
 	}})
 
-	logger.Info("not forwarded")
-	logger.Warn("sync delayed")
+	logger.Warn("not forwarded")
+	logger.Error("sync failed")
 
-	if output.Len() != 0 {
-		t.Fatalf("output = %q, want nothing below the configured level", output.String())
+	if !strings.Contains(output.String(), "sync failed") || strings.Contains(output.String(), "not forwarded") {
+		t.Fatalf("output = %q, want only the error", output.String())
 	}
-	if len(forwarded) != 1 || forwarded[0] != "sync delayed" {
-		t.Fatalf("forwarded = %q, want the warning", forwarded)
+	if len(forwarded) != 1 || forwarded[0] != "sync failed" {
+		t.Fatalf("forwarded = %q, want the error", forwarded)
 	}
 }

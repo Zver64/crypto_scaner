@@ -316,7 +316,7 @@ type Service struct {
 	// favoritesStale reports that the latest read of favorites failed, so
 	// they may miss a committed change; it changes only under writes.
 	favoritesStale atomic.Bool
-	// favoritesFailure warns once while reads of favorites keep failing.
+	// favoritesFailure logs the recovery of reads of favorites after a failure.
 	favoritesFailure *logging.Failure
 	// backtests holds a slot per running backtest.
 	backtests chan struct{}
@@ -688,13 +688,13 @@ func (service *Service) ReloadFavorites(ctx context.Context) error {
 	return service.readFavorites(ctx)
 }
 
-// readFavorites logs a failed read, warning once while reads keep failing.
+// readFavorites logs a failed read and the recovery after it.
 // It must be called with writes held.
 func (service *Service) readFavorites(ctx context.Context) error {
 	favorites, err := service.store.ListStrategyFavorites(ctx, service.administratorUserID)
 	if err != nil {
 		err = fmt.Errorf("load favorites: %w", err)
-		service.favoritesFailure.Warn(ctx, "load favorites failed", "error", err)
+		service.favoritesFailure.Error(ctx, "load favorites failed", "error", err)
 		return err
 	}
 	service.favoritesFailure.Recover(ctx, "load favorites recovered")

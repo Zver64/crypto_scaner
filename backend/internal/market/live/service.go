@@ -99,7 +99,7 @@ type Service struct {
 	logger      *slog.Logger
 	delay       time.Duration
 	readLimiter *rate.Limiter
-	// readFailure warns once while stored-candle reads keep failing.
+	// readFailure logs the recovery of stored-candle reads after a failure.
 	readFailure *logging.Failure
 
 	// workers tracks read and seed goroutines. They are started only from

@@ -129,7 +129,9 @@ func (exchange *Exchange) ListInstruments(ctx context.Context) ([]market.Instrum
 		active, knownStatus := spotStatusActive(item.Status)
 		if !knownStatus {
 			// A status Binance introduces later keeps the symbol inactive.
-			exchange.unknownStatuses.Warn(ctx, item.Status, "Binance Spot symbol has an unknown status and stays inactive", "operation", "list_instruments", "symbol", item.Symbol, "status", item.Status)
+			if exchange.unknownStatuses.Mark(item.Status) {
+				exchange.logger.WarnContext(ctx, "Binance Spot symbol has an unknown status and stays inactive", "operation", "list_instruments", "symbol", item.Symbol, "status", item.Status)
+			}
 		}
 		item.Active = active
 		items = append(items, item)

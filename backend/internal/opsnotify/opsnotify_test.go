@@ -3,6 +3,7 @@ package opsnotify
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ import (
 func TestFormatCapsLongLines(t *testing.T) {
 	record := slog.NewRecord(time.Now(), slog.LevelWarn, strings.Repeat("refresh\nfailed ", 400), 0)
 	record.AddAttrs(slog.String("module", "coin_metadata"), slog.String("error", "upstream status 502:"+strings.Repeat("<html>\nbad gateway\n", 400)))
-	got := format(telegramhtml.Coins{}, record, 0)
+	got := format(telegramhtml.Coins{}, record)
 	lines := strings.Split(got, "\n")
 	if len(got) > telegramhtml.MaxLength || len(lines) != 3 || lines[0] != "<b>⚠️ WARN · coin_metadata</b>" ||
 		!strings.HasPrefix(lines[1], "refresh failed refresh") || !strings.HasSuffix(lines[1], "…") ||
@@ -25,40 +26,49 @@ func TestFormatCapsLongLines(t *testing.T) {
 	}
 }
 
-// Shutdown sends the queued records and the repeats not yet summarized.
-func TestFlushSendsQueuedRecordsAndPendingSummaries(t *testing.T) {
-	queue := NewQueue()
-	sender := &recordingSender{}
-	notifier, err := New(queue, sender, telegramhtml.Coins{}, slog.New(slog.DiscardHandler))
+// A record reaches the administrator only when its module and message recur
+// threshold times within window, and then not again within quietPeriod.
+func TestRecordsSentWhenRecurring(t *testing.T) {
+	notifier, err := New(NewQueue(), &recordingSender{}, telegramhtml.Coins{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for range 3 {
-		queue.Forward(slog.NewRecord(time.Now(), slog.LevelWarn, "stream stopped", 0))
+	start := time.Now()
+	var sent []time.Duration
+	for _, offset := range []time.Duration{
+		0, 4 * time.Minute, 9 * time.Minute, 10 * time.Minute, // never three within the window
+		11 * time.Minute,                                     // the third within the window
+		12 * time.Minute, 13 * time.Minute, 14 * time.Minute, // silent after a delivery
+		72 * time.Minute, 73 * time.Minute, 74 * time.Minute, // recurring again an hour later
+	} {
+		if _, ok := notifier.receive(slog.NewRecord(start.Add(offset), slog.LevelError, "client failed", 0)); ok {
+			sent = append(sent, offset)
+		}
 	}
-
-	notifier.Flush(t.Context())
-
-	if len(sender.texts) != 2 || !strings.Contains(sender.texts[1], "Repeated 2 times") {
-		t.Fatalf("sent %q, want the record and its summary", sender.texts)
+	if want := []time.Duration{11 * time.Minute, 74 * time.Minute}; !slices.Equal(sent, want) {
+		t.Fatalf("sent at %v, want %v", sent, want)
 	}
 }
 
-// Shutdown sends the failure before the warnings queued ahead of it.
-func TestFlushSendsErrorsFirst(t *testing.T) {
+// Shutdown sends the latest record of the failures that recurred within the
+// window but not reached the threshold, such as the one stopping the process,
+// and nothing more for those already sent.
+func TestFlushSendsRecentRecordsBelowThreshold(t *testing.T) {
 	queue := NewQueue()
 	sender := &recordingSender{}
 	notifier, err := New(queue, sender, telegramhtml.Coins{}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue.Forward(slog.NewRecord(time.Now(), slog.LevelWarn, "stream stopped", 0))
+	for range threshold + 1 {
+		queue.Forward(slog.NewRecord(time.Now(), slog.LevelError, "stream stopped", 0))
+	}
 	queue.Forward(slog.NewRecord(time.Now(), slog.LevelError, "application failed", 0))
 
 	notifier.Flush(t.Context())
 
-	if len(sender.texts) != 2 || !strings.Contains(sender.texts[0], "application failed") {
-		t.Fatalf("sent %q, want the error first", sender.texts)
+	if len(sender.texts) != 2 || !strings.Contains(sender.texts[0], "stream stopped") || !strings.Contains(sender.texts[1], "application failed") {
+		t.Fatalf("sent %q, want the recurring record once and the failure", sender.texts)
 	}
 }
 
@@ -76,7 +86,9 @@ func TestFlushSendsRecordAbortedByStop(t *testing.T) {
 		defer close(done)
 		_ = notifier.Run(ctx)
 	}()
-	queue.Forward(slog.NewRecord(time.Now(), slog.LevelError, "application failed", 0))
+	for range threshold {
+		queue.Forward(slog.NewRecord(time.Now(), slog.LevelError, "application failed", 0))
+	}
 	<-sender.started
 	stop()
 	<-done

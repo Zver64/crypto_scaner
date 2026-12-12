@@ -368,7 +368,7 @@ func TestTrackerLoadsAFailedWindowOnTheNextStep(t *testing.T) {
 
 // A failed calculation keeps its histories dirty, without a timer: the next
 // round of their interval recalculates them, not a step another change
-// starts, and it is warned about once.
+// starts, and each failed round is warned about.
 func TestTrackerRecalculatesAFailedCalculationOnTheNextRound(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fail := &atomic.Bool{}
@@ -390,8 +390,8 @@ func TestTrackerRecalculatesAFailedCalculationOnTheNextRound(t *testing.T) {
 		}
 		tracker.Subscribe("other", nil)
 		tracker.HistorySynced(market.IntervalHour)
-		if latest(); tracker.warnings.count.Load() != 1 {
-			t.Fatalf("warnings = %d, want 1 while the pair keeps failing", tracker.warnings.count.Load())
+		if latest(); tracker.warnings.count.Load() != 2 {
+			t.Fatalf("warnings = %d, want 2 for two failed rounds", tracker.warnings.count.Load())
 		}
 		fail.Store(false)
 		time.Sleep(time.Hour)
@@ -646,7 +646,7 @@ func runWindowTracker(t *testing.T, registry *indicator.Registry) (runningTracke
 }
 
 // A table value whose calculation fails leaves the other values of the
-// request served and cached, and is warned about once while it fails.
+// request served and cached, and is warned about by every request.
 func TestLatestServesThePairsThatCalculate(t *testing.T) {
 	registry, err := indicator.NewRegistry(candle.New(), brokenModule{candle.New()})
 	if err != nil {
@@ -670,13 +670,13 @@ func TestLatestServesThePairsThatCalculate(t *testing.T) {
 	if _, missing := tracker.Snapshot([]closedindicator.Subscription{{InstrumentID: 1, Target: working}}); len(missing) != 0 {
 		t.Fatal("the working value is not cached")
 	}
-	if count := warnings.count.Load(); count != 1 {
-		t.Fatalf("warnings = %d, want 1", count)
+	if count := warnings.count.Load(); count != 2 {
+		t.Fatalf("warnings = %d, want 2", count)
 	}
 }
 
-// A read that fails because the caller left neither warns nor marks the
-// pair failing, so a later real failure is warned about.
+// A read that fails because the caller left is not warned about; a real
+// failure is.
 func TestLatestIgnoresTheCallerLeaving(t *testing.T) {
 	registry, err := indicator.NewRegistry(candle.New())
 	if err != nil {

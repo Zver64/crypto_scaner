@@ -1,4 +1,4 @@
-import { Group, Loader, Paper, Stack, Text, Title } from "@mantine/core";
+import { Group, Loader, Stack, Text, Title } from "@mantine/core";
 import { useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -8,6 +8,7 @@ import {
 } from "@/api/generated/api";
 import { CandleInterval } from "@/api/generated/models";
 import { fieldError, useAppForm } from "@/components/form";
+import { PageBlock } from "@/components/page-block";
 import { chartIntervalOptions } from "@/features/candle-chart/intervals";
 import { historyLoadDepth } from "@/features/command-settings/constants";
 import { HistoryLoadCoinsSelect } from "@/features/command-settings/history-load-coins-select";
@@ -62,7 +63,7 @@ export function HistoryLoadCommand() {
 	});
 	const running = job.data?.status === "running";
 	return (
-		<Paper
+		<PageBlock
 			component="form"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -147,6 +148,6 @@ export function HistoryLoadCommand() {
 					</Text>
 				)}
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

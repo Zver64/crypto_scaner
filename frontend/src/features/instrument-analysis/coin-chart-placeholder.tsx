@@ -1,4 +1,6 @@
-import { Center, Loader, Paper, Text } from "@mantine/core";
+import { Center, Loader, Text } from "@mantine/core";
+
+import { PageBlock } from "@/components/page-block";
 
 interface CoinChartPlaceholderProps {
 	failed: boolean;
@@ -12,7 +14,7 @@ export function CoinChartPlaceholder({
 	paperPadding,
 }: CoinChartPlaceholderProps) {
 	return (
-		<Paper component="section" p={paperPadding}>
+		<PageBlock component="section" p={paperPadding}>
 			<Center mih={200}>
 				{failed ? (
 					<Text c="dimmed" size="sm">
@@ -22,6 +24,6 @@ export function CoinChartPlaceholder({
 					<Loader aria-label="Loading chart" />
 				)}
 			</Center>
-		</Paper>
+		</PageBlock>
 	);
 }

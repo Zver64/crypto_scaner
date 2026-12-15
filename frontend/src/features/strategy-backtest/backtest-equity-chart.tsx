@@ -1,4 +1,4 @@
-import { Paper, Stack, Text, useComputedColorScheme } from "@mantine/core";
+import { Stack, Text, useComputedColorScheme } from "@mantine/core";
 import { LineSeries } from "lightweight-charts";
 import { useLayoutEffect, useRef } from "react";
 
@@ -8,6 +8,7 @@ import {
 	type ChartCanvasHandle,
 	Series,
 } from "@/components/lightweight-chart";
+import { PageBlock } from "@/components/page-block";
 import { timeChartOptions } from "@/features/candle-chart/chart-options";
 import {
 	equityChartHeight,
@@ -39,7 +40,7 @@ export function BacktestEquityChart({
 	}, [backtest]);
 
 	return (
-		<Paper component="section" p={paperPadding}>
+		<PageBlock component="section" p={paperPadding}>
 			<Stack gap="xs">
 				<Text fw={700}>Equity</Text>
 				<ChartCanvas
@@ -62,6 +63,6 @@ export function BacktestEquityChart({
 					/>
 				</ChartCanvas>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

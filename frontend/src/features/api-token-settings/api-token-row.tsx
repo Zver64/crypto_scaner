@@ -1,6 +1,7 @@
-import { Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack, Text } from "@mantine/core";
 
 import type { ApiToken } from "@/api/generated/models";
+import { PageBlock } from "@/components/page-block";
 import { formatDateTime } from "@/utils/date-time-format";
 
 interface ApiTokenRowProps {
@@ -11,7 +12,7 @@ interface ApiTokenRowProps {
 
 export function ApiTokenRow({ disabled, onDelete, token }: ApiTokenRowProps) {
 	return (
-		<Paper p="xs" radius="sm" withBorder>
+		<PageBlock p="xs" radius="sm" withBorder>
 			<Group justify="space-between" wrap="nowrap">
 				<Stack gap={2} miw={0}>
 					<Text fw={700} truncate>
@@ -32,6 +33,6 @@ export function ApiTokenRow({ disabled, onDelete, token }: ApiTokenRowProps) {
 					Delete
 				</Button>
 			</Group>
-		</Paper>
+		</PageBlock>
 	);
 }

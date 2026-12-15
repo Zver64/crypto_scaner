@@ -5,7 +5,6 @@ import {
 	Center,
 	Group,
 	Loader,
-	Paper,
 	SegmentedControl,
 	Stack,
 	Text,
@@ -17,6 +16,7 @@ import { type CSSProperties, useState } from "react";
 
 import type { CandleInterval, ChartPlacement } from "@/api/generated/models";
 import { ChartCanvas } from "@/components/lightweight-chart";
+import { PageBlock } from "@/components/page-block";
 import { AreaShapeSeries } from "@/features/candle-chart/area-shape-series";
 import { CandleSeries } from "@/features/candle-chart/candle-series";
 import { timeChartOptions } from "@/features/candle-chart/chart-options";
@@ -157,7 +157,7 @@ export function PriceHistoryChart({
 		: undefined;
 
 	return (
-		<Paper
+		<PageBlock
 			component="section"
 			px={compact ? 0 : paperPadding}
 			py={paperPadding}
@@ -304,6 +304,6 @@ export function PriceHistoryChart({
 					) : null}
 				</Box>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

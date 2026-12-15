@@ -1,5 +1,7 @@
-import { Paper, Table, useMatches } from "@mantine/core";
+import { Table, useMatches } from "@mantine/core";
 import type { ReactNode } from "react";
+
+import { PageBlock } from "@/components/page-block";
 
 export interface DataTableColumn<Row> {
 	ariaSort?: "ascending" | "descending" | "none";
@@ -25,7 +27,7 @@ export function DataTable<Row>({
 	const fontSize = useMatches({ base: "xs", sm: "sm" });
 	const horizontalSpacing = useMatches({ base: "xs", sm: "sm" });
 	return (
-		<Paper p="xs">
+		<PageBlock p="xs">
 			<Table.ScrollContainer minWidth="max-content">
 				<Table
 					fz={fontSize}
@@ -77,6 +79,6 @@ export function DataTable<Row>({
 					</Table.Tbody>
 				</Table>
 			</Table.ScrollContainer>
-		</Paper>
+		</PageBlock>
 	);
 }

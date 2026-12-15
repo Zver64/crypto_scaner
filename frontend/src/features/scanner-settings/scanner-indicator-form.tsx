@@ -1,4 +1,4 @@
-import { Group, Paper, Select, Stack, Text } from "@mantine/core";
+import { Group, Select, Stack, Text } from "@mantine/core";
 import { useSelector } from "@tanstack/react-form";
 import { useState } from "react";
 
@@ -7,6 +7,7 @@ import type {
 	ScannerIndicatorInput,
 } from "@/api/generated/models";
 import { useAppForm } from "@/components/form";
+import { PageBlock } from "@/components/page-block";
 import {
 	emptyScaleDraft,
 	periodOrder,
@@ -89,7 +90,7 @@ export function ScannerIndicatorForm({
 	};
 
 	return (
-		<Paper p="sm" radius="md" withBorder>
+		<PageBlock p="sm" radius="md" withBorder>
 			<form
 				onSubmit={(event) => {
 					event.preventDefault();
@@ -183,6 +184,6 @@ export function ScannerIndicatorForm({
 					</Group>
 				</Stack>
 			</form>
-		</Paper>
+		</PageBlock>
 	);
 }

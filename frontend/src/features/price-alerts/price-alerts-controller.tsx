@@ -1,4 +1,4 @@
-import { Group, Paper, Stack, Text, Title } from "@mantine/core";
+import { Group, Stack, Text, Title } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useSelector } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import {
 	useUpdatePriceAlert,
 } from "@/api/generated/api";
 import { fieldError, useAppForm } from "@/components/form";
+import { PageBlock } from "@/components/page-block";
 import { invalidateFavoriteQueries } from "@/features/favorites/query-cache";
 import { scopedUserQueryKey } from "@/features/favorites/user-query-scope";
 import { PriceAlertForm } from "@/features/price-alerts/price-alert-form";
@@ -139,7 +140,7 @@ export function PriceAlertsController({
 	const limitReached =
 		query.data !== undefined && query.data.count >= query.data.limit;
 	return (
-		<Paper component="section" p={{ base: "xs", sm: "md" }}>
+		<PageBlock component="section" p={{ base: "xs", sm: "md" }}>
 			<Stack gap="md">
 				<Group justify="space-between" wrap="nowrap">
 					<Title order={2} size="h4">
@@ -208,6 +209,6 @@ export function PriceAlertsController({
 					)}
 				</form.Field>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

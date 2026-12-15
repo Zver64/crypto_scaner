@@ -1,5 +1,6 @@
-import { Paper, Stack, Text, Title } from "@mantine/core";
+import { Stack, Text, Title } from "@mantine/core";
 
+import { PageBlock } from "@/components/page-block";
 import { BacktestEvaluatedPeriod } from "@/features/strategy-backtest/backtest-evaluated-period";
 import { BacktestSignalSummary } from "@/features/strategy-backtest/backtest-signal-summary";
 import { BacktestTradingSummary } from "@/features/strategy-backtest/backtest-trading-summary";
@@ -34,7 +35,7 @@ export function BacktestCoinSummary({
 }: BacktestCoinSummaryProps) {
 	const result = item.result;
 	return (
-		<Paper p={paperPadding}>
+		<PageBlock p={paperPadding}>
 			<Stack gap={gap}>
 				<Title order={3} size="h4">
 					{item.symbol}
@@ -72,6 +73,6 @@ export function BacktestCoinSummary({
 					</Text>
 				)}
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

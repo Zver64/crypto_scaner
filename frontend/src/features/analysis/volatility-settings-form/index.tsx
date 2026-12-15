@@ -1,5 +1,4 @@
 import {
-	Paper,
 	SimpleGrid,
 	type SimpleGridProps,
 	Stack,
@@ -7,6 +6,7 @@ import {
 } from "@mantine/core";
 
 import { useAppForm } from "@/components/form";
+import { PageBlock } from "@/components/page-block";
 import { volatilitySettingsSchema } from "@/features/analysis/schemas";
 import { VolatilityFields } from "@/features/analysis/volatility-form";
 import type {
@@ -40,7 +40,7 @@ export function VolatilitySettingsForm({
 		validators: { onChange: volatilitySettingsSchema },
 	});
 	return (
-		<Paper
+		<PageBlock
 			component="form"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -69,6 +69,6 @@ export function VolatilitySettingsForm({
 					</form.SubmitButton>
 				</form.AppForm>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

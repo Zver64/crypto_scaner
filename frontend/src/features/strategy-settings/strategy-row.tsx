@@ -1,16 +1,8 @@
-import {
-	Badge,
-	Button,
-	Code,
-	Group,
-	Paper,
-	Stack,
-	Switch,
-	Text,
-} from "@mantine/core";
+import { Badge, Button, Code, Group, Stack, Switch, Text } from "@mantine/core";
 import { themeToVars } from "@mantine/vanilla-extract";
 
 import type { Strategy } from "@/api/generated/models";
+import { PageBlock } from "@/components/page-block";
 import { SignalDirectionIcon } from "@/features/strategy-settings/signal-direction-icon";
 import { StrategyId } from "@/features/strategy-settings/strategy-id";
 import {
@@ -39,7 +31,7 @@ export function StrategyRow({
 	const { rules } = strategy;
 	const marketCap = marketCapRangeLabel(strategy.coins);
 	return (
-		<Paper
+		<PageBlock
 			p="xs"
 			radius="sm"
 			style={
@@ -134,6 +126,6 @@ export function StrategyRow({
 					</Group>
 				</Group>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

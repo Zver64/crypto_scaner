@@ -1,5 +1,7 @@
-import { Paper, Text } from "@mantine/core";
+import { Text } from "@mantine/core";
 import type { ReactNode } from "react";
+
+import { PageBlock } from "@/components/page-block";
 
 interface EmptyStateProps {
 	// Actions below the message.
@@ -20,7 +22,7 @@ export function EmptyState({
 	title,
 }: EmptyStateProps) {
 	return (
-		<Paper
+		<PageBlock
 			display={fillHeight ? "flex" : undefined}
 			flex={fillHeight ? 1 : undefined}
 			p="xl"
@@ -40,6 +42,6 @@ export function EmptyState({
 				</Text>
 			) : null}
 			{children}
-		</Paper>
+		</PageBlock>
 	);
 }

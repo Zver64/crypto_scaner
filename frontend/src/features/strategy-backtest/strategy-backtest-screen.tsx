@@ -1,7 +1,8 @@
-import { Button, Paper, Stack, Text, Title } from "@mantine/core";
+import { Button, Stack, Text, Title } from "@mantine/core";
 
 import type { StrategyID } from "@/api/generated/models";
 import { EmptyState } from "@/components/empty-state";
+import { PageBlock } from "@/components/page-block";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { useCoinPageLayout } from "@/features/instrument-analysis/use-coin-page-layout";
@@ -125,7 +126,7 @@ export function StrategyBacktestScreen({
 	return (
 		<SidebarLayout
 			gap={contentSpacing}
-			sidebar={wide ? <Paper p={paperPadding}>{controls}</Paper> : null}
+			sidebar={wide ? <PageBlock p={paperPadding}>{controls}</PageBlock> : null}
 			sidebarPosition="end"
 		>
 			<Stack

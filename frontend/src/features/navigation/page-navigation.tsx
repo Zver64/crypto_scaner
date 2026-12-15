@@ -1,5 +1,6 @@
-import { Group, Paper, Title, VisuallyHidden } from "@mantine/core";
+import { Group, Title, VisuallyHidden } from "@mantine/core";
 
+import { PageBlock } from "@/components/page-block";
 import { PageLink } from "@/features/navigation/page-link";
 
 type Page = "coin-m" | "favorites" | "market-scan" | "top-coins";
@@ -15,7 +16,7 @@ export function PageNavigation({ current, title }: PageNavigationProps) {
 			<VisuallyHidden>
 				<Title order={1}>{title}</Title>
 			</VisuallyHidden>
-			<Paper radius="sm" w="100%" withBorder>
+			<PageBlock radius="sm" w="100%" withBorder>
 				<Group aria-label="Pages" component="nav" gap={0} grow wrap="nowrap">
 					<PageLink active={current === "market-scan"} label="Scan" to="/" />
 					<PageLink
@@ -37,7 +38,7 @@ export function PageNavigation({ current, title }: PageNavigationProps) {
 						withDivider
 					/>
 				</Group>
-			</Paper>
+			</PageBlock>
 		</>
 	);
 }

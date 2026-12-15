@@ -7,6 +7,7 @@ import { ReadinessBadge } from "@/app/readiness-badge";
 import { SignIn } from "@/app/sign-in";
 import { SignOutButton } from "@/app/sign-out-button";
 import type { ReadinessStatus } from "@/app/types";
+import { paddedPageBreakpoint } from "@/components/page-block/constants";
 import { headerContentHeight } from "@/components/page-viewport";
 import { ShellContentCenter } from "@/components/shell-content-center";
 import { FavoritesProvider } from "@/features/favorites/favorites-provider";
@@ -56,7 +57,7 @@ export function MiniAppShell() {
 		<BusinessRequestContext value={permission}>
 			<AppShell
 				header={{ height: headerContentHeight }}
-				padding={{ base: "xs", sm: "sm" }}
+				padding={{ base: 0, [paddedPageBreakpoint]: "sm" }}
 				withBorder={false}
 			>
 				<AppShell.Header>

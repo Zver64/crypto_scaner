@@ -1,6 +1,5 @@
 import {
 	Group,
-	Paper,
 	Stack,
 	Text,
 	TextInput,
@@ -15,6 +14,7 @@ import type {
 } from "@/api/generated/models";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { PageBlock } from "@/components/page-block";
 import { RefreshingOverlay } from "@/components/refreshing-overlay";
 import type { MarketScanCriteria } from "@/features/market-scan/pipeline";
 import { MarketScanResultsTable } from "@/features/market-scan/results-table";
@@ -72,7 +72,7 @@ export function MarketScanResults({
 			visible={isRefreshing}
 		>
 			<Stack flex={fillHeight ? 1 : undefined} gap={contentSpacing}>
-				<Paper p={contentSpacing}>
+				<PageBlock p={contentSpacing}>
 					<Group gap="lg">
 						<Text size={textSize}>
 							Matched <Text component="strong">{result.matched_count}</Text>
@@ -93,7 +93,7 @@ export function MarketScanResults({
 							</Text>
 						</Tooltip>
 					</Group>
-				</Paper>
+				</PageBlock>
 				<TextInput
 					aria-label="Filter current Scan Result by symbol"
 					onChange={(event) => onSymbolFilterChange(event.currentTarget.value)}

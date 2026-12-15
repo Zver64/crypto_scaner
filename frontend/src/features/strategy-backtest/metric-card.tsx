@@ -1,6 +1,7 @@
-import { Paper, Stack, Text } from "@mantine/core";
+import { Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 
+import { PageBlock } from "@/components/page-block";
 import { HintLabel } from "@/features/strategy-backtest/hint-label";
 
 interface MetricCardProps {
@@ -21,7 +22,7 @@ export function MetricCard({
 	value,
 }: MetricCardProps) {
 	return (
-		<Paper p={paperPadding}>
+		<PageBlock p={paperPadding}>
 			<Stack gap={2}>
 				<Text c="dimmed" size="xs">
 					<HintLabel hint={hint}>{label}</HintLabel>
@@ -35,6 +36,6 @@ export function MetricCard({
 					</Text>
 				) : null}
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

@@ -1,9 +1,10 @@
 import type { DraggableProvidedDragHandleProps } from "@hello-pangea/dnd";
-import { Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Badge, Box, Button, Group, Stack, Text } from "@mantine/core";
 import { IconGripVertical } from "@tabler/icons-react";
 import { useState } from "react";
 
 import type { ScannerIndicator } from "@/api/generated/models";
+import { PageBlock } from "@/components/page-block";
 import { intervalLabel } from "@/features/candle-chart/utils";
 import { ScannerIndicatorSettingsEditor } from "@/features/scanner-settings/scanner-indicator-settings-editor";
 import { useSaveScannerIndicator } from "@/features/scanner-settings/use-save-scanner-indicator";
@@ -33,7 +34,7 @@ export function ScannerIndicatorRow({
 		? { ...savedIndicator, ...update.variables.data }
 		: savedIndicator;
 	return (
-		<Paper p="xs" radius="sm" withBorder>
+		<PageBlock p="xs" radius="sm" withBorder>
 			<Group align="flex-start" gap="xs" wrap="nowrap">
 				<Box
 					{...dragHandleProps}
@@ -112,6 +113,6 @@ export function ScannerIndicatorRow({
 					) : null}
 				</Stack>
 			</Group>
-		</Paper>
+		</PageBlock>
 	);
 }

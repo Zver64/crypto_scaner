@@ -1,6 +1,7 @@
-import { Button, Paper, Stack, Text, Title } from "@mantine/core";
+import { Button, Stack, Text, Title } from "@mantine/core";
 import { useLocation } from "@tanstack/react-router";
 
+import { PageBlock } from "@/components/page-block";
 import { ShellContentCenter } from "@/components/shell-content-center";
 import { describeSignInError } from "@/utils/api-error";
 
@@ -13,7 +14,7 @@ export function SignIn() {
 
 	return (
 		<ShellContentCenter>
-			<Paper maw={420} p={{ base: "xs", sm: "xl" }} radius="lg" shadow="sm">
+			<PageBlock maw={420} p={{ base: "xs", sm: "xl" }} radius="lg" shadow="sm">
 				<Stack align="center" gap="sm" ta="center">
 					<Title order={1} size="h2">
 						Crypto Scanner
@@ -23,7 +24,7 @@ export function SignIn() {
 						Sign in with Telegram
 					</Button>
 				</Stack>
-			</Paper>
+			</PageBlock>
 		</ShellContentCenter>
 	);
 }

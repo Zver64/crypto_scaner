@@ -1,14 +1,7 @@
-import {
-	Badge,
-	Button,
-	Checkbox,
-	Group,
-	Paper,
-	Stack,
-	Text,
-} from "@mantine/core";
+import { Badge, Button, Checkbox, Group, Stack, Text } from "@mantine/core";
 
 import type { User } from "@/api/generated/models";
+import { PageBlock } from "@/components/page-block";
 import { formatUserName } from "@/features/user-settings/utils";
 
 interface UserRowProps {
@@ -25,7 +18,7 @@ export function UserRow({
 	user,
 }: UserRowProps) {
 	return (
-		<Paper p="xs" radius="sm" withBorder>
+		<PageBlock p="xs" radius="sm" withBorder>
 			<Group justify="space-between" wrap="nowrap">
 				<Stack gap={2} miw={0}>
 					<Group gap="xs" wrap="nowrap">
@@ -65,6 +58,6 @@ export function UserRow({
 					</Button>
 				)}
 			</Group>
-		</Paper>
+		</PageBlock>
 	);
 }

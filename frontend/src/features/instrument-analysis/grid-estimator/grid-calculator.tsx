@@ -1,5 +1,6 @@
-import { Center, Paper, Stack, Tabs, Title } from "@mantine/core";
+import { Center, Stack, Tabs, Title } from "@mantine/core";
 
+import { PageBlock } from "@/components/page-block";
 import { GRID_MARKET_TABS } from "@/features/instrument-analysis/grid-estimator/config";
 import {
 	GridEstimator,
@@ -19,7 +20,7 @@ export function GridCalculator({
 }: GridCalculatorProps) {
 	const { form } = estimatorProps;
 	return (
-		<Paper
+		<PageBlock
 			component="section"
 			aria-busy={estimatorProps.disabled || undefined}
 			aria-labelledby="grid-calculator-heading"
@@ -59,6 +60,6 @@ export function GridCalculator({
 					)}
 				</form.Field>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

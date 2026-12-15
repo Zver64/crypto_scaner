@@ -1,4 +1,4 @@
-import { Button, Group, Loader, Paper, Stack, Text } from "@mantine/core";
+import { Button, Group, Loader, Stack, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -16,6 +16,7 @@ import {
 } from "@/api/generated/api";
 import type { Strategy } from "@/api/generated/models";
 import { EmptyState } from "@/components/empty-state";
+import { PageBlock } from "@/components/page-block";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { kindNouns } from "@/features/strategy-settings/constants";
@@ -280,7 +281,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	return (
 		<SidebarLayout gap="md" sidebar={list} sidebarPosition="start">
 			{draft ? (
-				<Paper p="md" radius="sm" withBorder>
+				<PageBlock p="md" radius="sm" withBorder>
 					<Stack gap="md">
 						<StrategyFormContent
 							draft={draft}
@@ -291,7 +292,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 							form={form}
 						/>
 					</Stack>
-				</Paper>
+				</PageBlock>
 			) : (
 				<EmptyState
 					description={`Choose a ${nouns.one} to edit, or add one.`}

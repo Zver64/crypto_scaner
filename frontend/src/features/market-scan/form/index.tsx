@@ -1,6 +1,5 @@
 import {
 	Fieldset,
-	Paper,
 	SimpleGrid,
 	type SimpleGridProps,
 	Stack,
@@ -8,6 +7,7 @@ import {
 } from "@mantine/core";
 
 import { useAppForm } from "@/components/form";
+import { PageBlock } from "@/components/page-block";
 import { applicationConfig } from "@/config";
 import { VolatilityFields } from "@/features/analysis/volatility-form";
 import { presetOptions } from "@/features/analysis/volatility-form/utils";
@@ -64,7 +64,7 @@ export function MarketScanForm({
 	});
 
 	return (
-		<Paper
+		<PageBlock
 			component="form"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -138,6 +138,6 @@ export function MarketScanForm({
 					</form.SubmitButton>
 				</form.AppForm>
 			</Stack>
-		</Paper>
+		</PageBlock>
 	);
 }

@@ -6,7 +6,6 @@ import type { CoinPageLayoutProps } from "@/features/instrument-analysis/types";
 // The chart beside a sidebar of the other blocks, taking the free height.
 export function CoinPageWideLayout({
 	alerts,
-	back,
 	calculator,
 	chart,
 	gap,
@@ -25,7 +24,6 @@ export function CoinPageWideLayout({
 			sidebarPosition="end"
 		>
 			<Stack flex={1} gap={gap}>
-				{back}
 				{chart}
 			</Stack>
 		</SidebarLayout>

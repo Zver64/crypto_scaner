@@ -5,7 +5,6 @@ import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { VolatilitySettingsForm } from "@/features/analysis/volatility-settings-form";
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
-import { CoinBackButton } from "@/features/instrument-analysis/coin-back-button";
 import { CoinChart } from "@/features/instrument-analysis/coin-chart";
 import { CoinPageNarrowLayout } from "@/features/instrument-analysis/coin-page-narrow-layout";
 import { CoinPageWideLayout } from "@/features/instrument-analysis/coin-page-wide-layout";
@@ -17,14 +16,12 @@ import { PriceAlertsPanel } from "@/features/price-alerts/price-alerts-panel";
 import { baseAssetOfUsdtSymbol } from "@/utils/base-asset";
 
 interface InstrumentAnalysisScreenProps {
-	onBack(): void;
 	onSettingsCommit(settings: VolatilitySettings): void;
 	settings: VolatilitySettings;
 	symbol: string;
 }
 
 export function InstrumentAnalysisScreen({
-	onBack,
 	onSettingsCommit,
 	settings,
 	symbol,
@@ -35,7 +32,6 @@ export function InstrumentAnalysisScreen({
 	const page = useCoinPage(symbol, settings);
 	const { isFetching, result } = page.analysis;
 
-	const back = <CoinBackButton onBack={onBack} />;
 	const settingsForm = (
 		<VolatilitySettingsForm
 			columns={sidebarColumns}
@@ -94,7 +90,6 @@ export function InstrumentAnalysisScreen({
 	return (
 		<Layout
 			alerts={alerts}
-			back={back}
 			calculator={calculator}
 			chart={chart}
 			gap={contentSpacing}

@@ -3,6 +3,7 @@ import { Outlet, useMatches } from "@tanstack/react-router";
 
 import { useGetCurrentUser, useGetReadiness } from "@/api/generated/api";
 import { AppName } from "@/app/app-name";
+import { BackButton } from "@/app/back-button";
 import { ReadinessBadge } from "@/app/readiness-badge";
 import { SignIn } from "@/app/sign-in";
 import { SignOutButton } from "@/app/sign-out-button";
@@ -11,6 +12,7 @@ import { paddedPageBreakpoint } from "@/components/page-block/constants";
 import { headerContentHeight } from "@/components/page-viewport";
 import { ShellContentCenter } from "@/components/shell-content-center";
 import { FavoritesProvider } from "@/features/favorites/favorites-provider";
+import { useCoinBack } from "@/routes/-use-coin-back";
 import { describeQueryError } from "@/utils/api-error";
 import { getAppVersion } from "@/utils/app-version";
 import { BusinessRequestContext } from "@/utils/business-request-context";
@@ -47,6 +49,7 @@ export function MiniAppShell() {
 		currentUserErrorStatus: currentUser.error?.status,
 	});
 	const administrator = currentUser.data?.data.administrator === true;
+	const coinBack = useCoinBack();
 	const readinessStatus: ReadinessStatus = readiness.isPending
 		? "checking"
 		: readiness.isError
@@ -68,7 +71,8 @@ export function MiniAppShell() {
 						justify="space-between"
 						px={{ base: "xs", sm: "sm" }}
 					>
-						<Group gap="xs">
+						<Group gap="xs" wrap="nowrap">
+							{coinBack ? <BackButton onBack={coinBack} /> : null}
 							<AppName administrator={administrator} />
 							<Text c="dimmed" size="xs">
 								{appVersion}

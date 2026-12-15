@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCompactNumber, formatNumber } from "@/utils/number-format";
+import {
+	formatCompactNumber,
+	formatNumber,
+	formatShortNumber,
+} from "@/utils/number-format";
 
 describe("formatNumber", () => {
 	it.each([
@@ -62,5 +66,22 @@ describe("formatNumber", () => {
 describe("formatCompactNumber", () => {
 	it("formats compact values", () => {
 		expect(formatCompactNumber(1_234_567)).toBe("1.2M");
+	});
+});
+
+describe("formatShortNumber", () => {
+	it.each([
+		["zero", 0, undefined, "0"],
+		["ordinary values", 0.2658481, undefined, "0.2658"],
+		["two zeros after the point", 0.0012345, undefined, "0.001235"],
+		["three zeros after the point", 0.00012345, undefined, "0.0₃1235"],
+		["many zeros after the point", 0.000000000012345, undefined, "0.0₁₀1235"],
+		["negative tiny values", -0.000012345, undefined, "-0.0₄1235"],
+		["values below a million", 999_999.4, undefined, "999,999"],
+		["values rounding to a million", 999_999.6, undefined, "1M"],
+		["large values", 12_345_678_901, undefined, "12.3B"],
+		["noise below the fraction digit limit", 1e-12, 8, "0"],
+	])("formats %s", (_, input, fractionDigits, expected) => {
+		expect(formatShortNumber(input, fractionDigits)).toBe(expected);
 	});
 });

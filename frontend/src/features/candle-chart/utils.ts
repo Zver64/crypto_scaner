@@ -64,7 +64,7 @@ import type {
 	PriceCandle,
 	ValueResolution,
 } from "@/features/candle-chart/types";
-import { formatNumber } from "@/utils/number-format";
+import { formatNumber, formatShortNumber } from "@/utils/number-format";
 import {
 	displayedPercentSign,
 	formatRangePercent,
@@ -707,8 +707,9 @@ export function valueResolution(values: readonly number[]): ValueResolution {
 	};
 }
 
-// The axis price format of a resolution. Axis ticks carry floating-point noise
-// near zero; rounding it at the resolution keeps it from widening the scale.
+// The axis price format of a resolution, short enough to fit the fixed axis
+// width. Axis ticks carry floating-point noise near zero; rounding it at the
+// resolution keeps it from widening the scale.
 export function axisPriceFormat({
 	base,
 	fractionDigits,
@@ -716,7 +717,7 @@ export function axisPriceFormat({
 }: ValueResolution): PriceFormatCustom {
 	return {
 		base,
-		formatter: (value: number) => formatNumber(value, fractionDigits),
+		formatter: (value: number) => formatShortNumber(value, fractionDigits),
 		minMove,
 		type: "custom",
 	};

@@ -72,6 +72,10 @@ export const priceMeasureLabelGap = 4;
 
 export const barSpacing = 7.5;
 
+// The price axis width, fixed so that changing labels do not move the chart:
+// it fits the eight characters of the axis price format.
+const priceScaleWidth = 72;
+
 function chartOptionsFor({ background, grid, text }: SchemeColors) {
 	return {
 		// Snaps to the open, high, low, or close of a candle, not only its close.
@@ -79,7 +83,7 @@ function chartOptionsFor({ background, grid, text }: SchemeColors) {
 		grid: { horzLines: { color: grid }, vertLines: { color: grid } },
 		layout: { background: { color: background }, textColor: text },
 		leftPriceScale: { borderColor: grid },
-		rightPriceScale: { borderColor: grid },
+		rightPriceScale: { borderColor: grid, minimumWidth: priceScaleWidth },
 		timeScale: {
 			barSpacing,
 			borderColor: grid,
@@ -216,7 +220,8 @@ export const areaFillOpacity = 0.1;
 
 export const paneIndicatorSeriesOptions = {
 	crosshairMarkerVisible: false,
-	lastValueVisible: true,
+	// Pane values are in the legend.
+	lastValueVisible: false,
 	lineWidth: 2,
 	priceLineVisible: false,
 } satisfies LineSeriesPartialOptions;

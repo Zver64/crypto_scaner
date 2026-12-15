@@ -75,3 +75,32 @@ export function formatNumber(
 export function formatCompactNumber(value: NumericValue): string {
 	return compactNumberFormatter.format(toNumeric(value));
 }
+
+const subscriptDigits = "₀₁₂₃₄₅₆₇₈₉";
+
+// A fraction of three or more zeros before its significant digits.
+const zeroRunFraction = /^(?<head>-?0\.0)(?<zeros>0{2,})(?<digits>\d+)$/;
+
+/**
+ * Formats a number in at most eight characters, nine when negative, like
+ * `formatNumber` with its fraction digit limit, except that values from a
+ * million are compact (12.3B) and values with three or more zeros after the
+ * decimal point show their count as a subscript, as crypto exchanges do:
+ * 0.00001235 is 0.0₄1235.
+ */
+export function formatShortNumber(
+	value: number,
+	maximumFractionDigits?: number,
+): string {
+	if (Math.round(Math.abs(value)) >= 1_000_000) {
+		return formatCompactNumber(value);
+	}
+	const formatted = formatNumber(value, maximumFractionDigits);
+	const groups = zeroRunFraction.exec(formatted)?.groups;
+	if (!groups) return formatted;
+	const { digits = "", head = "", zeros = "" } = groups;
+	const count = [...String(zeros.length + 1)]
+		.map((digit) => subscriptDigits[Number(digit)])
+		.join("");
+	return `${head}${count}${digits}`;
+}

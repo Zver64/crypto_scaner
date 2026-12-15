@@ -91,7 +91,7 @@ export function GridPriceInputs({
 		},
 	];
 	return (
-		<SimpleGrid cols={2} spacing="md">
+		<SimpleGrid cols={2} spacing="sm">
 			{inputs.map(
 				({ allowDecimal, fits, label, name, placeholder, warning }) => (
 					<form.AppField

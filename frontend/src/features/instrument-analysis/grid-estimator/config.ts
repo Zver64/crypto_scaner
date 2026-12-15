@@ -35,8 +35,6 @@ export const DEFAULT_STEP_LOW_RANGE_RATIO = 3;
 export const DEFAULT_STEP_HIGH_RANGE_RATIO = 8;
 export const DEFAULT_STEP_MAX_POSITION = 0.75;
 export const DEFAULT_INVESTMENT = "1000";
-// Investment buttons, in USDT; COIN-M grids invest their worth in the coin.
-export const INVESTMENT_PRESETS = ["500", "1000", "2000"] as const;
 
 export const tickRounding = {
 	ceil: GridDecimal.ROUND_CEIL,

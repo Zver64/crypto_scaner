@@ -17,7 +17,6 @@ import {
 import { marketField } from "@/features/instrument-analysis/grid-estimator/fields";
 import { FuturesControls } from "@/features/instrument-analysis/grid-estimator/futures-controls";
 import { GridPriceInputs } from "@/features/instrument-analysis/grid-estimator/grid-price-inputs";
-import { InvestmentPresets } from "@/features/instrument-analysis/grid-estimator/investment-presets";
 import { LiquidationRangeBar } from "@/features/instrument-analysis/grid-estimator/liquidation-range-bar";
 import { MarkupSliders } from "@/features/instrument-analysis/grid-estimator/markup-sliders";
 import {
@@ -38,7 +37,6 @@ export function GridEstimator({
 	const {
 		alignLowerPrice,
 		alignUpperPrice,
-		applyInvestment,
 		bounds,
 		changeLowerMarkup,
 		changeMarkup,
@@ -67,7 +65,7 @@ export function GridEstimator({
 	const { futuresEstimate, values } = estimate;
 
 	return (
-		<Stack gap="md">
+		<Stack gap="sm">
 			<form.Field
 				listeners={{ onChange: changeRange }}
 				name={marketField(market, "gridType")}
@@ -79,6 +77,7 @@ export function GridEstimator({
 						disabled={disabled}
 						fullWidth
 						onChange={field.handleChange}
+						size="xs"
 						value={field.state.value}
 					/>
 				)}
@@ -147,12 +146,6 @@ export function GridEstimator({
 					</Text>
 				) : null}
 			</Stack>
-			<InvestmentPresets
-				anchor={anchor}
-				disabled={disabled}
-				market={market}
-				onSelect={applyInvestment}
-			/>
 			<GridPriceInputs
 				commitField={commitField}
 				committed={formValues.committed}

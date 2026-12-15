@@ -294,15 +294,6 @@ export function useGridMarket({
 		else commitInput({ ...marketValues.committed, [field]: value });
 	}
 
-	// Sets a preset investment as if it was typed: shown with its errors, and
-	// committed, like a typed value on blur, only without them.
-	function applyInvestment(investment: string) {
-		const field = marketField(market, "investment");
-		form.setFieldValue(field, investment, write);
-		if (form.getFieldMeta(field)?.errors.length === 0)
-			commitInput({ ...current().committed, investment });
-	}
-
 	// Why a typed field cannot be committed; checked on blur.
 	function commitError(
 		field: GridInputField,
@@ -320,7 +311,6 @@ export function useGridMarket({
 	return {
 		alignLowerPrice,
 		alignUpperPrice,
-		applyInvestment,
 		bounds,
 		changeLowerMarkup,
 		changeMarkup,

@@ -43,7 +43,7 @@ export function GridCalculator({
 							))}
 						</Tabs.List>
 						{GRID_MARKET_TABS.map(({ value }) => (
-							<Tabs.Panel key={value} pt="md" value={value}>
+							<Tabs.Panel key={value} pt="sm" value={value}>
 								<GridEstimator {...estimatorProps} market={value} />
 							</Tabs.Panel>
 						))}

@@ -45,6 +45,7 @@ export function FuturesControls({
 						disabled={disabled}
 						fullWidth
 						onChange={field.handleChange}
+						size="xs"
 						value={field.state.value}
 					/>
 				)}

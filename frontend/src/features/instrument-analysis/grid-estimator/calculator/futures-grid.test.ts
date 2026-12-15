@@ -327,6 +327,12 @@ describe("futuresGridCountFits", () => {
 		});
 	});
 
+	it("offers the largest count an investment too small for one lot fits", () => {
+		expect(
+			futuresGridCountFits({ ...input, gridCount: "302" }, 2, 500),
+		).toEqual({ isFit: false, next: null, previous: 301 });
+	});
+
 	it("keeps to the accepted counts", () => {
 		expect(futuresGridCountFits({ ...input, gridCount: "24" }, 24, 24)).toEqual(
 			{ isFit: true, next: null, previous: null },

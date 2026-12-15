@@ -208,8 +208,9 @@ export interface FuturesGridCountFits {
 /**
  * Returns the grid counts from `min` to `max` nearest to the input's, below
  * and above it, after which the order quantity drops a lot. The quantity falls
- * as the grid count grows, so each is found by binary search. Null without a
- * lot or when the input's grid cannot be sized.
+ * as the grid count grows, so each is found by binary search. An investment
+ * too small for one lot per order fits only the largest count below that
+ * still sizes. Null without a lot or outside `min` to `max`.
  */
 export function futuresGridCountFits(
 	input: FuturesGridInput,
@@ -226,8 +227,8 @@ export function futuresGridCountFits(
 		}
 	};
 	const count = Number(input.gridCount);
+	if (count < min || count > max) return null;
 	const quantity = quantityAt(count);
-	if (!quantity.gt(0) || count < min || count > max) return null;
 	// The largest count from `low` to `high` whose quantity reaches `target`,
 	// or null when none does.
 	const lastReaching = (low: number, high: number, target: Decimal) => {
@@ -243,6 +244,13 @@ export function futuresGridCountFits(
 		}
 		return found;
 	};
+	if (!quantity.gt(0)) {
+		return {
+			isFit: false,
+			next: null,
+			previous: lastReaching(min, count - 1, input.lot),
+		};
+	}
 	// The end of the input's own quantity, unless the input is that end, then
 	// the end of the next lower quantity.
 	const end = lastReaching(count + 1, max, quantity);

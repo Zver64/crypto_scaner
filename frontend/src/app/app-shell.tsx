@@ -57,7 +57,9 @@ export function MiniAppShell() {
 		<BusinessRequestContext value={permission}>
 			<AppShell
 				header={{ height: headerContentHeight }}
-				padding={{ base: 0, [paddedPageBreakpoint]: "sm" }}
+				// A string zero: Mantine skips a falsy base padding and then offsets
+				// the page by nothing, leaving it under the header.
+				padding={{ base: "0", [paddedPageBreakpoint]: "sm" }}
 				withBorder={false}
 			>
 				<AppShell.Header>

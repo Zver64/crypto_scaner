@@ -1,13 +1,14 @@
-import { Center, Loader, Stack } from "@mantine/core";
+import { Center, Loader } from "@mantine/core";
 
 import { RefreshingOverlay } from "@/components/refreshing-overlay";
-import { SidebarLayout } from "@/components/sidebar-layout";
 import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { VolatilitySettingsForm } from "@/features/analysis/volatility-settings-form";
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
 import { CoinBackButton } from "@/features/instrument-analysis/coin-back-button";
 import { CoinChart } from "@/features/instrument-analysis/coin-chart";
+import { CoinPageNarrowLayout } from "@/features/instrument-analysis/coin-page-narrow-layout";
+import { CoinPageWideLayout } from "@/features/instrument-analysis/coin-page-wide-layout";
 import { CurrentPrice } from "@/features/instrument-analysis/current-price";
 import { GridCalculator } from "@/features/instrument-analysis/grid-estimator/grid-calculator";
 import { useCoinPage } from "@/features/instrument-analysis/use-coin-page";
@@ -29,9 +30,7 @@ export function InstrumentAnalysisScreen({
 	symbol,
 }: InstrumentAnalysisScreenProps) {
 	const { contentSpacing, paperPadding } = useCoinPageLayout();
-	// Wide screens put the chart beside a sidebar of the other blocks, and the
-	// chart takes the free height; narrow ones stack every block, the settings
-	// above the chart.
+	// Wide screens and narrow ones arrange the blocks in layouts of their own.
 	const wide = useWideLayout();
 	const page = useCoinPage(symbol, settings);
 	const { isFetching, result } = page.analysis;
@@ -91,33 +90,15 @@ export function InstrumentAnalysisScreen({
 		/>
 	) : null;
 
-	if (!wide) {
-		return (
-			<Stack gap={contentSpacing}>
-				{back}
-				{settingsForm}
-				{chart}
-				{calculator}
-				{alerts}
-			</Stack>
-		);
-	}
+	const Layout = wide ? CoinPageWideLayout : CoinPageNarrowLayout;
 	return (
-		<SidebarLayout
+		<Layout
+			alerts={alerts}
+			back={back}
+			calculator={calculator}
+			chart={chart}
 			gap={contentSpacing}
-			sidebar={
-				<Stack gap={contentSpacing}>
-					{settingsForm}
-					{calculator}
-					{alerts}
-				</Stack>
-			}
-			sidebarPosition="end"
-		>
-			<Stack flex={1} gap={contentSpacing}>
-				{back}
-				{chart}
-			</Stack>
-		</SidebarLayout>
+			settingsForm={settingsForm}
+		/>
 	);
 }

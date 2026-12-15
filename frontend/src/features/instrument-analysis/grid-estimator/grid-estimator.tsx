@@ -165,7 +165,6 @@ export function GridEstimator({
 				investmentAsset={marginAsset(market, marketOptions.baseAsset)}
 				market={market}
 				minimumInvestment={minimumInvestment}
-				priceUnit={priceUnit}
 			/>
 			{estimate.error ? (
 				<Alert color="red" title="Check calculator inputs">

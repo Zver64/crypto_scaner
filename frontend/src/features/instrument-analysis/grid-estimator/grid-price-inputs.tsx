@@ -29,7 +29,6 @@ interface GridPriceInputsProps extends Pick<
 	market: GridMarket;
 	// The smallest investment Binance accepts, with its currency.
 	minimumInvestment: string | null;
-	priceUnit: string;
 }
 
 // The typed prices, grid count, and investment of a grid calculator. Each is
@@ -46,7 +45,6 @@ export function GridPriceInputs({
 	investmentAsset,
 	market,
 	minimumInvestment,
-	priceUnit,
 }: GridPriceInputsProps) {
 	const { colors, radiusDefault, spacing } = themeToVars(useMantineTheme());
 	// The radius of a section's outer corners, inside the input's border.
@@ -63,12 +61,12 @@ export function GridPriceInputs({
 	}[] = [
 		{
 			allowDecimal: true,
-			label: `Lower price (${priceUnit})`,
+			label: "Lower price",
 			name: "lowerPrice",
 		},
 		{
 			allowDecimal: true,
-			label: `Upper price (${priceUnit})`,
+			label: "Upper price",
 			name: "upperPrice",
 		},
 		{

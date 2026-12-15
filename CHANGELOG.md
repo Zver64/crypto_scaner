@@ -1,5 +1,22 @@
 # Changelog
 
+## [9.7.0](https://github.com/Zver64/crypto_scaner/compare/v9.6.0...v9.7.0) (2026-12-15)
+
+
+### Features
+
+* draw page blocks edge to edge on phones ([ddcfbba](https://github.com/Zver64/crypto_scaner/commit/ddcfbba35e385f52d0c0de58ad099701da5f37bb))
+* keep the chart price axis width fixed with short labels ([bdcdd02](https://github.com/Zver64/crypto_scaner/commit/bdcdd029fd68c55aa90818f16e2886a205cf20ca))
+* make the grid calculator more compact ([b264f25](https://github.com/Zver64/crypto_scaner/commit/b264f250ca2d58011270d5ece944ba5fab446fa1))
+* move the coin page back button into the header ([677e575](https://github.com/Zver64/crypto_scaner/commit/677e5751358216134134af5af6b4a7e7074f032c))
+* tighten the grid calculator and drop investment presets ([95b1515](https://github.com/Zver64/crypto_scaner/commit/95b151589caf8fbcbd246657010537aa07b912db))
+
+
+### Bug Fixes
+
+* keep pages below the header on phones ([2211be6](https://github.com/Zver64/crypto_scaner/commit/2211be61f4790f91555e6775280250ba5b508aa7))
+* offer a fitting grid count when the investment is too small ([c714773](https://github.com/Zver64/crypto_scaner/commit/c7147730d14f5dc7fad2a4b8af0568ca9d4bfd07))
+
 ## [9.6.0](https://github.com/Zver64/crypto_scaner/compare/v9.5.0...v9.6.0) (2026-12-12)
 
 

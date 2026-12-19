@@ -191,7 +191,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	alertService.OnFavoritesChanged(favoritesChanged)
 
 	sessions := auth.NewSessions(store, authtelegram.New(cfg.TelegramBotToken, cfg.TelegramInitDataMaxAge, authtelegram.Options{}),
-		cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL, logger, auth.SessionOptions{})
+		cfg.SessionTTL, logger, auth.SessionOptions{})
 	apiTokens := auth.NewAPITokens(store, logger, auth.APITokensOptions{})
 	telegramLogin := authtelegram.NewLogin(ctx, cfg.TelegramOIDCClientID, cfg.TelegramOIDCClientSecret, cfg.PublicURL+httpapi.TelegramCallbackPath)
 	handler, err := httpapi.New(logger, httpapi.Dependencies{

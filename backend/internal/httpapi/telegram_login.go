@@ -83,9 +83,7 @@ func (api *api) FinishTelegramLogin(ctx context.Context, request FinishTelegramL
 		api.logTelegramLogin(ctx, slog.LevelError, "session for Telegram sign-in not issued", err)
 		return redirect, nil
 	}
-	session := hostCookie(sessionCookie, issued.Token)
-	session.Expires = issued.ExpiresAt
-	redirect.cookies = append(redirect.cookies, session)
+	redirect.cookies = append(redirect.cookies, sessionCookieUntil(issued.Token, issued.ExpiresAt))
 	return redirect, nil
 }
 
@@ -124,6 +122,13 @@ func (redirect loginRedirect) VisitFinishTelegramLoginResponse(response http.Res
 // subrequests.
 func hostCookie(name, value string) *http.Cookie {
 	return &http.Cookie{Name: name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode}
+}
+
+// sessionCookieUntil carries a session token until the session expires.
+func sessionCookieUntil(token string, expiresAt time.Time) *http.Cookie {
+	cookie := hostCookie(sessionCookie, token)
+	cookie.Expires = expiresAt
+	return cookie
 }
 
 // expiredCookie removes a hostCookie.

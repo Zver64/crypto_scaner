@@ -43,7 +43,7 @@ type testAuth struct {
 func newTestAuth(store *memorySessionStore, administratorTelegramID int64) testAuth {
 	logger := logging.New(io.Discard, "error", logging.Options{})
 	now := func() time.Time { return fixtureNow }
-	sessions := auth.NewSessions(store, initDataStub{}, time.Hour, 24*time.Hour, logger, auth.SessionOptions{Now: now})
+	sessions := auth.NewSessions(store, initDataStub{}, 24*time.Hour, logger, auth.SessionOptions{Now: now})
 	apiTokens := auth.NewAPITokens(store, logger, auth.APITokensOptions{Now: now})
 	return testAuth{sessions: sessions, apiTokens: apiTokens, authenticator: auth.NewAuthenticator(sessions, apiTokens, administratorTelegramID)}
 }
@@ -93,6 +93,7 @@ func TestExchangedSessionReachesProtectedHandler(t *testing.T) {
 
 	handler := httpapi.RequireSession(testAuth.authenticator, logging.New(io.Discard, "error", logging.Options{}))(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		got, ok := httpapi.UserFromContext(request.Context())
+		want.SessionExpiresAt = fixtureNow.Add(24 * time.Hour)
 		if !ok || got != want {
 			t.Fatalf("authenticated user = %#v, %t; want %#v, true", got, ok, want)
 		}
@@ -254,14 +255,14 @@ func (store *memorySessionStore) FindSession(_ context.Context, tokenHash []byte
 	if !ok {
 		return auth.Session{}, auth.ErrSessionNotFound
 	}
-	return auth.Session{User: store.users[session.UserID], IdleExpiresAt: session.IdleExpiresAt, AbsoluteExpiresAt: session.AbsoluteExpiresAt}, nil
+	return auth.Session{User: store.users[session.UserID], ExpiresAt: session.ExpiresAt}, nil
 }
 
-func (store *memorySessionStore) ExtendSession(_ context.Context, tokenHash []byte, idleExpiresAt time.Time, minimumExtension time.Duration) error {
+func (store *memorySessionStore) ExtendSession(_ context.Context, tokenHash []byte, expiresAt time.Time, minimumExtension time.Duration) error {
 	store.mu.Lock()
 	defer store.mu.Unlock()
-	if session, ok := store.sessions[string(tokenHash)]; ok && !session.IdleExpiresAt.After(idleExpiresAt.Add(-minimumExtension)) {
-		session.IdleExpiresAt = idleExpiresAt
+	if session, ok := store.sessions[string(tokenHash)]; ok && !session.ExpiresAt.After(expiresAt.Add(-minimumExtension)) {
+		session.ExpiresAt = expiresAt
 		store.sessions[string(tokenHash)] = session
 	}
 	return nil

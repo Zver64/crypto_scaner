@@ -19,8 +19,8 @@ const (
 	// MaxSessionsPerUser bounds the sessions kept per user; a new session
 	// replaces the oldest beyond it.
 	MaxSessionsPerUser = 10
-	// extendAfter is how much idle lifetime a session must have used before a
-	// request moves its idle expiry, so most requests write nothing.
+	// extendAfter is how much lifetime a session must have used before a
+	// request moves its expiry, so most requests write nothing.
 	extendAfter  = time.Minute
 	prunePeriod  = time.Hour
 	pruneTimeout = 30 * time.Second
@@ -37,18 +37,16 @@ type InitDataVerifier interface {
 
 // Session is a stored session with its user.
 type Session struct {
-	User              User
-	IdleExpiresAt     time.Time
-	AbsoluteExpiresAt time.Time
+	User      User
+	ExpiresAt time.Time
 }
 
 // NewSession is a session to store under the SHA-256 of its token.
 type NewSession struct {
-	TokenHash         []byte
-	UserID            int64
-	CreatedAt         time.Time
-	IdleExpiresAt     time.Time
-	AbsoluteExpiresAt time.Time
+	TokenHash []byte
+	UserID    int64
+	CreatedAt time.Time
+	ExpiresAt time.Time
 }
 
 // SessionStore persists sessions by token hash and finds the users that
@@ -60,9 +58,9 @@ type SessionStore interface {
 	CreateSession(context.Context, NewSession) error
 	// FindSession fails with ErrSessionNotFound.
 	FindSession(ctx context.Context, tokenHash []byte) (Session, error)
-	// ExtendSession moves the idle expiry to idleExpiresAt only if that
-	// extends it by at least minimumExtension.
-	ExtendSession(ctx context.Context, tokenHash []byte, idleExpiresAt time.Time, minimumExtension time.Duration) error
+	// ExtendSession moves the expiry to expiresAt only if that extends it by
+	// at least minimumExtension.
+	ExtendSession(ctx context.Context, tokenHash []byte, expiresAt time.Time, minimumExtension time.Duration) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteExpiredSessions(ctx context.Context, now time.Time) (int64, error)
 }
@@ -79,24 +77,23 @@ type SessionOptions struct {
 }
 
 // Sessions issues opaque session tokens for verified Telegram users, from Mini
-// App init data or a browser sign-in, and finds the users of those tokens. Tokens expire after idleTTL without use and
-// after absoluteTTL in any case.
+// App init data or a browser sign-in, and finds the users of those tokens.
+// Tokens expire after ttl without use; each use moves the expiry.
 type Sessions struct {
-	store       SessionStore
-	verifier    InitDataVerifier
-	idleTTL     time.Duration
-	absoluteTTL time.Duration
-	logger      *slog.Logger
-	now         func() time.Time
+	store    SessionStore
+	verifier InitDataVerifier
+	ttl      time.Duration
+	logger   *slog.Logger
+	now      func() time.Time
 }
 
 // NewSessions creates the session service; zero options use the system clock.
-func NewSessions(store SessionStore, verifier InitDataVerifier, idleTTL, absoluteTTL time.Duration, logger *slog.Logger, options SessionOptions) *Sessions {
+func NewSessions(store SessionStore, verifier InitDataVerifier, ttl time.Duration, logger *slog.Logger, options SessionOptions) *Sessions {
 	now := options.Now
 	if now == nil {
 		now = time.Now
 	}
-	return &Sessions{store: store, verifier: verifier, idleTTL: idleTTL, absoluteTTL: absoluteTTL, logger: logger.With("module", "auth"), now: now}
+	return &Sessions{store: store, verifier: verifier, ttl: ttl, logger: logger.With("module", "auth"), now: now}
 }
 
 // Exchange verifies init data and issues a session for its application user.
@@ -123,21 +120,16 @@ func (sessions *Sessions) Issue(ctx context.Context, telegramID int64) (IssuedSe
 	_, _ = rand.Read(raw)
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	now := sessions.now()
-	absolute := now.Add(sessions.absoluteTTL)
-	if err := sessions.store.CreateSession(ctx, NewSession{
-		TokenHash:         hashToken(token),
-		UserID:            user.ID,
-		CreatedAt:         now,
-		IdleExpiresAt:     earliest(now.Add(sessions.idleTTL), absolute),
-		AbsoluteExpiresAt: absolute,
-	}); err != nil {
+	expiresAt := now.Add(sessions.ttl)
+	if err := sessions.store.CreateSession(ctx, NewSession{TokenHash: hashToken(token), UserID: user.ID, CreatedAt: now, ExpiresAt: expiresAt}); err != nil {
 		return IssuedSession{}, fmt.Errorf("create session: %w", err)
 	}
-	return IssuedSession{Token: token, ExpiresAt: absolute}, nil
+	return IssuedSession{Token: token, ExpiresAt: expiresAt}, nil
 }
 
-// authenticate returns the user of a live session and extends its idle
-// expiry. It fails with ErrUnauthenticated, also once the user is deleted.
+// authenticate returns the user of a live session, with the session's expiry,
+// and extends that expiry. It fails with ErrUnauthenticated, also once the
+// user is deleted.
 func (sessions *Sessions) authenticate(ctx context.Context, token string) (User, error) {
 	if !wellFormedToken(token) {
 		return User{}, ErrUnauthenticated
@@ -151,15 +143,18 @@ func (sessions *Sessions) authenticate(ctx context.Context, token string) (User,
 		return User{}, fmt.Errorf("find session: %w", err)
 	}
 	now := sessions.now()
-	if !now.Before(session.IdleExpiresAt) || !now.Before(session.AbsoluteExpiresAt) {
+	if !now.Before(session.ExpiresAt) {
 		return User{}, ErrUnauthenticated
 	}
-	if idle := earliest(now.Add(sessions.idleTTL), session.AbsoluteExpiresAt); idle.Sub(session.IdleExpiresAt) >= extendAfter {
-		if err := sessions.store.ExtendSession(ctx, tokenHash, idle, extendAfter); err != nil {
+	user := session.User
+	user.SessionExpiresAt = session.ExpiresAt
+	if extended := now.Add(sessions.ttl); extended.Sub(session.ExpiresAt) >= extendAfter {
+		if err := sessions.store.ExtendSession(ctx, tokenHash, extended, extendAfter); err != nil {
 			return User{}, fmt.Errorf("extend session: %w", err)
 		}
+		user.SessionExpiresAt = extended
 	}
-	return session.User, nil
+	return user, nil
 }
 
 // Revoke deletes the session of a token; unknown tokens are ignored.
@@ -196,13 +191,6 @@ func (sessions *Sessions) Run(ctx context.Context) error {
 			}
 		}
 	}
-}
-
-func earliest(a, b time.Time) time.Time {
-	if a.Before(b) {
-		return a
-	}
-	return b
 }
 
 func wellFormedToken(token string) bool {

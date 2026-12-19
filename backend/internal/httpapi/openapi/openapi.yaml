@@ -1202,11 +1202,11 @@ components:
       properties:
         token:
           type: string
-          description: Opaque bearer token; it also expires after a period without use.
+          description: Opaque bearer token.
         expires_at:
           type: string
           format: date-time
-          description: Time after which the session ends regardless of use.
+          description: Time the session ends unless used before; each use moves it.
     Favorite:
       type: object
       additionalProperties: false

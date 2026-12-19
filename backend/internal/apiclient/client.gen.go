@@ -1693,10 +1693,10 @@ type ScannerIndicatorUpdate struct {
 
 // Session defines model for Session.
 type Session struct {
-	// ExpiresAt Time after which the session ends regardless of use.
+	// ExpiresAt Time the session ends unless used before; each use moves it.
 	ExpiresAt time.Time `json:"expires_at"`
 
-	// Token Opaque bearer token; it also expires after a period without use.
+	// Token Opaque bearer token.
 	Token string `json:"token"`
 }
 

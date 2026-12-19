@@ -60,7 +60,9 @@ const (
 // requireSession protects handlers with "Authorization: Bearer <token>" or,
 // for a request without an Authorization header, the session in
 // sessionCookie. A request authenticated by the cookie that may change state
-// (any method but GET, HEAD, and OPTIONS) must come from the same origin.
+// (any method but GET, HEAD, and OPTIONS) must come from the same origin, and
+// every request authenticated by it moves the cookie's expiry with the
+// session's.
 func requireSession(authenticator Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -77,6 +79,9 @@ func requireSession(authenticator Authenticator, logger *slog.Logger) func(http.
 			if err != nil {
 				writeAuthenticationError(response, request, logger, err)
 				return
+			}
+			if presented.cookie {
+				http.SetCookie(response, sessionCookieUntil(presented.value, user.SessionExpiresAt))
 			}
 			ctx := context.WithValue(request.Context(), userContextKey{}, user)
 			ctx = context.WithValue(ctx, credentialContextKey{}, presented)

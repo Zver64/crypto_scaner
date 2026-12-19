@@ -19,7 +19,7 @@ func NewAuthenticator(sessions *Sessions, apiTokens *APITokens, administratorID 
 	return &Authenticator{sessions: sessions, apiTokens: apiTokens, administratorID: administratorID}
 }
 
-// Authenticate returns the user of a live session, extending its idle expiry,
+// Authenticate returns the user of a live session, extending its expiry,
 // or of an API token. It fails with ErrUnauthenticated, also once the user,
 // the session, or the API token is deleted.
 func (authenticator *Authenticator) Authenticate(ctx context.Context, token string) (User, error) {

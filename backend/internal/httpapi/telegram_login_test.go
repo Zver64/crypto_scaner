@@ -117,15 +117,16 @@ func TestTelegramLoginCallback(t *testing.T) {
 				t.Fatalf("session cookie = %v, stored sessions = %d; want session %t", session, len(store.sessions), test.wantSession)
 			}
 			if session != nil && !session.Expires.Equal(fixtureNow.Add(24*time.Hour)) {
-				t.Errorf("session cookie expires %v, want the absolute session expiry", session.Expires)
+				t.Errorf("session cookie expires %v, want the session expiry", session.Expires)
 			}
 		})
 	}
 }
 
-// A request without an Authorization header may present the session cookie;
-// one that may change state must then come from the service's origin, which
-// Bearer tokens, never sent by browsers on their own, need not.
+// A request without an Authorization header may present the session cookie,
+// and gets it back with the session's moved expiry; one that may change state
+// must then come from the service's origin, which Bearer tokens, never sent
+// by browsers on their own, need not.
 func TestSessionCookieAuthentication(t *testing.T) {
 	store := &memorySessionStore{find: func(context.Context, int64) (auth.User, error) { return auth.User{ID: 7, TelegramID: 424242}, nil }}
 	testAuth := newTestAuth(store, 0)
@@ -172,6 +173,10 @@ func TestSessionCookieAuthentication(t *testing.T) {
 			if test.wantCode == "" {
 				if response.Code != test.wantStatus {
 					t.Fatalf("status = %d, want %d", response.Code, test.wantStatus)
+				}
+				refreshed := responseCookie(response, sessionCookie)
+				if test.cookie == "" && refreshed != nil || test.cookie != "" && (refreshed == nil || refreshed.Value != issued.Token || !refreshed.Expires.Equal(issued.ExpiresAt)) {
+					t.Fatalf("session cookie = %v, want it refreshed %t", refreshed, test.cookie != "")
 				}
 				return
 			}

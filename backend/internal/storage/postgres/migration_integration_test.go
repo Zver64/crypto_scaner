@@ -133,7 +133,7 @@ func TestPostgresMigrationLifecycleAndSchemaOwnership(t *testing.T) {
 		"price_alerts_pkey", "price_alerts_target_positive", "price_alerts_unique_target",
 		"scanner_indicator_intervals_indicator_id_fkey", "scanner_indicator_intervals_pkey",
 		"scanner_indicator_intervals_supported_interval", "scanner_indicators_pkey",
-		"scanner_indicators_unique_selection", "schema_migrations_pkey", "sessions_check", "sessions_pkey",
+		"scanner_indicators_unique_selection", "schema_migrations_pkey", "sessions_pkey",
 		"sessions_token_hash_check", "sessions_user_id_fkey", "strategies_coin_source",
 		"strategies_coin_source_signal", "strategies_direction_check", "strategies_market_cap_range",
 		"strategies_market_cap_signal", "strategies_max_market_cap_usd_check",

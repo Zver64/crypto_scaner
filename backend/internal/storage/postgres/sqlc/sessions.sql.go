@@ -13,8 +13,8 @@ import (
 
 const createSession = `-- name: CreateSession :exec
 WITH inserted AS (
-    INSERT INTO app.sessions (token_hash, user_id, created_at, idle_expires_at, absolute_expires_at)
-    VALUES ($3, $1, $4, $5, $6)
+    INSERT INTO app.sessions (token_hash, user_id, created_at, expires_at)
+    VALUES ($3, $1, $4, $5)
 )
 DELETE FROM app.sessions AS s
 WHERE s.user_id = $1
@@ -28,12 +28,11 @@ WHERE s.user_id = $1
 `
 
 type CreateSessionParams struct {
-	UserID            int64
-	KeepExisting      int32
-	TokenHash         []byte
-	CreatedAt         pgtype.Timestamptz
-	IdleExpiresAt     pgtype.Timestamptz
-	AbsoluteExpiresAt pgtype.Timestamptz
+	UserID       int64
+	KeepExisting int32
+	TokenHash    []byte
+	CreatedAt    pgtype.Timestamptz
+	ExpiresAt    pgtype.Timestamptz
 }
 
 // The deletion sees the snapshot before the insert, so it keeps the newest
@@ -44,21 +43,18 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.KeepExisting,
 		arg.TokenHash,
 		arg.CreatedAt,
-		arg.IdleExpiresAt,
-		arg.AbsoluteExpiresAt,
+		arg.ExpiresAt,
 	)
 	return err
 }
 
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :execrows
 DELETE FROM app.sessions
-WHERE idle_expires_at <= $1
+WHERE expires_at <= $1
 `
 
-// The table checks idle_expires_at <= absolute_expires_at, so the idle expiry
-// alone finds every expired session.
-func (q *Queries) DeleteExpiredSessions(ctx context.Context, idleExpiresAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredSessions, idleExpiresAt)
+func (q *Queries) DeleteExpiredSessions(ctx context.Context, expiresAt pgtype.Timestamptz) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredSessions, expiresAt)
 	if err != nil {
 		return 0, err
 	}
@@ -77,34 +73,33 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 
 const extendSession = `-- name: ExtendSession :exec
 UPDATE app.sessions
-SET idle_expires_at = $1
-WHERE token_hash = $2 AND idle_expires_at <= $3
+SET expires_at = $1
+WHERE token_hash = $2 AND expires_at <= $3
 `
 
 type ExtendSessionParams struct {
-	IdleExpiresAt pgtype.Timestamptz
-	TokenHash     []byte
-	ExtendBefore  pgtype.Timestamptz
+	ExpiresAt    pgtype.Timestamptz
+	TokenHash    []byte
+	ExtendBefore pgtype.Timestamptz
 }
 
 // The predicate keeps concurrent requests to one write per minimum extension
 // and never moves the expiry back.
 func (q *Queries) ExtendSession(ctx context.Context, arg ExtendSessionParams) error {
-	_, err := q.db.Exec(ctx, extendSession, arg.IdleExpiresAt, arg.TokenHash, arg.ExtendBefore)
+	_, err := q.db.Exec(ctx, extendSession, arg.ExpiresAt, arg.TokenHash, arg.ExtendBefore)
 	return err
 }
 
 const findSession = `-- name: FindSession :one
-SELECT u.id, u.telegram_id, u.username, u.display_name, u.created_at, u.updated_at, u.strategy_alerts, s.idle_expires_at, s.absolute_expires_at
+SELECT u.id, u.telegram_id, u.username, u.display_name, u.created_at, u.updated_at, u.strategy_alerts, s.expires_at
 FROM app.sessions AS s
 JOIN app.users AS u ON u.id = s.user_id
 WHERE s.token_hash = $1
 `
 
 type FindSessionRow struct {
-	AppUser           AppUser
-	IdleExpiresAt     pgtype.Timestamptz
-	AbsoluteExpiresAt pgtype.Timestamptz
+	AppUser   AppUser
+	ExpiresAt pgtype.Timestamptz
 }
 
 func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessionRow, error) {
@@ -118,8 +113,7 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.AppUser.CreatedAt,
 		&i.AppUser.UpdatedAt,
 		&i.AppUser.StrategyAlerts,
-		&i.IdleExpiresAt,
-		&i.AbsoluteExpiresAt,
+		&i.ExpiresAt,
 	)
 	return i, err
 }

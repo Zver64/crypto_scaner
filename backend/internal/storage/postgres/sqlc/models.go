@@ -84,11 +84,10 @@ type AppSchemaMigration struct {
 }
 
 type AppSession struct {
-	TokenHash         []byte
-	UserID            int64
-	CreatedAt         pgtype.Timestamptz
-	IdleExpiresAt     pgtype.Timestamptz
-	AbsoluteExpiresAt pgtype.Timestamptz
+	TokenHash []byte
+	UserID    int64
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
 }
 
 type AppStrategy struct {

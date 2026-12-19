@@ -4,6 +4,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 // ErrUserNotFound means that no application user matches an identity.
@@ -28,6 +29,9 @@ type User struct {
 	// APIToken reports a user authenticated by an API token, a program,
 	// rather than by a Telegram session.
 	APIToken bool
+	// SessionExpiresAt is when the session that authenticated the user ends
+	// unless used again; zero for an API token.
+	SessionExpiresAt time.Time
 }
 
 // UserStore is the persistence seam used by authentication.

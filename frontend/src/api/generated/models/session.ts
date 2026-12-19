@@ -32,8 +32,8 @@
  */
 
 export interface Session {
-  /** Opaque bearer token; it also expires after a period without use. */
+  /** Opaque bearer token. */
   token: string;
-  /** Time after which the session ends regardless of use. */
+  /** Time the session ends unless used before; each use moves it. */
   expires_at: string;
 }

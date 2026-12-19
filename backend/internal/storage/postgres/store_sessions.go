@@ -17,12 +17,11 @@ import (
 // sessions of its user, deleting the oldest.
 func (store *Store) CreateSession(ctx context.Context, session auth.NewSession) error {
 	err := store.queries.CreateSession(ctx, generated.CreateSessionParams{
-		TokenHash:         session.TokenHash,
-		UserID:            session.UserID,
-		CreatedAt:         pgtype.Timestamptz{Time: session.CreatedAt, Valid: true},
-		IdleExpiresAt:     pgtype.Timestamptz{Time: session.IdleExpiresAt, Valid: true},
-		AbsoluteExpiresAt: pgtype.Timestamptz{Time: session.AbsoluteExpiresAt, Valid: true},
-		KeepExisting:      auth.MaxSessionsPerUser - 1,
+		TokenHash:    session.TokenHash,
+		UserID:       session.UserID,
+		CreatedAt:    pgtype.Timestamptz{Time: session.CreatedAt, Valid: true},
+		ExpiresAt:    pgtype.Timestamptz{Time: session.ExpiresAt, Valid: true},
+		KeepExisting: auth.MaxSessionsPerUser - 1,
 	})
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
@@ -39,17 +38,16 @@ func (store *Store) FindSession(ctx context.Context, tokenHash []byte) (auth.Ses
 		return auth.Session{}, fmt.Errorf("find session: %w", err)
 	}
 	return auth.Session{
-		User:              userFromColumns(row.AppUser.ID, row.AppUser.TelegramID, row.AppUser.Username, row.AppUser.DisplayName),
-		IdleExpiresAt:     row.IdleExpiresAt.Time,
-		AbsoluteExpiresAt: row.AbsoluteExpiresAt.Time,
+		User:      userFromColumns(row.AppUser.ID, row.AppUser.TelegramID, row.AppUser.Username, row.AppUser.DisplayName),
+		ExpiresAt: row.ExpiresAt.Time,
 	}, nil
 }
 
-func (store *Store) ExtendSession(ctx context.Context, tokenHash []byte, idleExpiresAt time.Time, minimumExtension time.Duration) error {
+func (store *Store) ExtendSession(ctx context.Context, tokenHash []byte, expiresAt time.Time, minimumExtension time.Duration) error {
 	if err := store.queries.ExtendSession(ctx, generated.ExtendSessionParams{
-		TokenHash:     tokenHash,
-		IdleExpiresAt: pgtype.Timestamptz{Time: idleExpiresAt, Valid: true},
-		ExtendBefore:  pgtype.Timestamptz{Time: idleExpiresAt.Add(-minimumExtension), Valid: true},
+		TokenHash:    tokenHash,
+		ExpiresAt:    pgtype.Timestamptz{Time: expiresAt, Valid: true},
+		ExtendBefore: pgtype.Timestamptz{Time: expiresAt.Add(-minimumExtension), Valid: true},
 	}); err != nil {
 		return fmt.Errorf("extend session: %w", err)
 	}

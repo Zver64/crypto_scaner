@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.0.0](https://github.com/Zver64/crypto_scaner/compare/v9.7.0...v10.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* SESSION_IDLE_TTL and SESSION_ABSOLUTE_TTL are replaced by SESSION_TTL; the sessions table loses absolute_expires_at, and idle_expires_at becomes expires_at.
+
+### Features
+
+* keep sessions alive while they are used ([4d1cc0e](https://github.com/Zver64/crypto_scaner/commit/4d1cc0e1d21e15ee85237cce56ede9dd457d984d))
+
 ## [9.7.0](https://github.com/Zver64/crypto_scaner/compare/v9.6.0...v9.7.0) (2026-12-15)
 
 

@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ func TestVerifySchemaRejectsAnUninitializedDatabaseWithOperatorGuidance(t *testi
 }
 
 func TestVerifySchemaRejectsAnOutdatedDatabase(t *testing.T) {
+	latest := latestMigrationVersion(t)
 	queries := &querySequence{rows: []*stubRow{
 		{values: []any{true}},
 		{values: []any{int64(0), false}},
@@ -30,7 +32,7 @@ func TestVerifySchemaRejectsAnOutdatedDatabase(t *testing.T) {
 
 	err := postgres.VerifySchema(context.Background(), queries, "postgres://localhost/test")
 
-	if err == nil || !strings.Contains(err.Error(), "version 0") || !strings.Contains(err.Error(), "version 39") {
+	if err == nil || !strings.Contains(err.Error(), "version 0") || !strings.Contains(err.Error(), fmt.Sprintf("version %d", latest)) {
 		t.Fatalf("VerifySchema() error = %v, want current and required versions", err)
 	}
 }
@@ -38,7 +40,7 @@ func TestVerifySchemaRejectsAnOutdatedDatabase(t *testing.T) {
 func TestVerifySchemaAcceptsTheCurrentVersion(t *testing.T) {
 	queries := &querySequence{rows: []*stubRow{
 		{values: []any{true}},
-		{values: []any{int64(39), false}},
+		{values: []any{latestMigrationVersion(t), false}},
 	}}
 
 	if err := postgres.VerifySchema(context.Background(), queries, "postgres://localhost/test"); err != nil {

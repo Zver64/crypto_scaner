@@ -1,6 +1,10 @@
 package strategy
 
-import "time"
+import (
+	"time"
+
+	"crypto-scanner/internal/strategy/language"
+)
 
 // TradeState is the trading state of a strategy on one instrument after the
 // last candle it processed. Every buy spends one quote unit at the open of
@@ -99,7 +103,7 @@ type TradeEvent struct {
 // only asked for on a signal that opens a trade. OutOfRange skips entry
 // signals, of signals too, as for a coin outside the market cap range.
 // EntryErr and the errors of Exit and Levels are rule errors that decide
-// their result, such as a *ShiftError, naming the rule.
+// their result, such as a *language.ShiftError, naming the rule.
 type TradeCandle struct {
 	OpenTime               time.Time
 	Open, High, Low, Close float64
@@ -247,8 +251,8 @@ func (state TradeState) levelExit(direction Direction, candle TradeCandle) (floa
 func (entry Entry) positions(trade TradeState, openTime time.Time, close float64) map[string]float64 {
 	price := trade.EntryPrice()
 	return map[string]float64{
-		entryPriceVariable: price,
-		pnlVariable:        100 * entry.Direction.gross(price, close),
-		barsHeldVariable:   float64(entry.Interval.CandlesBetween(trade.OpenedAt, openTime)),
+		language.EntryPriceVariable: price,
+		language.PnLVariable:        100 * entry.Direction.gross(price, close),
+		language.BarsHeldVariable:   float64(entry.Interval.CandlesBetween(trade.OpenedAt, openTime)),
 	}
 }

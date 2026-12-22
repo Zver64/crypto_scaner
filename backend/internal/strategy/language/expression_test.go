@@ -1,9 +1,7 @@
-package strategy
+package language
 
 import (
-	"context"
 	"errors"
-	"log/slog"
 	"maps"
 	"math"
 	"slices"
@@ -11,18 +9,23 @@ import (
 	"testing"
 
 	"crypto-scanner/internal/indicator"
+	"crypto-scanner/internal/indicator/candle"
+	"crypto-scanner/internal/indicator/pivot"
+	indicatortalib "crypto-scanner/internal/indicator/talib"
 	"crypto-scanner/internal/market"
 )
 
-func validationTestService(t *testing.T) *Service {
+func testRegistry(t *testing.T) *indicator.Registry {
 	t.Helper()
-	registry := testRegistry(t)
-	indicators := testScannerIndicators(t, registry)
-	service, err := NewService(newBacktestStore(market.IntervalHour, nil), indicators, registry, testDrawers(t, registry), noTracker{}, slog.New(slog.DiscardHandler), 0)
+	modules := indicatortalib.New()
+	rsi := modules[slices.IndexFunc(modules, func(module indicator.Implementation) bool {
+		return module.Describe().Type == indicatortalib.RSIType
+	})]
+	registry, err := indicator.NewRegistry(append(modules, candle.New(), pivot.New(), pivot.NewDivergence(rsi))...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return service
+	return registry
 }
 
 func TestCompileListsEveryProblem(t *testing.T) {
@@ -81,7 +84,7 @@ func TestCompileListsEveryProblem(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := Compile(test.source, registry, EntryRule)
 			var invalid *InvalidExpressionError
-			if !errors.As(err, &invalid) || !errors.Is(err, ErrInvalidArgument) {
+			if !errors.As(err, &invalid) {
 				t.Fatalf("Compile() error = %v, want an invalid expression", err)
 			}
 			if !slices.Equal(invalid.Problems, test.problems) {
@@ -494,31 +497,5 @@ func TestValueWhenAndBarsSince(t *testing.T) {
 	canonical, _ := Canonical(`ValueWhen(rsi("1h", 14) > 70, pivot_high("1h", 5, 5), 0) > BarsSince(pivot_low("1h", 5))`, registry)
 	if want := `ValueWhen(rsi("1h") > 70, pivot_high("1h"), 0) > BarsSince(pivot_low("1h"))`; canonical != want {
 		t.Fatalf("Canonical() = %s, want %s", canonical, want)
-	}
-}
-
-// An indicator call the indicator service cannot describe, such as one past
-// the chart limit, is a problem of the expression, not a failed validation.
-func TestValidateListsProblemsOfIndicatorsItCannotDescribe(t *testing.T) {
-	service := validationTestService(t)
-	validation, err := service.Validate(context.Background(), `t3("1h", 1000) > 1 && rsi("1h") > 1`, EntryRule)
-	if err != nil {
-		t.Fatalf("Validate() error = %v", err)
-	}
-	if len(validation.Problems) == 0 || len(validation.Indicators) != 1 || validation.Indicators[0].Selection.Type != "rsi" {
-		t.Fatalf("Validate() = %+v, want problems and only rsi described", validation)
-	}
-}
-
-// Expressions that do not compile make an invalid strategy that lists the
-// problems of every rule, those of other rules than the entry rule naming
-// their rule.
-func TestInvalidExpressionsAreInvalidStrategies(t *testing.T) {
-	service := validationTestService(t)
-	_, err := service.compileEntry(Strategy{Expression: `bar > 1`, ExitExpression: "foo > 1", StopLossExpression: `close("1h")`})
-	var invalid *InvalidError
-	if !errors.Is(err, ErrInvalidArgument) || !errors.As(err, &invalid) || len(invalid.Problems) != 2 ||
-		!strings.HasPrefix(invalid.Problems[0], "unknown name bar") || !strings.HasPrefix(invalid.Problems[1], "exit rule: unknown name foo") {
-		t.Fatalf("compileEntry() error = %v, want the problems of the entry and the exit rule", err)
 	}
 }

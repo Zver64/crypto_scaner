@@ -75,8 +75,6 @@ func (recipient Recipient) favorite(symbol string) bool {
 
 // Values supplies the tracked closed indicator values.
 type Values interface {
-	// Listen receives the changes of each tracker step at once.
-	Listen(func([]closedindicator.Change))
 	// Snapshot returns the value of each subscription and also lists the
 	// targets some subscription has no value for yet.
 	Snapshot([]closedindicator.Subscription) ([]closedindicator.Value, []indicator.Target)
@@ -167,23 +165,24 @@ var loadStatesFailure = failureKey{operation: "load states"}
 // indicators of registry.
 func NewMonitor(store MonitorStore, candles CandleStore, registry *indicator.Registry, values Values, strategies Strategies, sender Sender, coins telegramhtml.Coins, administratorID int64, logger *slog.Logger) *Monitor {
 	logger = logger.With("module", "strategy")
-	monitor := &Monitor{
+	return &Monitor{
 		store: store, candles: candles, registry: registry, values: values, strategies: strategies, sender: sender, coins: coins, administratorID: administratorID,
 		logger: logger, failures: logging.NewFailures[failureKey](logger), now: time.Now, catchUpLimit: catchUpLimit,
 		wake: make(chan struct{}, 1), sends: make(chan message, 256),
 		pending: map[int64]struct{}{}, baselines: map[uuid.UUID]struct{}{}, catchUps: map[uuid.UUID]map[int64]*catchUpRetry{},
 	}
-	// A tracker step, such as that of a synchronization round, is
-	// evaluated as one round, so its alerts of a strategy go together.
-	values.Listen(func(changes []closedindicator.Change) {
-		monitor.mu.Lock()
-		for _, change := range changes {
-			monitor.pending[change.InstrumentID] = struct{}{}
-		}
-		monitor.mu.Unlock()
-		monitor.signal()
-	})
-	return monitor
+}
+
+// ValuesChanged schedules an evaluation of the instruments of one tracker
+// step, such as that of a synchronization round, as one round, so its alerts
+// of a strategy go together. It never blocks.
+func (monitor *Monitor) ValuesChanged(changes []closedindicator.Change) {
+	monitor.mu.Lock()
+	for _, change := range changes {
+		monitor.pending[change.InstrumentID] = struct{}{}
+	}
+	monitor.mu.Unlock()
+	monitor.signal()
 }
 
 // StrategiesChanged schedules a full evaluation and starts the trading states

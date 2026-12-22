@@ -1,4 +1,4 @@
-package strategy
+package language
 
 import (
 	"fmt"
@@ -42,10 +42,10 @@ func (c call) variable() Variable {
 	return Variable{Name: c.spelling, Target: c.target, Output: c.output}
 }
 
-// indicatorFunction names the function that reads output of an indicator
+// IndicatorFunction names the function that reads output of an indicator
 // of indicatorType with outputs outputs: the type, or for an indicator with
 // several outputs the type and the output, such as bbands_upperband.
-func indicatorFunction(indicatorType indicator.Type, outputs int, output string) string {
+func IndicatorFunction(indicatorType indicator.Type, outputs int, output string) string {
 	if outputs > 1 {
 		return string(indicatorType) + "_" + output
 	}
@@ -57,7 +57,7 @@ func indicatorFunction(indicatorType indicator.Type, outputs int, output string)
 func outputFunctions(descriptor indicator.Descriptor) []string {
 	names := make([]string, len(descriptor.Outputs))
 	for i, output := range descriptor.Outputs {
-		names[i] = indicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name)
+		names[i] = IndicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name)
 	}
 	return names
 }
@@ -82,7 +82,7 @@ func resolveCandleCall(name string, args []ast.Expr) (call, string) {
 // not resolve.
 func (language *language) resolveCall(descriptor indicator.Descriptor, output indicator.OutputDescriptor, args []ast.Expr) (resolved call, problem string) {
 	registry := language.registry
-	name := indicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name)
+	name := IndicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name)
 	interval, problem := callInterval(name, args)
 	if problem != "" {
 		return call{}, problem
@@ -123,7 +123,7 @@ func (language *language) resolveCall(descriptor indicator.Descriptor, output in
 	if err != nil {
 		return call{}, fmt.Sprintf("%s: %v", name, err)
 	}
-	arguments, err := callArguments(registry, selection, interval)
+	arguments, err := CallArguments(registry, selection, interval)
 	if err != nil {
 		return call{}, fmt.Sprintf("%s: %v", name, err)
 	}
@@ -131,7 +131,7 @@ func (language *language) resolveCall(descriptor indicator.Descriptor, output in
 		language.calls[source].source = true
 	}
 	target := indicator.NewTarget(interval, selection)
-	return call{target: target, spelling: spellCall(name, interval, arguments), output: output.Name}, ""
+	return call{target: target, spelling: SpellCall(name, interval, arguments), output: output.Name}, ""
 }
 
 // callInterval reads the period, the first argument of a call of name.
@@ -222,12 +222,12 @@ func numberValue(arg ast.Expr) (float64, bool) {
 	return 0, false
 }
 
-// callArguments spells the parameters of selection, which must be
+// CallArguments spells the parameters of selection, which must be
 // normalized, as calls on interval write them: in descriptor order up to the
 // last one that differs from its default, candle fields by their name and a
 // nested source as its own canonical call, such as ["20", "volume"],
 // ["20", "2.5"], or ["9", `rsi("1h")`].
-func callArguments(registry *indicator.Registry, selection indicator.Selection, interval market.CandleInterval) ([]string, error) {
+func CallArguments(registry *indicator.Registry, selection indicator.Selection, interval market.CandleInterval) ([]string, error) {
 	descriptor, err := registry.Describe(selection.Type)
 	if err != nil {
 		return nil, err
@@ -253,9 +253,9 @@ func callArguments(registry *indicator.Registry, selection indicator.Selection, 
 	return arguments[:last+1], nil
 }
 
-// spellCall writes the canonical call of the indicator function name, such
+// SpellCall writes the canonical call of the indicator function name, such
 // as bbands_upperband("1h", 20, 2.5).
-func spellCall(name string, interval market.CandleInterval, arguments []string) string {
+func SpellCall(name string, interval market.CandleInterval, arguments []string) string {
 	return name + "(" + strings.Join(append([]string{strconv.Quote(string(interval))}, arguments...), ", ") + ")"
 }
 
@@ -273,11 +273,11 @@ func spellParameter(registry *indicator.Registry, parameter indicator.ParameterD
 			if err != nil {
 				return "", err
 			}
-			arguments, err := callArguments(registry, nested.Selection, interval)
+			arguments, err := CallArguments(registry, nested.Selection, interval)
 			if err != nil {
 				return "", err
 			}
-			return spellCall(indicatorFunction(descriptor.Type, len(descriptor.Outputs), nested.Output), interval, arguments), nil
+			return SpellCall(IndicatorFunction(descriptor.Type, len(descriptor.Outputs), nested.Output), interval, arguments), nil
 		}
 		return choiceName(parameter, number), nil
 	}

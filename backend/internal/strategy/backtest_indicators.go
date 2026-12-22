@@ -12,6 +12,7 @@ import (
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/scannerindicator"
+	"crypto-scanner/internal/strategy/language"
 )
 
 // IndicatorColumn names a current output, not a shifted read or function result.
@@ -38,7 +39,7 @@ type displayedIndicator struct {
 // column names an output of the indicator as expressions read it, such as
 // rsi("1h") or bbands_upperband("1h", 20, 2.5).
 func (item displayedIndicator) column(output string) string {
-	return spellCall(indicatorFunction(item.Selection.Type, len(item.Outputs), output), item.interval, item.arguments)
+	return language.SpellCall(language.IndicatorFunction(item.Selection.Type, len(item.Outputs), output), item.interval, item.arguments)
 }
 
 func (item displayedIndicator) target() indicator.Target {
@@ -55,7 +56,7 @@ func (service *Service) displayedIndicators(entry Entry) ([]displayedIndicator, 
 	var result []displayedIndicator
 	for _, read := range entry.reads {
 		target := read.Variable.Target
-		if read.Symbol != "" || read.Variable.Position || target.Equal(CandleTarget(target.Interval())) {
+		if read.Symbol != "" || read.Variable.Position || target.Equal(language.CandleTarget(target.Interval())) {
 			continue
 		}
 		var err error
@@ -95,7 +96,7 @@ func (service *Service) withDisplayed(items []displayedIndicator, target indicat
 	if err != nil {
 		return nil, fmt.Errorf("describe backtest indicator: %w", err)
 	}
-	arguments, err := callArguments(service.registry, target.Selection(), target.Interval())
+	arguments, err := language.CallArguments(service.registry, target.Selection(), target.Interval())
 	if err != nil {
 		return nil, fmt.Errorf("spell backtest indicator: %w", err)
 	}

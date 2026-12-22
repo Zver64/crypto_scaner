@@ -1,4 +1,6 @@
-package strategy
+// Package language compiles strategy rules: CEL expressions over indicator and
+// candle field calls, such as rsi("1h") > 70.
+package language
 
 import (
 	"cmp"
@@ -88,9 +90,9 @@ type Variable struct {
 
 // Position variable names.
 const (
-	entryPriceVariable = "entry_price"
-	pnlVariable        = "pnl"
-	barsHeldVariable   = "bars_held"
+	EntryPriceVariable = "entry_price"
+	PnLVariable        = "pnl"
+	BarsHeldVariable   = "bars_held"
 )
 
 // PositionVariables are the variables of the open trade that exit
@@ -98,9 +100,9 @@ const (
 // before fees, and the candles since its first buy filled.
 func PositionVariables() []Variable {
 	return []Variable{
-		{Name: entryPriceVariable, Position: true},
-		{Name: pnlVariable, Position: true},
-		{Name: barsHeldVariable, Position: true, Count: true},
+		{Name: EntryPriceVariable, Position: true},
+		{Name: PnLVariable, Position: true},
+		{Name: BarsHeldVariable, Position: true, Count: true},
 	}
 }
 
@@ -318,6 +320,19 @@ func (read Read) label() string {
 	return label
 }
 
+// RuleKind tells what an expression is to a strategy.
+type RuleKind int
+
+const (
+	// EntryRule is the entry rule, a condition.
+	EntryRule RuleKind = iota
+	// ExitRule is the exit rule, a condition that may also read the position
+	// variables.
+	ExitRule
+	// PriceRule is a take profit or stop loss price.
+	PriceRule
+)
+
 // Compile checks source as a rule of kind and prepares it for evaluation.
 // Conditions are comparisons of arithmetic, Abs, Mod, Min, and Max over
 // indicator and candle field calls and numbers, combined with &&, ||, and !;
@@ -500,7 +515,7 @@ func (language *language) options() []cel.EnvOption {
 			}))
 		}
 		for _, output := range descriptor.Outputs {
-			name := indicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name)
+			name := IndicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name)
 			macros = append(macros, parser.NewGlobalVarArgMacro(name, language.callMacro(name, func(args []ast.Expr) (call, string) {
 				return language.resolveCall(descriptor, output, args)
 			})))
@@ -597,7 +612,7 @@ func planPrevs(env *cel.Env, checked *ast.AST) (map[string]calculatedPrev, error
 }
 
 // InvalidExpressionError lists the problems of an expression that does not
-// compile. It matches ErrInvalidArgument.
+// compile.
 type InvalidExpressionError struct {
 	Problems []string
 }
@@ -607,10 +622,8 @@ func invalidExpression(problems ...string) *InvalidExpressionError {
 }
 
 func (err *InvalidExpressionError) Error() string {
-	return ErrInvalidArgument.Error() + ": " + strings.Join(err.Problems, "; ")
+	return "invalid expression: " + strings.Join(err.Problems, "; ")
 }
-
-func (err *InvalidExpressionError) Is(target error) bool { return target == ErrInvalidArgument }
 
 // issueMessages lists CEL issues by their line and column, without the
 // drawing of the source with a caret.

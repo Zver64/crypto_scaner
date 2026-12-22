@@ -267,8 +267,6 @@ func (monitorStore) DeleteStrategyStates(context.Context, uuid.UUID, []int64) er
 
 type noValues struct{}
 
-func (noValues) Listen(func([]closedindicator.Change)) {}
-
 func (noValues) Snapshot(subscriptions []closedindicator.Subscription) ([]closedindicator.Value, []indicator.Target) {
 	return make([]closedindicator.Value, len(subscriptions)), nil
 }
@@ -307,8 +305,6 @@ func (store *savingStore) SaveStrategyStates(_ context.Context, _ uuid.UUID, _ i
 
 // closingValues reports every value fresh, each output 2.
 type closingValues struct{}
-
-func (closingValues) Listen(func([]closedindicator.Change)) {}
 
 func (closingValues) Snapshot(subscriptions []closedindicator.Subscription) ([]closedindicator.Value, []indicator.Target) {
 	values := make([]closedindicator.Value, len(subscriptions))
@@ -579,8 +575,6 @@ type storedValues struct {
 	registry *indicator.Registry
 	store    *backtestStore
 }
-
-func (storedValues) Listen(func([]closedindicator.Change)) {}
 
 func (values storedValues) Snapshot(subscriptions []closedindicator.Subscription) ([]closedindicator.Value, []indicator.Target) {
 	result := make([]closedindicator.Value, len(subscriptions))

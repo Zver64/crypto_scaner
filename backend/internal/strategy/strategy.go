@@ -24,6 +24,7 @@ import (
 	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/platform/numeric"
 	"crypto-scanner/internal/scannerindicator"
+	"crypto-scanner/internal/strategy/language"
 
 	"github.com/google/uuid"
 )
@@ -200,9 +201,9 @@ func (strategy Strategy) trades(other Strategy) bool {
 // source.
 type Entry struct {
 	Strategy
-	Compiled             *Expression
-	Exit                 *Expression
-	TakeProfit, StopLoss *Expression
+	Compiled             *language.Expression
+	Exit                 *language.Expression
+	TakeProfit, StopLoss *language.Expression
 	// Interval is the finest interval the expressions read, whose candles
 	// the strategy trades on.
 	Interval market.CandleInterval
@@ -210,7 +211,7 @@ type Entry struct {
 	Problem string
 	// reads lists what the expressions read, each read once, and symbols
 	// the other instruments they read through of, ascending.
-	reads   []Read
+	reads   []language.Read
 	symbols []string
 	// favorites are the symbols of the administrator's favorites,
 	// ascending, whose active coins a strategy of CoinsFavorites evaluates;
@@ -361,28 +362,15 @@ func (service *Service) Listen(listener func(baselines []uuid.UUID)) {
 	service.mu.Unlock()
 }
 
-// RuleKind tells what an expression is to a strategy.
-type RuleKind int
-
-const (
-	// EntryRule is the entry rule, a condition.
-	EntryRule RuleKind = iota
-	// ExitRule is the exit rule, a condition that may also read the position
-	// variables.
-	ExitRule
-	// PriceRule is a take profit or stop loss price.
-	PriceRule
-)
-
 // compile compiles source as a rule of kind and checks that the synchronized
 // history covers its deepest reads, so a strategy never waits for values that
 // cannot exist.
-func (service *Service) compile(source string, kind RuleKind) (*Expression, error) {
-	compiled, err := Compile(source, service.registry, kind)
+func (service *Service) compile(source string, kind language.RuleKind) (*language.Expression, error) {
+	compiled, err := language.Compile(source, service.registry, kind)
 	if err != nil {
 		return nil, err
 	}
-	deepest := map[string]Read{}
+	deepest := map[string]language.Read{}
 	for _, read := range compiled.Reads() {
 		key := read.Variable.Target.Key()
 		if current, ok := deepest[key]; !ok || read.Shift > current.Shift {
@@ -401,7 +389,7 @@ func (service *Service) compile(source string, kind RuleKind) (*Expression, erro
 		}
 	}
 	if len(problems) > 0 {
-		return nil, invalidExpression(problems...)
+		return nil, &language.InvalidExpressionError{Problems: problems}
 	}
 	return compiled, nil
 }
@@ -441,7 +429,7 @@ type IndicatorCall struct {
 // indicatorCall spells the arguments of entry, which has no nested source:
 // the call of one names a period, and these arguments fit any.
 func (service *Service) indicatorCall(entry scannerindicator.Entry) (IndicatorCall, error) {
-	arguments, err := callArguments(service.registry, entry.Selection, "")
+	arguments, err := language.CallArguments(service.registry, entry.Selection, "")
 	if err != nil {
 		return IndicatorCall{}, err
 	}
@@ -457,7 +445,7 @@ type Catalog struct {
 	IndicatorTypes []indicator.Descriptor
 	CandleFields   []string
 	Intervals      []market.CandleInterval
-	Positions      []Variable
+	Positions      []language.Variable
 }
 
 // Catalog lists what expressions can read; indicators that are not
@@ -465,7 +453,7 @@ type Catalog struct {
 func (service *Service) Catalog() (Catalog, error) {
 	catalog := Catalog{
 		IndicatorTypes: service.registry.Descriptors(), CandleFields: slices.Clone(indicator.CandleFields),
-		Intervals: market.CandleIntervals(), Positions: PositionVariables(),
+		Intervals: market.CandleIntervals(), Positions: language.PositionVariables(),
 	}
 	for _, entry := range service.indicators.List() {
 		call, err := service.indicatorCall(entry)
@@ -495,8 +483,8 @@ type Validation struct {
 // are not active. It respells the expression canonically and lists the
 // indicators it calls that the indicator service describes, whatever its
 // problems.
-func (service *Service) Validate(ctx context.Context, expression string, kind RuleKind) (Validation, error) {
-	canonical, targets := Canonical(expression, service.registry)
+func (service *Service) Validate(ctx context.Context, expression string, kind language.RuleKind) (Validation, error) {
+	canonical, targets := language.Canonical(expression, service.registry)
 	validation := Validation{Problems: []string{}, Expression: canonical, Indicators: []IndicatorCall{}}
 	for _, target := range targets {
 		if indicator.NestedSource(target.Selection()) || slices.ContainsFunc(validation.Indicators, func(call IndicatorCall) bool { return call.HasSelection(target.Selection()) }) {
@@ -515,7 +503,7 @@ func (service *Service) Validate(ctx context.Context, expression string, kind Ru
 		validation.Indicators = append(validation.Indicators, call)
 	}
 	compiled, err := service.compile(expression, kind)
-	var invalid *InvalidExpressionError
+	var invalid *language.InvalidExpressionError
 	if errors.As(err, &invalid) {
 		validation.Problems = invalid.Problems
 		return validation, nil
@@ -535,12 +523,12 @@ func (service *Service) Validate(ctx context.Context, expression string, kind Ru
 func (service *Service) compileEntry(item Strategy) (Entry, error) {
 	entry := Entry{Strategy: item}
 	var problems []string
-	compile := func(source, name string, kind RuleKind) (*Expression, error) {
-		if source == "" && kind != EntryRule {
+	compile := func(source, name string, kind language.RuleKind) (*language.Expression, error) {
+		if source == "" && kind != language.EntryRule {
 			return nil, nil
 		}
 		expression, err := service.compile(source, kind)
-		var invalid *InvalidExpressionError
+		var invalid *language.InvalidExpressionError
 		if !errors.As(err, &invalid) {
 			return expression, err
 		}
@@ -552,17 +540,17 @@ func (service *Service) compileEntry(item Strategy) (Entry, error) {
 		}
 		return nil, nil
 	}
-	compiled, err := compile(item.Expression, "", EntryRule)
+	compiled, err := compile(item.Expression, "", language.EntryRule)
 	if err != nil {
 		return entry, err
 	}
-	if entry.Exit, err = compile(item.ExitExpression, "exit rule", ExitRule); err != nil {
+	if entry.Exit, err = compile(item.ExitExpression, "exit rule", language.ExitRule); err != nil {
 		return entry, err
 	}
-	if entry.TakeProfit, err = compile(item.TakeProfitExpression, "take profit", PriceRule); err != nil {
+	if entry.TakeProfit, err = compile(item.TakeProfitExpression, "take profit", language.PriceRule); err != nil {
 		return entry, err
 	}
-	if entry.StopLoss, err = compile(item.StopLossExpression, "stop loss", PriceRule); err != nil {
+	if entry.StopLoss, err = compile(item.StopLossExpression, "stop loss", language.PriceRule); err != nil {
 		return entry, err
 	}
 	if len(problems) > 0 {
@@ -578,7 +566,7 @@ func (service *Service) compileEntry(item Strategy) (Entry, error) {
 	slices.Sort(entry.symbols)
 	// The entry rule reads at least one interval.
 	for _, interval := range market.CandleIntervals() {
-		if slices.ContainsFunc(entry.reads, func(read Read) bool { return read.Variable.Target.Interval() == interval }) {
+		if slices.ContainsFunc(entry.reads, func(read language.Read) bool { return read.Variable.Target.Interval() == interval }) {
 			entry.Interval = interval
 			break
 		}
@@ -588,7 +576,7 @@ func (service *Service) compileEntry(item Strategy) (Entry, error) {
 
 // mergeReads lists what the entry rule and the other expressions, which may
 // be nil, read, each read once.
-func mergeReads(compiled *Expression, others ...*Expression) []Read {
+func mergeReads(compiled *language.Expression, others ...*language.Expression) []language.Read {
 	reads := compiled.Reads()
 	type key struct {
 		name, symbol string

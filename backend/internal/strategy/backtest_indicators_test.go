@@ -14,6 +14,7 @@ import (
 	"crypto-scanner/internal/indicator/pivot"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/scannerindicator"
+	"crypto-scanner/internal/strategy/language"
 )
 
 func snapshotTestService(t *testing.T, store *backtestStore) *Service {
@@ -237,7 +238,7 @@ func TestBacktestDependenciesIncludeExitAndPriceRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, read := range entry.reads {
-		if read.Variable.Target.Equal(CandleTarget(read.Variable.Target.Interval())) {
+		if read.Variable.Target.Equal(language.CandleTarget(read.Variable.Target.Interval())) {
 			continue
 		}
 		if !slices.ContainsFunc(items, func(item displayedIndicator) bool { return item.target().Equal(read.Variable.Target) }) {

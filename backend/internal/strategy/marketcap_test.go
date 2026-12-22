@@ -5,6 +5,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"crypto-scanner/internal/strategy/language"
 )
 
 func TestMarketCapRange(t *testing.T) {
@@ -58,7 +60,7 @@ func TestMarketCapRange(t *testing.T) {
 
 func TestSummaryTextNamesTheMarketCapRange(t *testing.T) {
 	minimum := 50e6
-	entry := Entry{Strategy: Strategy{Name: "Small caps", Expression: `close("1h") > 1`, MarketCap: MarketCapRange{MinUSD: &minimum}}, Compiled: &Expression{}}
+	entry := Entry{Strategy: Strategy{Name: "Small caps", Expression: `close("1h") > 1`, MarketCap: MarketCapRange{MinUSD: &minimum}}, Compiled: &language.Expression{}}
 	if got := summaryText(entry, nil, snapshot{}, coinRanges{}, testCoins, noFavorites); len(got) != 1 || !strings.Contains(got[0], " · market cap ≥ $50M\n") {
 		t.Fatalf("summaryText() = %q", got)
 	}

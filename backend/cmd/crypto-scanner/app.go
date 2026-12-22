@@ -166,6 +166,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	// Strategy changes before the monitor existed are covered by its first
 	// evaluation.
 	strategies.Listen(strategyMonitor.StrategiesChanged)
+	closedIndicators.Listen(strategyMonitor.ValuesChanged)
 	syncStore.OnCandlesChanged(func(candles []market.Candle) {
 		liveService.HistoryChanged(candles)
 		closedIndicators.HistoryChanged(candles)

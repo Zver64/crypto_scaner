@@ -22,6 +22,7 @@ import (
 	indicatortalib "crypto-scanner/internal/indicator/talib"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/scannerindicator"
+	"crypto-scanner/internal/strategy/language"
 
 	"github.com/google/uuid"
 )
@@ -57,7 +58,7 @@ func TestBacktestSkipsCandlesBeforeTheWarmUpOfAPrunedHistory(t *testing.T) {
 	}
 	service := newBacktestService(t, newBacktestStore(market.IntervalHour, hourly), Strategy{ID: testID(1), Name: "Close", Expression: `close("1h") > 5`})
 
-	depth, err := closedindicator.Depth(testRegistry(t), CandleTarget(market.IntervalHour), 1)
+	depth, err := closedindicator.Depth(testRegistry(t), language.CandleTarget(market.IntervalHour), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +375,7 @@ func TestBacktestFailsOnAnInvalidPrevShift(t *testing.T) {
 		ID: testID(1), Name: "Hold", Expression: `close("1h") > 5`, ExitExpression: `Prev(close("1h"), bars_held - 2) > 100`,
 	})
 	_, err := service.Backtest(context.Background(), testID(1), "BTCUSDT", time.Time{}, time.Time{}, false)
-	var shift *ShiftError
+	var shift *language.ShiftError
 	want := "invalid strategy: at the candle opening 2026-03-02 02:00 UTC, the exit rule: the Prev shift is -1, not a whole number from 0 to 500"
 	if !errors.Is(err, ErrInvalidArgument) || !errors.As(err, &shift) || err.Error() != want {
 		t.Fatalf("Backtest() error = %v, want %q", err, want)
@@ -444,7 +445,7 @@ func TestBacktestReplayMatchesTrackedValuesAtTheLatestCandle(t *testing.T) {
 	store.candles[market.IntervalHour][2] = other
 	store.candles[market.IntervalDay] = map[int64][]market.Candle{1: daily}
 	instruments := []Instrument{{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}}
-	compiled, err := Compile(`ema("1h", 100) > Prev(ema("1h", 100)) && ema("1d", 3) < close("1d") && Of("ETHUSDT", close("1h")) > 0`, registry, EntryRule)
+	compiled, err := language.Compile(`ema("1h", 100) > Prev(ema("1h", 100)) && ema("1d", 3) < close("1d") && Of("ETHUSDT", close("1h")) > 0`, registry, language.EntryRule)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +495,7 @@ func TestTrackedValuesOfEachStrategyMatchItsBacktest(t *testing.T) {
 	instruments := []Instrument{{ID: 1, Symbol: "BTCUSDT"}}
 	var entries []Entry
 	for index, source := range []string{`ema("1h", 10) > Prev(ema("1h", 10))`, `ema("1h", 10) > Prev(ema("1h", 10), 400)`} {
-		compiled, err := Compile(source, registry, EntryRule)
+		compiled, err := language.Compile(source, registry, language.EntryRule)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -536,7 +537,7 @@ func TestTrackedValuesReadThroughOfMatchTheBacktestOfEachCoin(t *testing.T) {
 	store := newBacktestStore(market.IntervalHour, btc)
 	store.candles[market.IntervalHour][2] = eth
 	instruments := []Instrument{{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}}
-	compiled, err := Compile(`ema("1h", 10) > Prev(ema("1h", 10), 400) && Of("BTCUSDT", ema("1h", 10)) > 0`, registry, EntryRule)
+	compiled, err := language.Compile(`ema("1h", 10) > Prev(ema("1h", 10), 400) && Of("BTCUSDT", ema("1h", 10)) > 0`, registry, language.EntryRule)
 	if err != nil {
 		t.Fatal(err)
 	}

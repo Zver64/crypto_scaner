@@ -10,6 +10,7 @@ import (
 	"crypto-scanner/internal/chart"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/strategy"
+	"crypto-scanner/internal/strategy/language"
 
 	"github.com/google/uuid"
 )
@@ -20,7 +21,7 @@ type Strategies interface {
 	Get(uuid.UUID) (strategy.Entry, error)
 	// Catalog lists what expressions read.
 	Catalog() (strategy.Catalog, error)
-	Validate(ctx context.Context, expression string, kind strategy.RuleKind) (strategy.Validation, error)
+	Validate(ctx context.Context, expression string, kind language.RuleKind) (strategy.Validation, error)
 	Create(context.Context, strategy.Strategy) (strategy.Entry, error)
 	Update(context.Context, strategy.Strategy) (strategy.Entry, error)
 	SetEnabled(ctx context.Context, id uuid.UUID, enabled bool) (strategy.Entry, error)
@@ -63,13 +64,13 @@ func indicatorCallDTOs(calls []strategy.IndicatorCall) []StrategyIndicatorCall {
 }
 
 func (api *api) ValidateStrategy(ctx context.Context, request ValidateStrategyRequestObject) (ValidateStrategyResponseObject, error) {
-	kind := strategy.EntryRule
+	kind := language.EntryRule
 	if request.Body.Kind != nil {
 		switch *request.Body.Kind {
 		case StrategyValidationInputKindExit:
-			kind = strategy.ExitRule
+			kind = language.ExitRule
 		case StrategyValidationInputKindPrice:
-			kind = strategy.PriceRule
+			kind = language.PriceRule
 		}
 	}
 	validation, err := api.Strategies.Validate(ctx, request.Body.Expression, kind)

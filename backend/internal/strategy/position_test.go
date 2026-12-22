@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"crypto-scanner/internal/market"
+	"crypto-scanner/internal/strategy/language"
 )
 
 // A candle waits for every rule it needs, and the trade starts at the candle
 // its first buy fills at, even when that is not the candle after the signal.
 func TestStepWaitsForEveryRuleAndStartsTheTradeAtTheFill(t *testing.T) {
-	entry := Entry{Strategy: Strategy{ExitExpression: "x"}, Exit: &Expression{}, Interval: market.IntervalHour}
+	entry := Entry{Strategy: Strategy{ExitExpression: "x"}, Exit: &language.Expression{}, Interval: market.IntervalHour}
 	exit := func(result, known bool) func(map[string]float64) (bool, bool, error) {
 		return func(map[string]float64) (bool, bool, error) { return result, known, nil }
 	}
@@ -43,7 +44,7 @@ func TestStepWaitsForEveryRuleAndStartsTheTradeAtTheFill(t *testing.T) {
 // the exit signal, so while its sell is pending a candle needs only the
 // entry, and a new signal on the candle the sell fills at comes after it.
 func TestStepReportsFills(t *testing.T) {
-	entry := Entry{Strategy: Strategy{ExitExpression: "x"}, Exit: &Expression{}, Interval: market.IntervalHour}
+	entry := Entry{Strategy: Strategy{ExitExpression: "x"}, Exit: &language.Expression{}, Interval: market.IntervalHour}
 	exit := func(result, known bool) func(map[string]float64) (bool, bool, error) {
 		return func(map[string]float64) (bool, bool, error) { return result, known, nil }
 	}
@@ -78,7 +79,7 @@ func TestStepReportsFills(t *testing.T) {
 // A signal waits for unknown levels, skips levels on the wrong side of the
 // close, and otherwise fixes them in the trade it opens.
 func TestStepFixesTheLevelsOfTheTradeItOpens(t *testing.T) {
-	entry := Entry{TakeProfit: &Expression{}, StopLoss: &Expression{}, Interval: market.IntervalHour}
+	entry := Entry{TakeProfit: &language.Expression{}, StopLoss: &language.Expression{}, Interval: market.IntervalHour}
 	idle := TradeState{OpenTime: backtestHour(0)}
 	for _, test := range []struct {
 		name                 string
@@ -112,7 +113,7 @@ func TestStepFixesTheLevelsOfTheTradeItOpens(t *testing.T) {
 // first, and at the take profit when the price falls to it, and gains as the
 // price falls.
 func TestStepTradesShort(t *testing.T) {
-	entry := Entry{Strategy: Strategy{Direction: DirectionShort}, TakeProfit: &Expression{}, StopLoss: &Expression{}, Interval: market.IntervalHour}
+	entry := Entry{Strategy: Strategy{Direction: DirectionShort}, TakeProfit: &language.Expression{}, StopLoss: &language.Expression{}, Interval: market.IntervalHour}
 	for _, test := range []struct {
 		takeProfit, stopLoss float64
 		kind                 TradeEventKind
@@ -146,7 +147,7 @@ func TestStepTradesShort(t *testing.T) {
 			}
 		})
 	}
-	if pnl := entry.positions(trade, backtestHour(2), 9)[pnlVariable]; math.Abs(pnl-10) > 1e-9 {
+	if pnl := entry.positions(trade, backtestHour(2), 9)[language.PnLVariable]; math.Abs(pnl-10) > 1e-9 {
 		t.Fatalf("pnl %v", pnl)
 	}
 }
@@ -174,7 +175,7 @@ func TestStepSkipsSignalsOutOfRange(t *testing.T) {
 		}
 	}
 
-	exiting := Entry{StopLoss: &Expression{}, Interval: market.IntervalHour}
+	exiting := Entry{StopLoss: &language.Expression{}, Interval: market.IntervalHour}
 	trade := TradeState{OpenTime: backtestHour(1), Entry: true, Buys: 1, Filled: 1, Quantity: 0.1, OpenedAt: backtestHour(1), StopLoss: 9}
 	candle := flatCandle(2, 8, false, true, nil)
 	candle.OutOfRange = true

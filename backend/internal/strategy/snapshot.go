@@ -6,6 +6,7 @@ import (
 
 	"crypto-scanner/internal/closedindicator"
 	"crypto-scanner/internal/indicator"
+	"crypto-scanner/internal/strategy/language"
 
 	"github.com/google/uuid"
 )
@@ -22,14 +23,14 @@ type snapshot struct {
 
 // match evaluates expression, a rule of entry, over the fresh values of one
 // instrument, the instruments it reads through of, and positions.
-func (current snapshot) match(expression *Expression, entry Entry, instrumentID int64, positions map[string]float64) (bool, bool, error) {
+func (current snapshot) match(expression *language.Expression, entry Entry, instrumentID int64, positions map[string]float64) (bool, bool, error) {
 	return expression.Evaluate(current.resolver(entry, instrumentID, positions))
 }
 
 // resolver reads the values of entry on the evaluated instrument, and the
 // position variables from positions.
-func (current snapshot) resolver(entry Entry, instrumentID int64, positions map[string]float64) func(Read) (float64, bool) {
-	return func(read Read) (float64, bool) {
+func (current snapshot) resolver(entry Entry, instrumentID int64, positions map[string]float64) func(language.Read) (float64, bool) {
+	return func(read language.Read) (float64, bool) {
 		if read.Variable.Position {
 			value, ok := positions[read.Variable.Name]
 			return value, ok
@@ -96,7 +97,7 @@ func (current snapshot) advance(entry Entry, instrumentID int64, state TradeStat
 // candle returns the latest closed candle of the interval of entry on one
 // instrument, when it is fresh.
 func (current snapshot) candle(entry Entry, instrumentID int64) (closedindicator.Value, bool) {
-	position, ok := current.reads.position(entry.ID, instrumentID, instrumentID, CandleTarget(entry.Interval).Key())
+	position, ok := current.reads.position(entry.ID, instrumentID, instrumentID, language.CandleTarget(entry.Interval).Key())
 	if !ok || !current.values[position].OpenTime.Equal(entry.Interval.LastClosedOpenTime(current.now)) {
 		return closedindicator.Value{}, false
 	}
@@ -120,7 +121,7 @@ func (current snapshot) closePrice(entry Entry, instrumentID int64) (float64, bo
 
 // price evaluates the price expression, which may be nil for a price the
 // strategy lacks, 0 and known then, on the evaluated instrument.
-func (current snapshot) price(expression *Expression, entry Entry, instrumentID int64) (float64, bool, error) {
+func (current snapshot) price(expression *language.Expression, entry Entry, instrumentID int64) (float64, bool, error) {
 	if expression == nil {
 		return 0, true, nil
 	}
@@ -130,7 +131,7 @@ func (current snapshot) price(expression *Expression, entry Entry, instrumentID 
 // output returns the fresh output read reads of the evaluated instrument or
 // of the instrument read names. Values whose latest candle is older are stale
 // and left out.
-func (current snapshot) output(entry Entry, read Read, evaluated int64) (closedindicator.Output, bool) {
+func (current snapshot) output(entry Entry, read language.Read, evaluated int64) (closedindicator.Output, bool) {
 	instrumentID := evaluated
 	if read.Symbol != "" {
 		var ok bool
@@ -210,7 +211,7 @@ func readsOf(strategies []Entry, evaluated func(Entry, []Instrument) []Instrumen
 		result.keys[entry.ID] = keys
 		positions := map[slot]int{}
 		// The candles of the interval of entry price its trades.
-		candles := CandleTarget(entry.Interval)
+		candles := language.CandleTarget(entry.Interval)
 		for _, instrument := range evaluated(entry, active) {
 			// order keeps the pairs in the order first read, so the
 			// subscriptions are deterministic.
@@ -254,7 +255,7 @@ func readsOf(strategies []Entry, evaluated func(Entry, []Instrument) []Instrumen
 
 // readsAny reports whether entry reads any of targets.
 func readsAny(entry Entry, targets []indicator.Target) bool {
-	return slices.ContainsFunc(entry.reads, func(read Read) bool {
+	return slices.ContainsFunc(entry.reads, func(read language.Read) bool {
 		return slices.ContainsFunc(targets, read.Variable.Target.Equal)
 	})
 }

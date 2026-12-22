@@ -1,4 +1,4 @@
-package strategy
+package language
 
 import (
 	"testing"
@@ -38,7 +38,7 @@ func TestFunctionNamesAreUnique(t *testing.T) {
 			add(string(descriptor.Type), "indicator "+string(descriptor.Type))
 		}
 		for _, output := range descriptor.Outputs {
-			add(indicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name), "output "+output.Name+" of "+string(descriptor.Type))
+			add(IndicatorFunction(descriptor.Type, len(descriptor.Outputs), output.Name), "output "+output.Name+" of "+string(descriptor.Type))
 		}
 	}
 }

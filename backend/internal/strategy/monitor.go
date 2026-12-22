@@ -85,7 +85,7 @@ type Values interface {
 // return the changed strategy. DisableAtRevision
 // disables a strategy that a rule error halts, only while it still has the
 // revision that failed, and reports whether it did. ReloadFavorites rereads
-// the administrator's favorites when their last read failed.
+// the administrator's favorites after they changed.
 type Strategies interface {
 	Plan() Plan
 	DisableAtRevision(ctx context.Context, id uuid.UUID, revision int64) (bool, error)
@@ -280,7 +280,7 @@ func (monitor *Monitor) Run(ctx context.Context) error {
 }
 
 // round reloads the stored states when they may differ and the favorites
-// when their last read failed, and evaluates the pending work, with the
+// after they changed, and evaluates the pending work, with the
 // favorites last read when they cannot be reloaded.
 func (monitor *Monitor) round(ctx context.Context, state map[uuid.UUID]map[int64]TradeState) {
 	// Stale favorites do not hold up the round; its failure, which the

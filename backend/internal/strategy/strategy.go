@@ -314,8 +314,8 @@ type Service struct {
 	// favorites are the symbols of the administrator's favorites, as last
 	// read, ascending.
 	favorites []string
-	// favoritesStale reports that the latest read of favorites failed, so
-	// they may miss a committed change; it changes only under writes.
+	// favoritesStale reports that favorites may miss a committed change, so
+	// ReloadFavorites rereads them.
 	favoritesStale atomic.Bool
 	// favoritesFailure logs the recovery of reads of favorites after a failure.
 	favoritesFailure *logging.Failure
@@ -638,55 +638,41 @@ func (service *Service) Load(ctx context.Context) error {
 	return nil
 }
 
-// FavoritesChanged rereads the administrator's favorites after the favorites
-// of the user userID changed, so signals of CoinsFavorites evaluate them from
-// now on; other users' favorites play no part. A failed read is not retried
-// here: it marks the favorites stale and wakes the monitor, whose rounds
-// retry ReloadFavorites, so the committed change is not lost.
-func (service *Service) FavoritesChanged(ctx context.Context, userID int64) {
+// FavoritesChanged marks the administrator's favorites stale after the
+// favorites of the user userID changed, and wakes the monitor, whose next
+// round rereads them; other users' favorites play no part. It never blocks.
+func (service *Service) FavoritesChanged(userID int64) {
 	if userID != service.administratorUserID {
 		return
 	}
-	service.writes.Lock()
-	defer service.writes.Unlock()
-	// Read under writes, so the read after the latest change applies last,
-	// and to the end even when the request that changed them ends.
-	if err := service.readFavorites(context.WithoutCancel(ctx)); err != nil {
-		service.favoritesStale.Store(true)
-		service.mu.RLock()
-		listener := service.listener
-		service.mu.RUnlock()
-		if listener != nil {
-			listener(nil)
-		}
+	service.favoritesStale.Store(true)
+	service.mu.RLock()
+	listener := service.listener
+	service.mu.RUnlock()
+	if listener != nil {
+		listener(nil)
 	}
 }
 
-// ReloadFavorites rereads the administrator's favorites when the last read
-// failed, and does nothing otherwise. A failed read is logged here.
+// ReloadFavorites rereads the administrator's favorites after a change, so
+// signals of CoinsFavorites evaluate them from now on, and does nothing
+// otherwise. A failed read is logged here and leaves them stale for the next
+// call. Only the monitor calls it, one call at a time.
 func (service *Service) ReloadFavorites(ctx context.Context) error {
-	if !service.favoritesStale.Load() {
+	// Cleared before the read, so a change during it is read again.
+	if !service.favoritesStale.Swap(false) {
 		return nil
 	}
 	service.writes.Lock()
 	defer service.writes.Unlock()
-	if !service.favoritesStale.Load() {
-		return nil
-	}
-	return service.readFavorites(ctx)
-}
-
-// readFavorites logs a failed read and the recovery after it.
-// It must be called with writes held.
-func (service *Service) readFavorites(ctx context.Context) error {
 	favorites, err := service.store.ListStrategyFavorites(ctx, service.administratorUserID)
 	if err != nil {
+		service.favoritesStale.Store(true)
 		err = fmt.Errorf("load favorites: %w", err)
 		service.favoritesFailure.Error(ctx, "load favorites failed", "error", err)
 		return err
 	}
 	service.favoritesFailure.Recover(ctx, "load favorites recovered")
-	service.favoritesStale.Store(false)
 	service.mu.Lock()
 	unchanged := slices.Equal(service.favorites, favorites)
 	service.favorites = favorites

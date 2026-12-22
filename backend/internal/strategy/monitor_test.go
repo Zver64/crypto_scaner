@@ -390,11 +390,17 @@ func TestServiceSubscribesTheTrackerToWhatItsStrategiesRead(t *testing.T) {
 	}
 	store.favorites = []string{"BTCUSDT"}
 	// Only the administrator's favorites, user 0 here, count.
-	service.FavoritesChanged(context.Background(), 5)
+	service.FavoritesChanged(5)
+	if err := service.ReloadFavorites(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if got := tracker.subscribed(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("after another user's favorites change = %v, want %v", got, want)
 	}
-	service.FavoritesChanged(context.Background(), 0)
+	service.FavoritesChanged(0)
+	if err := service.ReloadFavorites(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	want[market.IntervalWeek] = []int64{1}
 	if got := tracker.subscribed(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("after a favorites change = %v, want %v", got, want)
@@ -439,7 +445,7 @@ func TestFailedFavoritesReadIsReloadedLater(t *testing.T) {
 	service.store = failing
 	store.favorites = []string{"BTCUSDT"}
 
-	service.FavoritesChanged(context.Background(), 0)
+	service.FavoritesChanged(0)
 	if err := service.ReloadFavorites(context.Background()); err == nil {
 		t.Fatal("ReloadFavorites succeeded while the store fails")
 	}

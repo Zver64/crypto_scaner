@@ -184,9 +184,9 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	userService.OnChanged(alertMonitor.Changed)
 	// Favorites change the monitored instruments, and the administrator's
 	// those signals of the favorites evaluate.
-	favoritesChanged := func(ctx context.Context, userID int64) {
+	favoritesChanged := func(userID int64) {
 		alertMonitor.Changed()
-		strategies.FavoritesChanged(ctx, userID)
+		strategies.FavoritesChanged(userID)
 	}
 	favoriteService.OnChanged(favoritesChanged)
 	alertService.OnFavoritesChanged(favoritesChanged)

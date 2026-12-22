@@ -34,7 +34,7 @@ type Store interface {
 
 type Service struct {
 	store   Store
-	changed atomic.Pointer[func(ctx context.Context, userID int64)]
+	changed atomic.Pointer[func(userID int64)]
 }
 
 func New(store Store) (*Service, error) {
@@ -46,13 +46,13 @@ func New(store Store) (*Service, error) {
 
 // OnChanged sets the consumer of favorite changes, replacing any earlier one.
 // It runs after every change of the favorites of the user userID.
-func (s *Service) OnChanged(listener func(ctx context.Context, userID int64)) {
+func (s *Service) OnChanged(listener func(userID int64)) {
 	s.changed.Store(&listener)
 }
 
-func (s *Service) notifyChanged(ctx context.Context, userID int64) {
+func (s *Service) notifyChanged(userID int64) {
 	if listener := s.changed.Load(); listener != nil && *listener != nil {
-		(*listener)(ctx, userID)
+		(*listener)(userID)
 	}
 }
 func (s *Service) List(ctx context.Context, userID int64) ([]Favorite, error) {
@@ -68,7 +68,7 @@ func (s *Service) Add(ctx context.Context, userID int64, symbol string) (Favorit
 	if err != nil {
 		return Favorite{}, fmt.Errorf("add favorite %s of user %d: %w", symbol, userID, err)
 	}
-	s.notifyChanged(ctx, userID)
+	s.notifyChanged(userID)
 	return item, nil
 }
 func (s *Service) Remove(ctx context.Context, userID int64, symbol string, confirm bool) (int, error) {
@@ -76,6 +76,6 @@ func (s *Service) Remove(ctx context.Context, userID int64, symbol string, confi
 	if err != nil {
 		return count, fmt.Errorf("remove favorite %s of user %d: %w", symbol, userID, err)
 	}
-	s.notifyChanged(ctx, userID)
+	s.notifyChanged(userID)
 	return count, nil
 }

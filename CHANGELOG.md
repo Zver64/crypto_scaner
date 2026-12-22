@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.0.1](https://github.com/Zver64/crypto_scaner/compare/v10.0.0...v10.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* remove analysis warnings that were never sent ([e23cd15](https://github.com/Zver64/crypto_scaner/commit/e23cd15d3a361c32aa9ceda9c2d0f147f1f314e4))
+* reread changed favorites only in the strategy monitor ([ace8bb4](https://github.com/Zver64/crypto_scaner/commit/ace8bb4e62053734ab0fc6ea51bfa29dfee9288f))
+* retry Telegram notifications after transient failures ([c3c3017](https://github.com/Zver64/crypto_scaner/commit/c3c3017be37e601be6c129db82470cf25138da38))
+* start while Telegram is unreachable ([78bd3eb](https://github.com/Zver64/crypto_scaner/commit/78bd3eb00f3875359dd05de8db2a9bfe8d354c55))
+
 ## [10.0.0](https://github.com/Zver64/crypto_scaner/compare/v9.7.0...v10.0.0) (2026-12-19)
 
 

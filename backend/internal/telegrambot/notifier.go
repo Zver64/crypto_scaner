@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"crypto-scanner/internal/auth"
@@ -19,8 +20,18 @@ import (
 // retry_after, are not bounded, so a burst is delayed, never dropped.
 const sendTimeout = 10 * time.Second
 
+// sendRetries is how often a notification is sent again after transient
+// failures, waiting sendRetryBase before the first retry and twice as long
+// before each next one, about half a minute in all.
+const (
+	sendRetries   = 5
+	sendRetryBase = time.Second
+)
+
+var errNoAccess = errors.New("recipient no longer has access")
+
 // Notifier sends notifications, written in Telegram HTML, within the bot-wide
-// rate limit, and retries once after a Telegram 429.
+// rate limit, and retries them after transient failures.
 type Notifier struct {
 	bot             *telegram.Bot
 	users           auth.UserStore
@@ -53,19 +64,29 @@ func notification(chatID int64, text string) *telegram.SendMessageParams {
 	return &telegram.SendMessageParams{ChatID: chatID, Text: text, ParseMode: models.ParseModeHTML, LinkPreviewOptions: &models.LinkPreviewOptions{IsDisabled: &disabled}}
 }
 
-// notify sends text to chatID and, when Telegram answers 429, waits its
-// retry_after with the caller's context and tries once more.
+// notify sends text to chatID, and again after transient failures: a Telegram
+// 429 after its retry_after, others after a growing delay. A send that failed
+// without an answer may have arrived, so a retry may repeat the message.
 func (notifier *Notifier) notify(ctx context.Context, chatID int64, text string, recheckAccess bool) error {
-	for retried := false; ; retried = true {
+	for attempt := 0; ; attempt++ {
 		err := notifier.send(ctx, chatID, text, recheckAccess)
-		var tooMany *telegram.TooManyRequestsError
-		if retried || !errors.As(err, &tooMany) {
+		if err == nil || attempt == sendRetries || rejected(err) {
 			return err
 		}
-		if err := backoff.Sleep(ctx, time.Duration(tooMany.RetryAfter)*time.Second); err != nil {
+		delay := backoff.Exponential(sendRetryBase, time.Minute, attempt)
+		if tooMany, ok := errors.AsType[*telegram.TooManyRequestsError](err); ok {
+			delay = time.Duration(tooMany.RetryAfter) * time.Second
+		}
+		if backoff.Sleep(ctx, delay) != nil {
 			return err
 		}
 	}
+}
+
+// rejected reports a failure that sending again cannot fix.
+func rejected(err error) bool {
+	return slices.ContainsFunc([]error{errNoAccess, telegram.ErrorForbidden, telegram.ErrorBadRequest, telegram.ErrorUnauthorized, telegram.ErrorNotFound},
+		func(target error) bool { return errors.Is(err, target) })
 }
 
 // send waits for the bot-wide rate limit with the caller's context, so only
@@ -79,7 +100,7 @@ func (notifier *Notifier) send(ctx context.Context, chatID int64, text string, r
 	defer cancel()
 	if recheckAccess {
 		if _, err := notifier.users.FindByTelegramID(ctx, chatID); errors.Is(err, auth.ErrUserNotFound) {
-			return fmt.Errorf("recipient no longer has access")
+			return errNoAccess
 		} else if err != nil {
 			return fmt.Errorf("look up recipient: %w", err)
 		}

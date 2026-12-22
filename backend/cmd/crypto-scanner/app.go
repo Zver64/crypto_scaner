@@ -123,7 +123,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	}
 
 	userService := users.New(store, cfg.AdminTelegramID)
-	botService, err := telegrambot.New(ctx, cfg.TelegramBotToken, cfg.AdminTelegramID, store, userService, logger, telegrambot.Options{})
+	botService, err := telegrambot.New(cfg.TelegramBotToken, cfg.AdminTelegramID, store, userService, logger, telegrambot.Options{})
 	if err != nil {
 		return app{}, fmt.Errorf("initialize Telegram bot: %w", err)
 	}

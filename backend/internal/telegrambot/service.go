@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"crypto-scanner/internal/auth"
+	"crypto-scanner/internal/platform/backoff"
+	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/telegramhtml"
 
 	telegram "github.com/go-telegram/bot"
@@ -27,9 +29,12 @@ const (
 	callbackConfirm = "confirm"
 	callbackCancel  = "cancel"
 	menuText        = "Add users here. Delete them in the Mini App settings."
-	// getMeTimeout bounds the getMe call that names the bot, the Bot API
-	// client's own default for it.
-	getMeTimeout = 5 * time.Second
+	// getMeTimeout bounds one getMe call that names the bot, the Bot API
+	// client's own default for it; failed calls are retried after
+	// getMeRetryBase, doubling up to getMeRetryLimit.
+	getMeTimeout    = 5 * time.Second
+	getMeRetryBase  = time.Second
+	getMeRetryLimit = time.Minute
 )
 
 // Options makes the bot boundary testable without changing its production
@@ -50,8 +55,9 @@ type Access interface {
 // deliberately in-memory: a restart invalidates every previously rendered
 // button.
 type Service struct {
-	bot             *telegram.Bot
-	coins           telegramhtml.Coins
+	bot *telegram.Bot
+	// username is the bot's, unset until Run learns it.
+	username        atomic.Pointer[string]
 	users           auth.UserStore
 	access          Access
 	administratorID int64
@@ -78,11 +84,11 @@ type operation struct {
 	confirmationID int
 }
 
-// New constructs a Telegram Bot API client without changing any BotFather
-// settings. The configured administrator ID is the only authority for granting
-// access, through access; other application users, whom users finds, never
-// gain that authority.
-func New(ctx context.Context, token string, administratorID int64, users auth.UserStore, access Access, logger *slog.Logger, options Options) (*Service, error) {
+// New constructs a Telegram Bot API client without calling Telegram, so the
+// process starts while Telegram is unreachable. The configured administrator
+// ID is the only authority for granting access, through access; other
+// application users, whom users finds, never gain that authority.
+func New(token string, administratorID int64, users auth.UserStore, access Access, logger *slog.Logger, options Options) (*Service, error) {
 	if administratorID <= 0 {
 		return nil, fmt.Errorf("administrator Telegram ID must be positive")
 	}
@@ -112,39 +118,76 @@ func New(ctx context.Context, token string, administratorID int64, users auth.Us
 	if options.ServerURL != "" {
 		botOptions = append(botOptions, telegram.WithServerURL(options.ServerURL))
 	}
-	// The bot's own getMe is skipped: the one below also learns its username.
+	// The client's own getMe is skipped: Run learns the username and retries.
 	client, err := telegram.New(token, append(botOptions, telegram.WithSkipGetMe())...)
 	if err != nil {
 		return nil, fmt.Errorf("create Telegram bot: %w", err)
 	}
-	getMeCtx, cancel := context.WithTimeout(ctx, getMeTimeout)
-	defer cancel()
-	me, err := client.GetMe(getMeCtx)
-	if err != nil {
-		return nil, fmt.Errorf("get Telegram bot: %w", err)
-	}
-	if me.Username == "" {
-		return nil, fmt.Errorf("get Telegram bot: no username")
-	}
 	service.bot = client
-	service.coins = telegramhtml.NewCoins(me.Username)
 	service.notifier = newNotifier(client, users, administratorID)
 	return service, nil
 }
 
-// Coins links coins in messages to the bot's Mini App.
-func (service *Service) Coins() telegramhtml.Coins { return service.coins }
+// Coins links coins in messages to the bot's Mini App once Run has learned
+// the bot's username.
+func (service *Service) Coins() telegramhtml.Coins {
+	return telegramhtml.NewCoins(func() string {
+		if username := service.username.Load(); username != nil {
+			return *username
+		}
+		return ""
+	})
+}
 
 // Notifier sends notifications through the bot.
 func (service *Service) Notifier() *Notifier { return service.notifier }
 
-// Run consumes Telegram updates until context cancellation. The Bot API client
-// owns long polling; this service never configures a webhook or BotFather menu.
+// Run learns the bot's username and then consumes Telegram updates until
+// context cancellation. It fails only when Telegram rejects the token. The Bot
+// API client owns long polling; this service never configures a webhook or
+// BotFather menu.
 func (service *Service) Run(ctx context.Context) error {
 	done := ctx.Done()
 	service.runDone.Store(&done)
+	if err := service.learnUsername(ctx); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return err
+	}
 	service.bot.Start(ctx)
 	return nil
+}
+
+// learnUsername asks Telegram for the bot's username until it answers. It
+// fails when Telegram rejects the token or ctx ends.
+func (service *Service) learnUsername(ctx context.Context) error {
+	failure := logging.NewFailure(service.logger.With("module", "telegram_bot"))
+	for attempt := 0; ; attempt++ {
+		username, err := service.getUsername(ctx)
+		if err == nil {
+			service.username.Store(&username)
+			failure.Recover(ctx, "get Telegram bot recovered")
+			return nil
+		}
+		if ctx.Err() != nil || errors.Is(err, telegram.ErrorUnauthorized) {
+			return fmt.Errorf("get Telegram bot: %w", err)
+		}
+		failure.Warn(ctx, "get Telegram bot failed", "error", err)
+		if err := backoff.Sleep(ctx, backoff.Exponential(getMeRetryBase, getMeRetryLimit, attempt)); err != nil {
+			return err
+		}
+	}
+}
+
+func (service *Service) getUsername(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, getMeTimeout)
+	defer cancel()
+	me, err := service.bot.GetMe(ctx)
+	if err != nil {
+		return "", err
+	}
+	return me.Username, nil
 }
 
 // stopping reports that Run's context is done.

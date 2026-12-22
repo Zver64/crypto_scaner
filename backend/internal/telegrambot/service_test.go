@@ -25,7 +25,7 @@ import (
 func TestAdministratorCanAddAndConfirmUserAccess(t *testing.T) {
 	transport := newTelegramTransport(t)
 	store := &accessStore{}
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	service, err := telegrambot.New("123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatalf("create bot service: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestAdministratorCanAddAndConfirmUserAccess(t *testing.T) {
 
 func TestAddUserCancelReturnsToMenu(t *testing.T) {
 	transport := newTelegramTransport(t)
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	service, err := telegrambot.New("123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatalf("create bot service: %v", err)
 	}
@@ -103,7 +103,7 @@ func TestAddUserCancelReturnsToMenu(t *testing.T) {
 func TestAddUserGrantErrorReturnsToMenu(t *testing.T) {
 	transport := newTelegramTransport(t)
 	store := &accessStore{grantErr: errors.New("storage unavailable")}
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	service, err := telegrambot.New("123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatalf("create bot service: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestAddUserGrantErrorReturnsToMenu(t *testing.T) {
 
 func TestStaleAddUserSelectionReturnsToMenu(t *testing.T) {
 	transport := newTelegramTransport(t)
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	service, err := telegrambot.New("123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatalf("create bot service: %v", err)
 	}
@@ -143,32 +143,70 @@ func TestStaleAddUserSelectionReturnsToMenu(t *testing.T) {
 	assertMenu(t, outcome)
 }
 
-func TestNewRejectsTelegramInitializationFailure(t *testing.T) {
+// A rejected token stops the bot, and with it the process, at once.
+func TestRunFailsWhenTelegramRejectsTheToken(t *testing.T) {
 	transport := newTelegramTransport(t)
 	transport.setGetMeResponse(`{"ok":false,"error_code":401,"description":"Unauthorized"}`)
+	service, err := telegrambot.New("123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	if err != nil {
+		t.Fatalf("create bot service: %v", err)
+	}
 
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
-	if err == nil {
-		t.Fatal("New() error = nil, want Telegram initialization failure")
-	}
-	if service != nil {
-		t.Fatal("New() service != nil after Telegram initialization failure")
-	}
-	if !strings.Contains(err.Error(), "get Telegram bot") || !strings.Contains(err.Error(), "unauthorized") {
-		t.Fatalf("New() error = %v", err)
+	err = service.Run(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "get Telegram bot") || !strings.Contains(err.Error(), "unauthorized") {
+		t.Fatalf("Run() error = %v", err)
 	}
 	if strings.Contains(err.Error(), "test-token") {
-		t.Fatalf("New() exposed the token in its error: %v", err)
+		t.Fatalf("Run() exposed the token in its error: %v", err)
 	}
 	if transport.getMeCallsCount() != 1 {
 		t.Fatalf("getMe calls = %d, want 1", transport.getMeCallsCount())
 	}
 }
 
+// The process starts while Telegram is unavailable: Run retries, and coins
+// link to the Mini App once the bot is known.
+func TestRunRetriesWhileTelegramIsUnavailable(t *testing.T) {
+	transport := newTelegramTransport(t)
+	transport.setGetMeResponse(`{"ok":false,"error_code":502,"description":"Bad Gateway"}`)
+	service, err := telegrambot.New("123456:test-token", 100, &accessStore{}, &accessStore{}, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	if err != nil {
+		t.Fatalf("create bot service: %v", err)
+	}
+	coins := service.Coins()
+	ctx, stop := context.WithCancel(t.Context())
+	result := make(chan error, 1)
+	go func() { result <- service.Run(ctx) }()
+	defer func() {
+		stop()
+		if err := <-result; err != nil {
+			t.Errorf("Run() error = %v", err)
+		}
+	}()
+
+	waitUntil(t, func() bool { return transport.getMeCallsCount() > 0 })
+	if text := coins.Symbol("BTCUSDT"); strings.Contains(text, "t.me") {
+		t.Fatalf("Symbol() = %q before the bot is known", text)
+	}
+	transport.setGetMeResponse(getMeSucceeded)
+	waitUntil(t, func() bool {
+		return strings.Contains(coins.Symbol("BTCUSDT"), "https://t.me/scanner_bot?startapp=BTCUSDT")
+	})
+}
+
+func waitUntil(t *testing.T, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("condition not met in time")
+		}
+	}
+}
+
 func TestAccessAdministrationIsPrivateAndAdministratorOnly(t *testing.T) {
 	transport := newTelegramTransport(t)
 	store := &accessStore{users: map[int64]auth.User{300: {ID: 1, TelegramID: 300}}}
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	service, err := telegrambot.New("123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatalf("create bot service: %v", err)
 	}
@@ -198,7 +236,7 @@ func TestAccessAdministrationIsPrivateAndAdministratorOnly(t *testing.T) {
 func TestNotificationIsRetriedAfterTooManyRequests(t *testing.T) {
 	transport := newTelegramTransport(t)
 	store := &synchronizedAccessStore{user: auth.User{ID: 1, TelegramID: 200}}
-	service, err := telegrambot.New(t.Context(), "123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
+	service, err := telegrambot.New("123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,6 +321,8 @@ func (store *accessStore) Grant(_ context.Context, telegramID int64, username, d
 	return true, nil
 }
 
+const getMeSucceeded = `{"ok":true,"result":{"id":123456,"is_bot":true,"first_name":"Scanner","username":"scanner_bot"}}`
+
 type telegramTransport struct {
 	t *testing.T
 	*httptest.Server
@@ -328,7 +368,7 @@ type answerCallback struct {
 
 func newTelegramTransport(t *testing.T) *telegramTransport {
 	t.Helper()
-	transport := &telegramTransport{t: t, getMeResponse: `{"ok":true,"result":{"id":123456,"is_bot":true,"first_name":"Scanner","username":"scanner_bot"}}`}
+	transport := &telegramTransport{t: t, getMeResponse: getMeSucceeded}
 	transport.Server = httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/bot123456:test-token/getMe":
@@ -337,6 +377,8 @@ func newTelegramTransport(t *testing.T) *telegramTransport {
 			getMeResponse := transport.getMeResponse
 			transport.mu.Unlock()
 			_, _ = response.Write([]byte(getMeResponse))
+		case "/bot123456:test-token/getUpdates":
+			_, _ = response.Write([]byte(`{"ok":true,"result":[]}`))
 		case "/bot123456:test-token/sendMessage":
 			if err := request.ParseMultipartForm(1 << 20); err != nil {
 				t.Errorf("parse sendMessage form: %v", err)

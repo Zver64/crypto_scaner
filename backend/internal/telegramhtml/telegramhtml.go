@@ -16,27 +16,34 @@ import (
 // it.
 const MaxLength = 4096
 
-// Coins links the coins of messages to the Main Mini App of a bot.
+// Coins links the coins of messages to the Main Mini App of a bot. The zero
+// value knows no bot.
 type Coins struct {
-	appURL string
+	botUsername func() string
 }
 
-// NewCoins links coins to the Main Mini App of the bot named botUsername,
-// which opens the coin passed as its start parameter.
-func NewCoins(botUsername string) Coins {
-	return Coins{appURL: "https://t.me/" + url.PathEscape(botUsername) + "?startapp="}
+// NewCoins links coins to the Main Mini App of the bot botUsername names,
+// which opens the coin passed as its start parameter. botUsername returns an
+// empty name while the bot is not known, and must be safe for concurrent use.
+func NewCoins(botUsername func() string) Coins {
+	return Coins{botUsername: botUsername}
 }
 
-// Symbol links symbol to its page in the Mini App, followed by a link to its
-// Binance Spot pair, on one line; a symbol without a Spot pair is only
-// escaped.
+// Symbol links symbol to its page in the Mini App, while the bot is known,
+// followed by a link to its Binance Spot pair, on one line; a symbol without
+// a Spot pair is only escaped.
 func (coins Coins) Symbol(symbol string) string {
 	text := OneLine(symbol)
 	binance, ok := market.BinanceSpotURL(symbol)
 	if !ok {
 		return text
 	}
-	return link(coins.appURL+url.QueryEscape(market.NormalizeSymbol(symbol)), text) + " · " + link(binance, "Binance")
+	if coins.botUsername != nil {
+		if bot := coins.botUsername(); bot != "" {
+			text = link("https://t.me/"+url.PathEscape(bot)+"?startapp="+url.QueryEscape(market.NormalizeSymbol(symbol)), text)
+		}
+	}
+	return text + " · " + link(binance, "Binance")
 }
 
 func link(href, text string) string {

@@ -25,7 +25,7 @@ import (
 )
 
 // testCoins links coins to the Mini App of a test bot.
-var testCoins = telegramhtml.NewCoins("scanner_bot")
+var testCoins = telegramhtml.NewCoins(func() string { return "scanner_bot" })
 
 // Events of one round share a title per kind, followed by the message and a
 // line per coin; a text too long for one Telegram message goes in several,

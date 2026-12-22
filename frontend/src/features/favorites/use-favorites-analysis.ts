@@ -8,7 +8,6 @@ import {
 } from "@/api/generated/api";
 import { MarketUniverse } from "@/api/generated/models";
 import { hasExpectedMarketScanResult } from "@/features/analysis/semantics";
-import { useAnalysisWarningNotification } from "@/features/analysis/use-analysis-warning-notification";
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
 import { useFavorites } from "@/features/favorites/favorites-context";
 import {
@@ -71,7 +70,6 @@ export function useFavoritesAnalysis(settings: VolatilitySettings) {
 			select: selectAnalysis,
 		},
 	});
-	useAnalysisWarningNotification(query.data?.warnings, "Favorites warning");
 	// The analysis table has a row for every favorite, including instruments
 	// the analysis skipped. Removed favorites disappear before the refetch.
 	const table = hasFavorites ? query.data?.table : undefined;

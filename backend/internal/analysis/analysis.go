@@ -71,7 +71,6 @@ type Input struct {
 	Instrument market.Instrument
 	Candles    map[Unit][]market.Candle
 }
-type Warning struct{ Code, Message string }
 
 // Evaluation is an unrounded criterion result.
 type Evaluation struct {

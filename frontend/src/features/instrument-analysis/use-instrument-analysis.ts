@@ -7,7 +7,6 @@ import {
 } from "@/api/generated/api";
 import type { CriterionRequest } from "@/api/generated/models";
 import { hasExpectedInstrumentAnalysisEvaluations } from "@/features/analysis/semantics";
-import { useAnalysisWarningNotification } from "@/features/analysis/use-analysis-warning-notification";
 import { unexpectedApiError } from "@/utils/api-error";
 
 const selectAnalysis = (response: analyzeInstrumentResponseSuccess) =>
@@ -51,10 +50,6 @@ export function useInstrumentAnalysis(
 			select: selectAnalysis,
 		},
 	});
-	useAnalysisWarningNotification(
-		query.data?.warnings,
-		"Instrument Analysis warning",
-	);
 	return {
 		isFetching: query.isFetching,
 		// The result shown is that of earlier criteria or another symbol.

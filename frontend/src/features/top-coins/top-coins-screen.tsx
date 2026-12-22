@@ -12,7 +12,6 @@ import { SidebarLayout } from "@/components/sidebar-layout";
 import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { hasExpectedMarketScanResult } from "@/features/analysis/semantics";
-import { useAnalysisWarningNotification } from "@/features/analysis/use-analysis-warning-notification";
 import { VolatilitySettingsForm } from "@/features/analysis/volatility-settings-form";
 import type { VolatilitySettingsStateProps } from "@/features/analysis/volatility-settings-form/types";
 import { unfilteredScanCriteria } from "@/features/market-scan/pipeline";
@@ -82,7 +81,6 @@ export function TopCoinsScreen({
 	});
 	const allRows = query.data?.table.rows ?? [];
 	const rows = filterMarketScanRows(allRows, symbolFilter);
-	useAnalysisWarningNotification(query.data?.warnings, `${title} warning`);
 
 	return (
 		<PageStack gap={pageGap}>

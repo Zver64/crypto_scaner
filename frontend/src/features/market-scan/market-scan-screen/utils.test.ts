@@ -42,7 +42,6 @@ function response(matchedCount: number): MarketAnalysisResponse {
 			rows: [],
 		},
 		unresolved: [],
-		warnings: [],
 	};
 }
 

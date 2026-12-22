@@ -31,11 +31,9 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Evaluation } from './evaluation.ts';
-import type { Warning } from './warning.ts';
 
 export interface InstrumentAnalysisResponse {
   symbol: string;
   matched: boolean;
   evaluations: Evaluation[];
-  warnings: Warning[];
 }

@@ -34,7 +34,6 @@ import type { InsufficientDataInstrument } from './insufficientDataInstrument.ts
 import type { MarketAnalysisItem } from './marketAnalysisItem.ts';
 import type { MarketTable } from './marketTable.ts';
 import type { UnresolvedInstrument } from './unresolvedInstrument.ts';
-import type { Warning } from './warning.ts';
 
 export interface MarketAnalysisResponse {
   table: MarketTable;
@@ -47,5 +46,4 @@ export interface MarketAnalysisResponse {
   insufficient_data: InsufficientDataInstrument[];
   items: MarketAnalysisItem[];
   unresolved: UnresolvedInstrument[];
-  warnings: Warning[];
 }

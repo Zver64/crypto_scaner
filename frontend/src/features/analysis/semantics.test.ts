@@ -88,7 +88,6 @@ function marketResult(evaluations: Evaluation[]): MarketAnalysisResponse {
 			],
 		},
 		unresolved: [],
-		warnings: [],
 	};
 }
 

@@ -7,7 +7,6 @@ import { PageStack } from "@/components/page-stack";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
-import { useAnalysisWarningNotification } from "@/features/analysis/use-analysis-warning-notification";
 import { MarketScanForm } from "@/features/market-scan/form";
 import { marketScanErrorNotification } from "@/features/market-scan/market-scan-screen/constants";
 import {
@@ -52,10 +51,6 @@ export function MarketScanScreen({
 
 	const displayedData = committedCriteria ? query.data : undefined;
 	const isScanPending = query.isLoading || mutation.isPending;
-	useAnalysisWarningNotification(
-		displayedData?.warnings,
-		"Market Scan warning",
-	);
 
 	return (
 		<PageStack gap={pageGap}>

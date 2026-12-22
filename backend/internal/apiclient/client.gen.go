@@ -1459,7 +1459,6 @@ type InstrumentAnalysisResponse struct {
 	Evaluations []Evaluation `json:"evaluations"`
 	Matched     bool         `json:"matched"`
 	Symbol      string       `json:"symbol"`
-	Warnings    []Warning    `json:"warnings"`
 }
 
 // InstrumentList defines model for InstrumentList.
@@ -1527,7 +1526,6 @@ type MarketAnalysisResponse struct {
 	// them by criterion and candle unit, independent of criterion keys.
 	Table      MarketTable            `json:"table"`
 	Unresolved []UnresolvedInstrument `json:"unresolved"`
-	Warnings   []Warning              `json:"warnings"`
 }
 
 // MarketSort defines model for MarketSort.
@@ -2177,12 +2175,6 @@ type UserList struct {
 // UserUpdate defines model for UserUpdate.
 type UserUpdate struct {
 	StrategyAlerts bool `json:"strategy_alerts"`
-}
-
-// Warning defines model for Warning.
-type Warning struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
 }
 
 // AlertID defines model for AlertID.

@@ -219,4 +219,3 @@ export * from './user.ts';
 export * from './userList.ts';
 export * from './userNotFoundResponse.ts';
 export * from './userUpdate.ts';
-export * from './warning.ts';

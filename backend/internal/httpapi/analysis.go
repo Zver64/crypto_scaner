@@ -38,7 +38,7 @@ func (api *api) AnalyzeInstrument(ctx context.Context, request AnalyzeInstrument
 	}
 	return AnalyzeInstrument200JSONResponse{
 		Symbol: result.Symbol, Matched: result.Matched,
-		Evaluations: responseEvaluations(result.Evaluations), Warnings: responseWarnings(result.Warnings),
+		Evaluations: responseEvaluations(result.Evaluations),
 	}, nil
 }
 
@@ -75,7 +75,7 @@ func marketAnalysisResponse(analyzed markettable.Result) MarketAnalysisResponse 
 	return MarketAnalysisResponse{
 		MatchedCount: result.MatchedCount, AnalyzedCount: result.AnalyzedCount, InsufficientDataCount: result.InsufficientDataCount,
 		InsufficientData: insufficient,
-		Items:            items, Unresolved: unresolved, Warnings: responseWarnings(result.Warnings),
+		Items:            items, Unresolved: unresolved,
 		Table: marketTableResponse(analyzed.Table),
 	}
 }
@@ -156,12 +156,4 @@ func responseEvaluations(evaluations []analysis.Evaluation) []Evaluation {
 		items[i] = Evaluation{Key: evaluation.Key, Name: evaluation.Name, Label: evaluation.Label, Matched: evaluation.Matched, Metrics: metrics, CandleCount: evaluation.CandleCount, From: evaluation.From.UTC(), To: evaluation.To.UTC()}
 	}
 	return items
-}
-
-func responseWarnings(warnings []analysis.Warning) []Warning {
-	result := make([]Warning, len(warnings))
-	for i, warning := range warnings {
-		result[i] = Warning{Code: warning.Code, Message: warning.Message}
-	}
-	return result
 }

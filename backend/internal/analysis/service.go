@@ -36,7 +36,6 @@ type SymbolResult struct {
 	Symbol      string
 	Matched     bool
 	Evaluations []Evaluation
-	Warnings    []Warning
 }
 type SearchRequest struct {
 	Criteria []CriterionConfig
@@ -60,7 +59,6 @@ type SearchResult struct {
 	InsufficientData      []InsufficientItem
 	Items                 []SearchItem
 	Unresolved            []UnresolvedItem
-	Warnings              []Warning
 }
 type UnresolvedItem struct{ Symbol, Code, Message string }
 

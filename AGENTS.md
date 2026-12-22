@@ -2,15 +2,12 @@
 
 Telegram Mini App for scanning cryptocurrency markets and analyzing instruments.
 
-## Pi agents
-Agent and subagent orchestration is done via herdr.
-
 ## Project structure
 
 - `backend/`: Go HTTP API, Telegram authentication, market synchronization, analysis criteria, PostgreSQL storage, migrations, and service commands.
 - `frontend/`: React Telegram Mini App built with Vite and TanStack Router.
 - `backend/cmd/scanner`: the `scanner` CLI for creating strategies and backtesting saved or unsaved ones against a running backend (see CLI below).
-- `docs/agents/`: repository-specific configuration consumed by engineering skills.
+- `docs/strategy-language.md`: reference of the strategy expression language.
 - `docs/plans/`: local plans (gitignored), one Markdown file per task, written in Russian: `# Title`, then `## Цель` (the result the user wants), `## Контекст` (what exists, with paths), `## Что сделать` (steps as Markdown checkboxes, `- [ ]`, which the executing agent ticks `- [x]` as it completes them). A plan holds only decided work: ask the user every open question before writing it, and never leave questions or undecided options in a plan. Add a plan there when the user postpones a task or when subagents execute a task; delete it once the task is done.
 - `compose.yaml`: local PostgreSQL, migrations, and backend development stack (frontend runs on the host).
 - `compose.production.yaml`: production deployment stack.
@@ -21,7 +18,6 @@ Agents do not load nested `AGENTS.md` files automatically. Before planning, edit
 
 - `backend/`: `backend/AGENTS.md` (architecture, package boundaries, Go conventions).
 - `frontend/`: `frontend/AGENTS.md` (component decomposition, testing, utilities, styling, number formatting).
-- `docs/`: `docs/AGENTS.md` (buy strategy rules).
 
 Pass these references on to subagents that work in those directories.
 
@@ -103,8 +99,10 @@ In addition to the usual review checks, every review also checks decomposition, 
 
 ## Commits
 
-Use Conventional Commit messages. Use `!` or `BREAKING CHANGE:` only for a
-genuine breaking change.
+Use Conventional Commit messages. A change that corrects or improves existing
+behaviour, in the UI or anywhere else, is a `fix:`; a `feat:` adds a new
+capability. Use `!` or `BREAKING CHANGE:` only for a breaking change the user
+agreed to.
 Do not add AI or tool attribution (such as `Co-Authored-By` trailers) to commit messages or pull requests.
 Create commits only when the user asks.
 
@@ -113,14 +111,16 @@ Create commits only when the user asks.
 - A user question (in chat or a review comment, even a challenge such as "why do we need that?") wants an answer and a recommendation, not a code change. "Can we…" is a question, not approval; change code only after the user agrees.
 - In design discussions, answer the point raised and wait for the user's decision; do not rewrite the plan or pick a solution on your own.
 - Never deviate from an agreed plan on your own: when the implementation needs a deviation, or a behaviour-changing decision the plan left open, stop and ask the user first. Subagents return such points as questions instead of deciding them, and every subagent brief says so; the orchestrating agent decides purely technical questions itself and brings only behaviour or user-facing ones to the user.
+- When the user does not understand a question, explain it (current behaviour, options, recommendation) and keep it open until they decide. Act on points already agreed without asking again.
 - After implementing an agreed plan or change, report only what differs from it and what was not discussed before (deviations, new findings, open risks, check results); do not restate what was agreed.
 - Commit on the current branch (usually `main`); create a branch only when asked.
 - Do not drive a browser to check UI changes; finish with the static checks and let the user review visually.
 - Do not add UI texts, hints, captions, or warnings the user did not ask for; when asked for a visual cue such as a color, add only that cue.
 - Prefer established, community-standard libraries to hand-written code, and keep own code minimal. A library counts as established only when it is widely used and maintained; otherwise keep our own code. Where a standard tool exists (a CLI or a command), run it as is rather than embedding it into another tool with our own code.
-- Do not keep backward compatibility: a change that breaks it is a major (breaking) change, not something to work around.
+- Ask the user before any breaking change. Once they agree, break compatibility outright instead of keeping it.
+- The orchestrating agent is the architect: it owns the design and discusses it only with the user; subagents execute decided, concrete instructions.
 - Use subagents at your discretion for large or parallel work; do small tasks such as a commit or a one-file fix directly. Run at most one subagent per part of the application at a time (one for `backend/`, one for `frontend/`); any number may run for search, checks, and tests.
-- Never make an exception to a rule in these instructions, or a workaround around a library limitation, without the user's approval: describe it and the alternatives, and wait for the decision. Give each new task a new subagent with a self-contained brief; resume a subagent only for fixes to its own just-finished work. Start a review, in a separate subagent, only after the user approves it.
+- Never make an exception to a rule in these instructions, or a workaround around a library limitation, without the user's approval: describe it and the alternatives, and wait for the decision. Give each new task a new subagent with a self-contained brief; resume a subagent only for fixes to its own just-finished work. Hand finished work to the user first; start a review, in a separate subagent, only after the user has looked at it and approves the review.
 
 ## Generated files
 

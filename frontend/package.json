@@ -66,5 +66,14 @@
     "vite": "^8.0.0",
     "vite-plugin-qrcode": "^0.4.1",
     "vitest": "^4.1.10"
+  },
+  "intent": {
+    "skills": [
+      "@tanstack/router-core",
+      "@tanstack/router-plugin"
+    ],
+    "exclude": [
+      "@tanstack/router-core#router-core/ssr"
+    ]
   }
 }

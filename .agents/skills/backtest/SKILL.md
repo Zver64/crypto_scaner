@@ -9,7 +9,6 @@ description: Create and backtest Crypto Scanner strategies (CEL expressions) aga
 
 - `backend/cmd/scanner/README.md`: commands, backtest execution, signal evaluation, and output.
 - `docs/strategy-language.md`: expressions, indicator calls, limits, signals, and exits.
-- `docs/buy-strategies.md`: existing strategies.
 - `scanner help <command>`: exact flags; never guess them.
 
 ## Rules

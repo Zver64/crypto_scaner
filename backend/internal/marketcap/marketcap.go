@@ -15,12 +15,9 @@ const (
 	// resolvedMappingTTL bounds how long a resolved mapping is trusted before a
 	// scan re-resolves it, so retired CoinGecko IDs and reused tickers are remapped.
 	resolvedMappingTTL = 7 * 24 * time.Hour
-	failureCooldown    = time.Second
 	// mappingRescanInterval spaces full ticker scans, which page through every
 	// Binance ticker, however many new or expired bases appear in between.
 	mappingRescanInterval = 6 * time.Hour
-	// mappingScanRetryDelay spaces scan attempts after a provider failure.
-	mappingScanRetryDelay = 10 * time.Minute
 )
 
 type Mapping struct {
@@ -74,14 +71,11 @@ type Batch struct {
 // Resolver is not safe for concurrent use: CoinMetadataSynchronizer is its
 // only caller.
 type Resolver struct {
-	store                   Store
-	provider                Provider
-	now                     func() time.Time
-	scannedAt, scanFailedAt time.Time
-	// scanErr is the failure of the latest scan, kept while its retry waits.
-	scanErr         error
-	refreshFailedAt time.Time
-	unavailableAt   map[string]time.Time
+	store         Store
+	provider      Provider
+	now           func() time.Time
+	scannedAt     time.Time
+	unavailableAt map[string]time.Time
 }
 
 func New(store Store, provider Provider) *Resolver {
@@ -145,7 +139,6 @@ func (r *Resolver) ResolveBatch(ctx context.Context, instruments []market.Instru
 			providerErrs = append(providerErrs, scanErr)
 		}
 	}
-	cooldown := !r.refreshFailedAt.IsZero() && r.now().Sub(r.refreshFailedAt) < failureCooldown
 	coinIDs := make([]string, 0, len(mappings))
 	for _, m := range mappings {
 		if m.Status == "resolved" {
@@ -162,19 +155,15 @@ func (r *Resolver) ResolveBatch(ctx context.Context, instruments []market.Instru
 			continue
 		}
 		if cap, ok := caps[m.CoinID]; ok && cap.Available {
-			if r.now().Sub(cap.FetchedAt) > time.Hour && !cooldown && (r.unavailableAt[m.CoinID].IsZero() || r.now().Sub(r.unavailableAt[m.CoinID]) >= time.Hour) {
+			if r.now().Sub(cap.FetchedAt) > time.Hour && (r.unavailableAt[m.CoinID].IsZero() || r.now().Sub(r.unavailableAt[m.CoinID]) >= time.Hour) {
 				fetch[m.CoinID] = true
 			}
-		} else if !cooldown && (r.unavailableAt[m.CoinID].IsZero() || r.now().Sub(r.unavailableAt[m.CoinID]) >= time.Hour) {
+		} else if r.unavailableAt[m.CoinID].IsZero() || r.now().Sub(r.unavailableAt[m.CoinID]) >= time.Hour {
 			fetch[m.CoinID] = true
 		}
 	}
 	var available []Cap
 	var unavailable []string
-	refreshErrs := []error{}
-	if cooldown {
-		refreshErrs = append(refreshErrs, fmt.Errorf("market caps were not fetched within %s of the last failure", failureCooldown))
-	}
 	ids := make([]string, 0, len(fetch))
 	for id := range fetch {
 		ids = append(ids, id)
@@ -186,7 +175,7 @@ func (r *Resolver) ResolveBatch(ctx context.Context, instruments []market.Instru
 		}
 		values, err := r.provider.Markets(ctx, ids[start:end])
 		if err != nil {
-			refreshErrs = append(refreshErrs, fmt.Errorf("fetch market caps: %w", err))
+			providerErrs = append(providerErrs, fmt.Errorf("fetch market caps: %w", err))
 			continue
 		}
 		for _, cap := range values {
@@ -202,21 +191,16 @@ func (r *Resolver) ResolveBatch(ctx context.Context, instruments []market.Instru
 	}
 	if len(available) > 0 {
 		if err := r.store.SaveCaps(ctx, available); err != nil {
-			refreshErrs = append(refreshErrs, fmt.Errorf("save market caps: %w", err))
+			providerErrs = append(providerErrs, fmt.Errorf("save market caps: %w", err))
 		}
 	}
 	// A cap the provider no longer reports is unknown, not its last value.
 	if len(unavailable) > 0 {
 		if err := r.store.DeleteCaps(ctx, unavailable); err != nil {
-			refreshErrs = append(refreshErrs, fmt.Errorf("delete market caps: %w", err))
+			providerErrs = append(providerErrs, fmt.Errorf("delete market caps: %w", err))
 		}
 	}
-	if len(refreshErrs) > 0 {
-		r.refreshFailedAt = r.now()
-	} else {
-		r.refreshFailedAt = time.Time{}
-	}
-	return Batch{ProviderErr: errors.Join(append(providerErrs, refreshErrs...)...)}, nil
+	return Batch{ProviderErr: errors.Join(providerErrs...)}, nil
 }
 
 // cachedMappings adds the persisted mappings of bases to mappings and returns
@@ -245,23 +229,17 @@ func (r *Resolver) cachedMappings(ctx context.Context, bases map[string]market.I
 }
 
 // resolveMappings scans the provider's tickers for the missing bases, at most
-// once per mappingRescanInterval. scanErr reports a failed scan, or the one
-// whose retry still waits, which leaves the bases unmapped; err a failure to
-// persist the mappings.
+// once per mappingRescanInterval. scanErr reports a failed scan, which leaves
+// the bases unmapped; err a failure to persist the mappings.
 func (r *Resolver) resolveMappings(ctx context.Context, missing map[string]market.Instrument, mappings map[string]Mapping) (scanErr, err error) {
 	if !r.scannedAt.IsZero() && r.now().Sub(r.scannedAt) < mappingRescanInterval {
 		// New or expired bases wait for the next scheduled scan.
 		return nil, nil
 	}
-	if !r.scanFailedAt.IsZero() && r.now().Sub(r.scanFailedAt) < mappingScanRetryDelay {
-		return r.scanErr, nil
-	}
 	all, err := r.allMappings(ctx)
 	if err != nil {
-		r.scanFailedAt, r.scanErr = r.now(), fmt.Errorf("scan CoinGecko tickers: %w", err)
-		return r.scanErr, nil
+		return fmt.Errorf("scan CoinGecko tickers: %w", err), nil
 	}
-	r.scanFailedAt, r.scanErr = time.Time{}, nil
 	r.scannedAt = r.now()
 	byBase := make(map[string]Mapping, len(all))
 	for _, m := range all {

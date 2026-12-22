@@ -170,9 +170,6 @@ func Migrate(ctx context.Context, databaseURL string, direction Direction) error
 		close(stopGraceful)
 		<-gracefulDone
 	}()
-	if err := adoptLegacyBaseline(ctx, lockConn, instance); err != nil {
-		return err
-	}
 	switch direction {
 	case DirectionUp:
 		err = instance.Up()
@@ -215,37 +212,6 @@ const defaultMaxConns = 10
 
 const migrationLockID int64 = 19193286063743041
 
-func adoptLegacyBaseline(ctx context.Context, queries RowQuerier, instance *migrate.Migrate) error {
-	version, dirty, err := instance.Version()
-	if err == nil {
-		if dirty {
-			return fmt.Errorf("migration metadata is dirty at version %d", version)
-		}
-		return nil
-	}
-	if !errors.Is(err, migrate.ErrNilVersion) {
-		return err
-	}
-	var legacyExists bool
-	if err := queries.QueryRow(ctx, "SELECT to_regclass('app.schema_migrations') IS NOT NULL").Scan(&legacyExists); err != nil {
-		return err
-	}
-	if !legacyExists {
-		return nil
-	}
-	var legacyVersion int64
-	if err := queries.QueryRow(ctx, "SELECT COALESCE(MAX(version), 0) FROM app.schema_migrations").Scan(&legacyVersion); err != nil {
-		return err
-	}
-	if err := validateLegacyMigrationVersion(legacyVersion); err != nil {
-		return err
-	}
-	if err := instance.Force(int(legacyVersion)); err != nil {
-		return fmt.Errorf("adopt legacy migration version %d: %w", legacyVersion, err)
-	}
-	return nil
-}
-
 func latestMigrationVersion() (int64, error) {
 	versions, err := embeddedMigrationVersions()
 	if err != nil {
@@ -275,22 +241,6 @@ func embeddedMigrationVersions() ([]int64, error) {
 		version = next
 		versions = append(versions, int64(version))
 	}
-}
-
-func validateLegacyMigrationVersion(version int64) error {
-	if version <= 0 {
-		return fmt.Errorf("legacy migration version %d is invalid; expected an available embedded migration", version)
-	}
-	versions, err := embeddedMigrationVersions()
-	if err != nil {
-		return err
-	}
-	for _, available := range versions {
-		if version == available {
-			return nil
-		}
-	}
-	return fmt.Errorf("legacy migration version %d is not an available embedded migration", version)
 }
 
 func safeError(operation string, err error, databaseURL string) error {

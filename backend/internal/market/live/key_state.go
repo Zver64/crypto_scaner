@@ -141,7 +141,7 @@ func (state *keyState) accepts(incoming CandleState) bool {
 	}
 	// Old packets cannot re-enter the bounded buffer after their REST
 	// confirmation has been evicted and replace persisted chart history.
-	if len(state.candles) < maxRetainedCandles {
+	if len(state.candles) < MaxRetainedCandles {
 		return true
 	}
 	for buffered := range state.candles {
@@ -243,7 +243,7 @@ func latestOpen(values map[time.Time]CandleState) time.Time {
 }
 
 func trimCandles(values map[time.Time]CandleState) {
-	if len(values) <= maxRetainedCandles {
+	if len(values) <= MaxRetainedCandles {
 		return
 	}
 	keys := make([]time.Time, 0, len(values))
@@ -251,7 +251,7 @@ func trimCandles(values map[time.Time]CandleState) {
 		keys = append(keys, key)
 	}
 	slices.SortFunc(keys, time.Time.Compare)
-	for _, key := range keys[:len(keys)-maxRetainedCandles] {
+	for _, key := range keys[:len(keys)-MaxRetainedCandles] {
 		delete(values, key)
 	}
 }

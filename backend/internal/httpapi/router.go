@@ -13,6 +13,7 @@ import (
 
 	"crypto-scanner/internal/alerts"
 	"crypto-scanner/internal/analysis"
+	"crypto-scanner/internal/chart"
 	"crypto-scanner/internal/favorites"
 	"crypto-scanner/internal/markettable"
 
@@ -71,7 +72,7 @@ type Dependencies struct {
 	// APITokens serves the administrator's API tokens.
 	APITokens   APITokens
 	Chart       ChartService
-	LiveCandles LiveCandles
+	LiveCandles chart.LiveCandles
 	Favorites   Favorites
 	Alerts      PriceAlerts
 	// ScannerIndicators and IndicatorTypes serve the administrator settings.

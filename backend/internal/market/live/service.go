@@ -19,7 +19,9 @@ import (
 
 const (
 	defaultReleaseDelay = 15 * time.Second
-	maxRetainedCandles  = 16
+	// MaxRetainedCandles bounds the newest candles kept, and sent in a
+	// snapshot, per key.
+	MaxRetainedCandles = 16
 	// readQueryRate bounds the stored-candle reads of all recovering keys.
 	readQueryRate = 20
 	// readTimeout bounds one stored-candle read.

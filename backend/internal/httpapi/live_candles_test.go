@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"crypto-scanner/internal/auth"
+	"crypto-scanner/internal/chart"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/market/kline"
 	marketlive "crypto-scanner/internal/market/live"
@@ -57,22 +58,41 @@ func (liveTestAuthenticator) Authenticate(_ context.Context, token string) (auth
 	return auth.User{}, auth.ErrUnauthenticated
 }
 
-type liveTestService struct{}
+// liveTestService accepts every client and never sends anything.
+type liveTestService struct{ chart.LiveCandles }
 
 func (liveTestService) RegisterClient(marketlive.Client) bool { return true }
-func (liveTestService) Subscribe(context.Context, marketlive.Client, string, market.CandleInterval) error {
-	return nil
+func (liveTestService) RemoveClient(string)                   {}
+
+// liveTestCharts runs live charts without subscriptions.
+type liveTestCharts struct{ ChartService }
+
+func (liveTestCharts) NewLiveClient(live chart.LiveCandles, transport chart.LiveTransport) (*chart.LiveClient, bool) {
+	return new(chart.Service).NewLiveClient(live, transport)
 }
-func (liveTestService) Unsubscribe(string, kline.Key) {}
-func (liveTestService) RemoveClient(string)           {}
+
+// A frame reaches the socket as the snapshot or update message of its key.
+func TestDeliverWritesFramesOfAKey(t *testing.T) {
+	client := newLiveSocketClient("test", nil, slog.New(slog.DiscardHandler))
+	key := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalHour}
+	for version, want := range []LiveCandleServerMessageType{Snapshot, Update} {
+		output := chart.Output{Frame: &chart.Frame{Snapshot: want == Snapshot}, Version: int64(version), Freshness: marketlive.FreshnessFresh}
+		if !client.Deliver(key, output) {
+			t.Fatal("Deliver() = false")
+		}
+		got := <-client.queue
+		if got.Type != want || *got.Symbol != key.Symbol || *got.Interval != CandleInterval(key.Interval) || *got.Version != int64(version) || *got.Freshness != Fresh || got.Chart == nil {
+			t.Fatalf("message = %+v, want %s version %d", got, want, version)
+		}
+	}
+}
 
 // The handshake authenticates the session token offered after the live
 // protocol, or the session cookie when only the live protocol is offered, so
 // no unauthenticated or API token socket is ever upgraded, and other sites
 // cannot use the cookie.
 func TestLiveCandleHandshakeAuthenticatesSession(t *testing.T) {
-	charts := newTestChartService(t, newChartHistoryStub())
-	server := httptest.NewServer(newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)))
+	server := httptest.NewServer(newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, liveTestCharts{}, slog.New(slog.DiscardHandler)))
 	defer server.Close()
 	url := "ws" + strings.TrimPrefix(server.URL, "http")
 	tests := []struct {
@@ -119,7 +139,6 @@ func TestLiveCandleHandshakeAuthenticatesSession(t *testing.T) {
 // Connection limits reject the handshake, so a client at a limit never sees
 // an open socket, and a rejected or failed upgrade keeps no slot.
 func TestLiveCandleHandshakeEnforcesConnectionLimits(t *testing.T) {
-	charts := newTestChartService(t, newChartHistoryStub())
 	tests := []struct {
 		name        string
 		connections int
@@ -133,7 +152,7 @@ func TestLiveCandleHandshakeEnforcesConnectionLimits(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			handler := newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, charts, slog.New(slog.DiscardHandler)).(*liveCandleHandler)
+			handler := newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, liveTestCharts{}, slog.New(slog.DiscardHandler)).(*liveCandleHandler)
 			handler.connections = test.connections
 			if test.user > 0 {
 				handler.userConnections[1] = test.user

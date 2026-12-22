@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"reflect"
 
+	"crypto-scanner/internal/chart"
 	"crypto-scanner/internal/httpapi"
 )
 
@@ -21,7 +22,7 @@ var stubDependencies = httpapi.Dependencies{
 	Authenticator:     struct{ httpapi.Authenticator }{},
 	APITokens:         struct{ httpapi.APITokens }{},
 	Chart:             struct{ httpapi.ChartService }{},
-	LiveCandles:       struct{ httpapi.LiveCandles }{},
+	LiveCandles:       struct{ chart.LiveCandles }{},
 	Favorites:         struct{ httpapi.Favorites }{},
 	Alerts:            struct{ httpapi.PriceAlerts }{},
 	ScannerIndicators: struct{ httpapi.ScannerIndicators }{},

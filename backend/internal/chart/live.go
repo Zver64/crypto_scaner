@@ -16,8 +16,8 @@ const (
 	liveRetryDelay   = 10 * time.Second
 	liveBuildTimeout = 5 * time.Second
 	// tailReloadSize is how many of the newest closed candles a stream event
-	// rereads from storage; it matches the live service's retained candles.
-	tailReloadSize = 16
+	// rereads from storage: those the live service may have changed.
+	tailReloadSize = marketlive.MaxRetainedCandles
 )
 
 // Trigger is the stream event that asks a live session for a new frame.
@@ -113,12 +113,6 @@ func (session *LiveSession) observe(state marketlive.CandleState) {
 	if old := session.states[state.Candle.OpenTime]; !old.Final || state.Final {
 		session.states[state.Candle.OpenTime] = state
 	}
-}
-
-// Forget drops the closed range and any failure state after an unsubscribe.
-func (session *LiveSession) Forget() {
-	session.DropRange()
-	session.retryAt = time.Time{}
 }
 
 // DropRange drops the closed range, e.g. after the client range changed, so

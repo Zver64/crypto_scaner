@@ -79,7 +79,7 @@ func (service *Service) readStored(ctx context.Context, instrumentID int64, inte
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	before := interval.NextOpenTime(through)
-	page, err := service.store.ListCandlePage(ctx, instrumentID, interval, &before, maxRetainedCandles)
+	page, err := service.store.ListCandlePage(ctx, instrumentID, interval, &before, MaxRetainedCandles)
 	if err != nil {
 		return nil, fmt.Errorf("list stored candles: %w", err)
 	}

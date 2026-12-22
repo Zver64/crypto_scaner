@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"crypto-scanner/internal/indicator"
-	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/market/kline"
 	marketlive "crypto-scanner/internal/market/live"
 )
@@ -19,48 +18,35 @@ const maxPendingEvents = 64
 // that carries no candle state, or a history failure the client must see.
 type Output struct {
 	Frame *Frame
+	// Version numbers the frames of a key on one connection without gaps, also
+	// across resubscriptions, so clients ignore late frames.
+	Version int64
 	// Freshness is the last known stream freshness, reported with frames.
 	Freshness marketlive.Freshness
 	Message   *marketlive.Message
 	Err       error
 }
 
-// Deliver hands an output to the client of a stream. It must not block and
-// returns false when the stream should stop, for example because the client
-// is gone or no longer owns the stream.
-type Deliver func(Output) bool
-
-// LiveGroup runs the live streams of one client and waits for them.
-type LiveGroup struct {
-	service *Service
-	workers sync.WaitGroup
-}
-
-// NewLiveGroup starts an empty group of live streams.
-func (service *Service) NewLiveGroup() *LiveGroup { return &LiveGroup{service: service} }
-
-// Wait returns once every stream of the group has stopped. Streams stop when
-// their context ends, when Stop is called, or when delivery fails.
-func (group *LiveGroup) Wait() { group.workers.Wait() }
-
 type streamEvent struct {
 	message      marketlive.Message
 	rangeChanged bool
 }
 
-// LiveStream builds the chart of one symbol and interval on its own goroutine.
+// liveStream builds the chart of one symbol and interval on its own goroutine.
 // It merges the events queued during a build and builds a single frame for the
 // strongest trigger among them, so a slow build never holds up the market
 // stream.
-type LiveStream struct {
-	symbol     string
-	interval   market.CandleInterval
-	deliver    Deliver
+type liveStream struct {
+	key        kline.Key
+	send       func(Output) bool
 	wake       chan struct{}
+	ctx        context.Context
 	cancel     context.CancelFunc
 	subscribed time.Time
 
-	mu      sync.Mutex
+	mu sync.Mutex
+	// stopped is set by stop; nothing is sent after it.
+	stopped bool
 	limit   int
 	configs []indicator.Selection
 	// ranges counts the range changes, so a frame built for an earlier
@@ -69,65 +55,62 @@ type LiveStream struct {
 	pending []streamEvent
 }
 
-// Start runs a stream of the range until ctx ends or Stop is called. Its first
-// snapshot is driven by the live subscription snapshot.
-func (group *LiveGroup) Start(ctx context.Context, symbol string, interval market.CandleInterval, limit int, configs []indicator.Selection, deliver Deliver) *LiveStream {
+// newLiveStream creates a stream of the range that run serves until ctx ends,
+// stop is called, or send, which must not block, returns false.
+func newLiveStream(ctx context.Context, key kline.Key, limit int, configs []indicator.Selection, send func(Output) bool) *liveStream {
 	ctx, cancel := context.WithCancel(ctx)
-	stream := &LiveStream{
-		symbol: symbol, interval: interval, deliver: deliver, wake: make(chan struct{}, 1), cancel: cancel, subscribed: time.Now(),
+	return &liveStream{
+		key: key, send: send, wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel, subscribed: time.Now(),
 		limit: limit, configs: configs,
 	}
-	group.workers.Go(func() {
-		defer cancel()
-		stream.run(ctx, group.service.NewLiveSession(symbol, interval), group.service)
-	})
-	return stream
 }
 
-// Stop ends the stream and cancels a build in progress without waiting.
-func (stream *LiveStream) Stop() { stream.cancel() }
-
-// Enqueue queues a live-service message. It returns false when the stream
-// has too many pending events, so the client cannot keep up.
-func (stream *LiveStream) Enqueue(message marketlive.Message) bool {
-	return stream.enqueue(streamEvent{message: message})
-}
-
-// SetRange changes the range and asks for a rebuilt snapshot of it.
-func (stream *LiveStream) SetRange(limit int, configs []indicator.Selection) bool {
+// stop ends the stream and cancels a build in progress without waiting for
+// it. Nothing is sent once stop returned.
+func (stream *liveStream) stop() {
+	stream.cancel()
 	stream.mu.Lock()
+	stream.stopped = true
+	stream.mu.Unlock()
+}
+
+// deliver sends output unless the stream was stopped, and reports whether the
+// stream should go on.
+func (stream *liveStream) deliver(output Output) bool {
+	stream.mu.Lock()
+	defer stream.mu.Unlock()
+	return stream.deliverLocked(output)
+}
+
+// deliverLocked is deliver for a caller that holds mu.
+func (stream *liveStream) deliverLocked(output Output) bool {
+	return !stream.stopped && stream.send(output)
+}
+
+// setRange changes the range and asks for a rebuilt snapshot of it. It
+// returns false like enqueue.
+func (stream *liveStream) setRange(limit int, configs []indicator.Selection) bool {
+	stream.mu.Lock()
+	defer stream.mu.Unlock()
 	stream.limit, stream.configs = limit, configs
 	stream.ranges++
-	queued := stream.queueLocked(streamEvent{message: marketlive.Message{Key: stream.key()}, rangeChanged: true})
-	stream.mu.Unlock()
-	return stream.notify(queued)
+	return stream.enqueueLocked(streamEvent{rangeChanged: true})
 }
 
-func (stream *LiveStream) key() kline.Key {
-	return kline.Key{Symbol: stream.symbol, Interval: stream.interval}
-}
-
-func (stream *LiveStream) enqueue(event streamEvent) bool {
+// enqueue queues a live-service message. It returns false when the stream has
+// too many pending events, so the client cannot keep up.
+func (stream *liveStream) enqueue(message marketlive.Message) bool {
 	stream.mu.Lock()
-	queued := stream.queueLocked(event)
-	stream.mu.Unlock()
-	return stream.notify(queued)
+	defer stream.mu.Unlock()
+	return stream.enqueueLocked(streamEvent{message: message})
 }
 
-// queueLocked appends event unless too many are pending; the caller holds mu.
-func (stream *LiveStream) queueLocked(event streamEvent) bool {
+// enqueueLocked queues event and wakes run; the caller holds mu.
+func (stream *liveStream) enqueueLocked(event streamEvent) bool {
 	if len(stream.pending) >= maxPendingEvents {
 		return false
 	}
 	stream.pending = append(stream.pending, event)
-	return true
-}
-
-// notify wakes run after an event was queued and returns queued.
-func (stream *LiveStream) notify(queued bool) bool {
-	if !queued {
-		return false
-	}
 	select {
 	case stream.wake <- struct{}{}:
 	default:
@@ -135,7 +118,11 @@ func (stream *LiveStream) notify(queued bool) bool {
 	return true
 }
 
-func (stream *LiveStream) run(ctx context.Context, session *LiveSession, service *Service) {
+// run serves the stream; its first snapshot is driven by the snapshot of the
+// live subscription.
+func (stream *liveStream) run(service *Service) {
+	defer stream.cancel()
+	ctx, session := stream.ctx, service.NewLiveSession(stream.key.Symbol, stream.key.Interval)
 	var freshness marketlive.Freshness
 	delivered := false
 	for {
@@ -191,12 +178,12 @@ func (stream *LiveStream) run(ctx context.Context, session *LiveSession, service
 			stream.mu.Unlock()
 			continue
 		}
-		sent := stream.deliver(Output{Frame: &frame, Freshness: freshness})
+		sent := stream.deliverLocked(Output{Frame: &frame, Freshness: freshness})
 		stream.mu.Unlock()
 		if !sent {
 			return
 		}
-		attributes := []any{"operation", "chart_frame", "symbol", stream.symbol, "interval", stream.interval,
+		attributes := []any{"operation", "chart_frame", "symbol", stream.key.Symbol, "interval", stream.key.Interval,
 			"limit", limit, "snapshot", frame.Snapshot, "events", len(events), "build_duration", time.Since(started)}
 		switch {
 		case frame.Snapshot && !delivered:

@@ -363,10 +363,10 @@ func TestEvictionFromLiveBufferDoesNotRecover(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	service, key, client := recoveringService(t, &historyStub{})
 	ctx := context.Background()
-	for index := range maxRetainedCandles + 1 {
+	for index := range MaxRetainedCandles + 1 {
 		service.apply(ctx, kline.Event{Key: key, Candle: testCandle(start.Add(time.Duration(index)*time.Hour), key.Interval, 1), Final: true, Epoch: 1})
 	}
-	service.apply(ctx, kline.Event{Key: key, Candle: testCandle(start.Add(time.Duration(maxRetainedCandles+1)*time.Hour), key.Interval, 1), Epoch: 1})
+	service.apply(ctx, kline.Event{Key: key, Candle: testCandle(start.Add(time.Duration(MaxRetainedCandles+1)*time.Hour), key.Interval, 1), Epoch: 1})
 	service.workers.Wait()
 	service.mu.Lock()
 	missed := service.states[key].gap

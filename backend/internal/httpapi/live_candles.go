@@ -49,16 +49,9 @@ const (
 // session.
 var errSessionRequired = errors.New("live candles need a Mini App session")
 
-type LiveCandles interface {
-	RegisterClient(marketlive.Client) bool
-	Subscribe(context.Context, marketlive.Client, string, market.CandleInterval) error
-	Unsubscribe(string, kline.Key)
-	RemoveClient(string)
-}
-
 type liveCandleHandler struct {
 	authenticator Authenticator
-	service       LiveCandles
+	service       chart.LiveCandles
 	charts        ChartService
 	logger        *slog.Logger
 	upgrader      websocket.Upgrader
@@ -69,7 +62,7 @@ type liveCandleHandler struct {
 	userConnections map[int64]int
 }
 
-func newLiveCandleHandler(authenticator Authenticator, service LiveCandles, charts ChartService, logger *slog.Logger) http.Handler {
+func newLiveCandleHandler(authenticator Authenticator, service chart.LiveCandles, charts ChartService, logger *slog.Logger) http.Handler {
 	handler := &liveCandleHandler{authenticator: authenticator, service: service, charts: charts, logger: logger, userConnections: make(map[int64]int)}
 	// Chart snapshots are large, repetitive JSON; compressing them saves round
 	// trips on high-latency links, where TCP slow start dominates delivery.
@@ -108,15 +101,13 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 		return
 	}
 	connection.SetReadLimit(maxClientMessage)
-	client := newLiveSocketClient(newRequestID(), connection)
+	client := newLiveSocketClient(newRequestID(), connection, handler.logger)
 	defer client.Close()
-	subscriber := newChartClient(client, handler.charts, handler.logger)
-	// Chart streams may read storage until they stop, so the handler waits
-	// for them before it returns.
-	defer func() { handler.service.RemoveClient(client.ID()); subscriber.Close(); subscriber.Wait() }()
-	if !handler.service.RegisterClient(subscriber) {
+	charts, ok := handler.charts.NewLiveClient(handler.service, client)
+	if !ok {
 		return
 	}
+	defer charts.End()
 	_ = connection.SetReadDeadline(time.Now().Add(clientPongTimeout))
 	connection.SetPongHandler(func(string) error { return connection.SetReadDeadline(time.Now().Add(clientPongTimeout)) })
 	go client.writeLoop()
@@ -165,14 +156,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 				client.enqueueKeyError(key, "invalid_argument", "Invalid indicator selection")
 				continue
 			}
-			// The range is set first, so the snapshot of a new subscription
-			// builds the chart once. Subscribing again to the same key only
-			// changes the chart range.
-			subscriber.setRange(request.Context(), key, limit, configs)
-			err := handler.service.Subscribe(request.Context(), subscriber, key.Symbol, key.Interval)
-			if err != nil {
-				subscriber.forget(key)
-			}
+			err := charts.Subscribe(request.Context(), key, limit, configs)
 			switch {
 			case errors.Is(err, marketlive.ErrInactiveSymbol):
 				client.enqueueKeyError(key, "symbol_not_found", "Symbol is unknown or inactive")
@@ -183,8 +167,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 				client.enqueueKeyError(key, "unavailable", "Live candles are temporarily unavailable")
 			}
 		case Unsubscribe:
-			handler.service.Unsubscribe(client.ID(), key)
-			subscriber.forget(key)
+			charts.Unsubscribe(key)
 			interval := CandleInterval(key.Interval)
 			symbol := key.Symbol
 			if !client.enqueueWire(LiveCandleServerMessage{Type: Unsubscribed, Symbol: &symbol, Interval: &interval}) {
@@ -309,14 +292,15 @@ func readLiveClientMessage(connection *websocket.Conn) (LiveCandleClientMessage,
 type liveSocketClient struct {
 	id         string
 	connection *websocket.Conn
+	logger     *slog.Logger
 	queue      chan LiveCandleServerMessage
 	done       chan struct{}
 	once       sync.Once
 	writeMu    sync.Mutex
 }
 
-func newLiveSocketClient(id string, connection *websocket.Conn) *liveSocketClient {
-	return &liveSocketClient{id: id, connection: connection, queue: make(chan LiveCandleServerMessage, 32), done: make(chan struct{})}
+func newLiveSocketClient(id string, connection *websocket.Conn, logger *slog.Logger) *liveSocketClient {
+	return &liveSocketClient{id: id, connection: connection, logger: logger, queue: make(chan LiveCandleServerMessage, 32), done: make(chan struct{})}
 }
 func (client *liveSocketClient) ID() string { return client.id }
 func (client *liveSocketClient) enqueueWire(message LiveCandleServerMessage) bool {

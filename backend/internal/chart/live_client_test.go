@@ -1,15 +1,13 @@
-package httpapi
+package chart_test
 
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
 	"crypto-scanner/internal/chart"
-	"crypto-scanner/internal/chart/draw"
 	"crypto-scanner/internal/indicator"
 	indicatortalib "crypto-scanner/internal/indicator/talib"
 	"crypto-scanner/internal/market"
@@ -77,36 +75,44 @@ func (store *chartHistoryStub) gate(interval market.CandleInterval) chan struct{
 	return gate
 }
 
-func TestChartClientBuildsANewSubscriptionOnce(t *testing.T) {
+func TestLiveClientBuildsANewSubscriptionOnce(t *testing.T) {
 	store := newChartHistoryStub()
-	client, socket := newTestChartClient(t, store)
+	client, transport := newTestLiveClient(t, store)
 	key := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalHour}
 
-	client.setRange(context.Background(), key, chart.DefaultRange, nil)
+	subscribe(t, client, key, nil)
 	client.Enqueue(marketlive.Message{Kind: marketlive.KindSubscribed, Key: key})
 	client.Enqueue(marketlive.Message{Kind: marketlive.KindSnapshot, Key: key, Freshness: marketlive.FreshnessWaiting})
 
-	if message := receiveChartMessage(t, socket); message.Type != Subscribed {
-		t.Fatalf("first message = %s, want subscribed", message.Type)
+	if first := receiveChartMessage(t, transport); first.Message == nil || first.Message.Kind != marketlive.KindSubscribed {
+		t.Fatalf("first delivery = %+v, want subscribed", first)
 	}
-	snapshot := receiveChartMessage(t, socket)
-	if snapshot.Type != Snapshot || *snapshot.Version != 1 || len(snapshot.Chart.Candles) != 30 {
-		t.Fatalf("second message = %s version %v, want the first snapshot of 30 candles", snapshot.Type, snapshot.Version)
+	snapshot := receiveChartMessage(t, transport)
+	if !isSnapshot(snapshot, 1, 30) {
+		t.Fatalf("second delivery = %+v, want the first snapshot of 30 candles", snapshot)
 	}
-	expectNoChartMessage(t, socket)
+	expectNoChartMessage(t, transport)
 	if calls := store.listCalls(market.IntervalHour); calls != 1 {
 		t.Fatalf("history reads = %d, want 1", calls)
 	}
+
+	// Frames stay numbered across resubscriptions of the connection.
+	client.Unsubscribe(key)
+	subscribe(t, client, key, nil)
+	client.Enqueue(marketlive.Message{Kind: marketlive.KindSnapshot, Key: key})
+	if again := receiveChartMessage(t, transport); !isSnapshot(again, 2, 30) {
+		t.Fatalf("delivery after resubscribing = %+v, want snapshot 2", again)
+	}
 }
 
-func TestChartClientMergesEventsQueuedDuringABuild(t *testing.T) {
+func TestLiveClientMergesEventsQueuedDuringABuild(t *testing.T) {
 	store := newChartHistoryStub()
 	gate := store.gate(market.IntervalHour)
-	client, socket := newTestChartClient(t, store)
+	client, transport := newTestLiveClient(t, store)
 	key := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalHour}
 	selections := []indicator.Selection{{Type: indicatortalib.RSIType, Parameters: indicator.Parameters{"period": 14}}}
 
-	client.setRange(context.Background(), key, chart.DefaultRange, selections)
+	subscribe(t, client, key, selections)
 	client.Enqueue(marketlive.Message{Kind: marketlive.KindSnapshot, Key: key})
 	<-store.entered
 	forming := chartTestCandles(market.IntervalHour, 31)[30]
@@ -118,105 +124,118 @@ func TestChartClientMergesEventsQueuedDuringABuild(t *testing.T) {
 	client.Enqueue(marketlive.Message{Kind: marketlive.KindUpdate, Key: key, Candle: &marketlive.CandleState{Candle: forming, Final: true}, Freshness: marketlive.FreshnessFresh})
 	close(gate)
 
-	if first := receiveChartMessage(t, socket); first.Type != Snapshot || *first.Version != 1 {
-		t.Fatalf("first frame = %s version %v, want snapshot 1", first.Type, first.Version)
+	if first := receiveChartMessage(t, transport); !isSnapshot(first, 1, 30) {
+		t.Fatalf("first delivery = %+v, want snapshot 1", first)
 	}
-	second := receiveChartMessage(t, socket)
-	if second.Type != Snapshot || *second.Version != 2 || len(second.Chart.Candles) != 31 {
-		t.Fatalf("second frame = %s version %v, want one snapshot with the final candle", second.Type, second.Version)
+	second := receiveChartMessage(t, transport)
+	if !isSnapshot(second, 2, 31) {
+		t.Fatalf("second delivery = %+v, want one snapshot with the final candle", second)
 	}
-	expectNoChartMessage(t, socket)
+	expectNoChartMessage(t, transport)
 }
 
-func TestChartClientSendsNothingAfterASubscriptionEnds(t *testing.T) {
+func TestLiveClientSendsNothingAfterASubscriptionEnds(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		store := newChartHistoryStub()
 		store.ignoreCancel, store.fail = true, fail
 		gate := store.gate(market.IntervalHour)
-		client, socket := newTestChartClient(t, store)
+		client, transport := newTestLiveClient(t, store)
 		key := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalHour}
 
-		client.setRange(context.Background(), key, chart.DefaultRange, nil)
+		subscribe(t, client, key, nil)
 		client.Enqueue(marketlive.Message{Kind: marketlive.KindSnapshot, Key: key})
 		<-store.entered
-		client.forget(key)
+		client.Unsubscribe(key)
 		close(gate)
 		// The live service may still publish to recipients it captured earlier.
 		client.Enqueue(marketlive.Message{Kind: marketlive.KindStatus, Key: key, Freshness: marketlive.FreshnessFresh})
 
-		expectNoChartMessage(t, socket)
+		expectNoChartMessage(t, transport)
 	}
 }
 
-func TestChartClientBuildsKeysIndependently(t *testing.T) {
+func TestLiveClientBuildsKeysIndependently(t *testing.T) {
 	store := newChartHistoryStub()
 	gate := store.gate(market.IntervalHour)
 	t.Cleanup(func() { close(gate) })
-	client, socket := newTestChartClient(t, store)
+	client, transport := newTestLiveClient(t, store)
 	hour := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalHour}
 	day := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalDay}
 
-	client.setRange(context.Background(), hour, chart.DefaultRange, nil)
-	client.setRange(context.Background(), day, chart.DefaultRange, nil)
+	subscribe(t, client, hour, nil)
+	subscribe(t, client, day, nil)
 	client.Enqueue(marketlive.Message{Kind: marketlive.KindSnapshot, Key: hour})
 	client.Enqueue(marketlive.Message{Kind: marketlive.KindSnapshot, Key: day})
 
-	message := receiveChartMessage(t, socket)
-	if message.Type != Snapshot || *message.Interval != CandleInterval(market.IntervalDay) {
-		t.Fatalf("frame = %s for %v, want the day snapshot while the hour build is blocked", message.Type, message.Interval)
+	message := receiveChartMessage(t, transport)
+	if message.key != day || !isSnapshot(message, 1, 30) {
+		t.Fatalf("delivery = %+v, want the day snapshot while the hour build is blocked", message)
 	}
 }
 
-func newTestChartClient(t *testing.T, store chart.Store) (*chartClient, *liveSocketClient) {
+// liveStub accepts every subscription; the tests publish its messages.
+type liveStub struct{}
+
+func (liveStub) RegisterClient(marketlive.Client) bool { return true }
+func (liveStub) Subscribe(context.Context, marketlive.Client, string, market.CandleInterval) error {
+	return nil
+}
+func (liveStub) Unsubscribe(string, kline.Key) {}
+func (liveStub) RemoveClient(string)           {}
+
+type delivery struct {
+	key kline.Key
+	chart.Output
+}
+
+// transportStub keeps the deliveries; the tests never let it overflow.
+type transportStub chan delivery
+
+func (transportStub) ID() string { return "test" }
+func (transport transportStub) Deliver(key kline.Key, output chart.Output) bool {
+	transport <- delivery{key, output}
+	return true
+}
+func (transportStub) Close() {}
+
+func newTestLiveClient(t *testing.T, store chart.Store) (*chart.LiveClient, transportStub) {
 	t.Helper()
-	service := newTestChartService(t, store)
-	// The socket has no connection; the test never lets its queue overflow.
-	socket := &liveSocketClient{id: "test", queue: make(chan LiveCandleServerMessage, 64), done: make(chan struct{})}
-	client := newChartClient(socket, service, slog.New(slog.DiscardHandler))
-	// The socket has no connection to close, so only the streams stop.
-	t.Cleanup(func() { client.stop(); client.Wait() })
-	return client, socket
+	transport := make(transportStub, 64)
+	client, ok := newLiveTestService(t, store).NewLiveClient(liveStub{}, transport)
+	if !ok {
+		t.Fatal("client is not registered")
+	}
+	t.Cleanup(client.End)
+	return client, transport
 }
 
-// newTestChartService draws the indicators a chart of store requests with
-// the default drawer.
-func newTestChartService(t *testing.T, store chart.Store) *chart.Service {
+func subscribe(t *testing.T, client *chart.LiveClient, key kline.Key, configs []indicator.Selection) {
 	t.Helper()
-	registry, err := indicator.NewRegistry(indicatortalib.New()...)
-	if err != nil {
+	if err := client.Subscribe(context.Background(), key, chart.DefaultRange, configs); err != nil {
 		t.Fatal(err)
 	}
-	drawers, err := chart.NewDrawers(registry, chart.Palette{Colors: []string{"yellow.5"}, Bullish: "green.6", Bearish: "red.6"}, draw.Default{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	service, err := chart.NewService(store, registry, drawers, emptyChartCatalog{}, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return service
 }
 
-type emptyChartCatalog struct{}
+func isSnapshot(got delivery, version int64, candles int) bool {
+	return got.Frame != nil && got.Frame.Snapshot && got.Version == version && len(got.Frame.Page.Candles) == candles
+}
 
-func (emptyChartCatalog) ChartCatalog(market.CandleInterval) []chart.CatalogIndicator { return nil }
-
-func receiveChartMessage(t *testing.T, socket *liveSocketClient) LiveCandleServerMessage {
+func receiveChartMessage(t *testing.T, transport transportStub) delivery {
 	t.Helper()
 	select {
-	case message := <-socket.queue:
+	case message := <-transport:
 		return message
 	case <-time.After(2 * time.Second):
 		t.Fatal("no chart message")
-		return LiveCandleServerMessage{}
+		return delivery{}
 	}
 }
 
-func expectNoChartMessage(t *testing.T, socket *liveSocketClient) {
+func expectNoChartMessage(t *testing.T, transport transportStub) {
 	t.Helper()
 	select {
-	case message := <-socket.queue:
-		t.Fatalf("unexpected %s message", message.Type)
+	case message := <-transport:
+		t.Fatalf("unexpected delivery %+v", message)
 	case <-time.After(100 * time.Millisecond):
 	}
 }

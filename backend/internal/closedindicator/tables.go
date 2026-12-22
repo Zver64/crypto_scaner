@@ -18,13 +18,10 @@ type tableCache struct {
 	keys map[string]struct{}
 	// values hold the cached values of each history by target key.
 	values map[historyKey]map[string]Value
-	// versions count the expiries of each history, so a value calculated
-	// before one is not cached.
-	versions map[historyKey]uint64
 }
 
 func newTableCache(targets []indicator.Target) *tableCache {
-	cache := &tableCache{values: map[historyKey]map[string]Value{}, versions: map[historyKey]uint64{}}
+	cache := &tableCache{values: map[historyKey]map[string]Value{}}
 	cache.setTargets(targets)
 	return cache
 }
@@ -55,21 +52,16 @@ func (cache *tableCache) get(key pairKey) (Value, bool) {
 
 // expire drops the values of history after it changed.
 func (cache *tableCache) expire(history historyKey) {
-	cache.versions[history]++
 	delete(cache.values, history)
 }
 
-// put caches the value of the table pair of subscription unless history
-// expired since version or a value is cached already, and reports whether
-// value is current.
-func (cache *tableCache) put(subscription Subscription, version uint64, value Value) bool {
+// put caches the value of the table pair of subscription unless a value is
+// cached already.
+func (cache *tableCache) put(subscription Subscription, value Value) {
 	history := subscription.history()
-	if cache.versions[history] != version {
-		return false
-	}
 	key := subscription.Target.Key()
 	if _, kept := cache.keys[key]; !kept {
-		return true
+		return
 	}
 	values := cache.values[history]
 	if values == nil {
@@ -79,7 +71,6 @@ func (cache *tableCache) put(subscription Subscription, version uint64, value Va
 	if _, exists := values[key]; !exists {
 		values[key] = value
 	}
-	return true
 }
 
 // SetTargets replaces the table targets and drops cached values of removed
@@ -119,7 +110,7 @@ func (tracker *Tracker) Latest(ctx context.Context, instrumentIDs []int64) map[i
 	inMemory := map[historyKey]windowCandles{}
 	for _, subscription := range missing {
 		key := subscription.history()
-		versions[key] = tracker.table.versions[key]
+		versions[key] = tracker.versions[key]
 		if current := tracker.windows[key]; current != nil && current.loaded > 0 {
 			inMemory[key] = windowCandles{current.candles, current.loaded}
 		}
@@ -143,9 +134,12 @@ func (tracker *Tracker) Latest(ctx context.Context, instrumentIDs []int64) map[i
 		}
 		// A value calculated before a history change is stale; a newer
 		// known value or none is returned instead.
-		if !tracker.table.put(subscription, versions[subscription.history()], value) {
+		history := subscription.history()
+		if tracker.versions[history] != versions[history] {
 			delete(computed, key)
+			continue
 		}
+		tracker.table.put(subscription, value)
 	}
 	for _, id := range instrumentIDs {
 		values := make([]Value, len(targets))

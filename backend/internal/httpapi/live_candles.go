@@ -319,9 +319,6 @@ func newLiveSocketClient(id string, connection *websocket.Conn) *liveSocketClien
 	return &liveSocketClient{id: id, connection: connection, queue: make(chan LiveCandleServerMessage, 32), done: make(chan struct{})}
 }
 func (client *liveSocketClient) ID() string { return client.id }
-func (client *liveSocketClient) Enqueue(message marketlive.Message) bool {
-	return client.enqueueWire(liveWireMessage(message))
-}
 func (client *liveSocketClient) enqueueWire(message LiveCandleServerMessage) bool {
 	select {
 	case <-client.done:

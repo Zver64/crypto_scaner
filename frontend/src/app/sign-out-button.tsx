@@ -30,7 +30,8 @@ export function SignOutButton() {
 	const signOut = useDeleteSession({
 		mutation: {
 			onSuccess: async () => {
-				await navigate({ to: "/" });
+				// The session has ended, so unsaved changes cannot be kept anymore.
+				await navigate({ ignoreBlocker: true, to: "/" });
 				resetQueries(queryClient);
 			},
 		},

@@ -1,7 +1,7 @@
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 
 interface StrategyDiscardConfirmationProps {
-	// Whether another strategy waits to replace the one with unsaved changes.
+	// Whether closing the strategy with unsaved changes waits for an answer.
 	opened: boolean;
 	onCancel(): void;
 	onConfirm(): void;

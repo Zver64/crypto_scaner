@@ -1,7 +1,9 @@
 import { Button, Group, Loader, Stack, Text } from "@mantine/core";
+import { useWindowEvent } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import { startTransition, useRef, useState } from "react";
 
 import {
 	getListStrategiesQueryKey,
@@ -70,8 +72,11 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	const wide = useWideLayout();
 	const queryClient = useQueryClient();
 	const [draft, setDraft] = useState<StrategyDraft>();
-	// A strategy waiting to replace an open form with unsaved changes.
-	const [pending, setPending] = useState<Omit<StrategyDraft, "revision">>();
+	// What waits until the unsaved changes of the open form are discarded:
+	// opening another strategy, or closing the form when next is undefined.
+	const [pending, setPending] = useState<{
+		next: Omit<StrategyDraft, "revision"> | undefined;
+	}>();
 	const revision = useRef(0);
 	const [removing, setRemoving] = useState<Strategy>();
 	const strategies = useListStrategies({
@@ -119,8 +124,6 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 		},
 	});
 
-	const openingMutation = useCanonicalRules();
-
 	const submit = (values: StrategyFormValues) => {
 		if (!draft) return;
 		const input = strategyInput(values, draft.signal);
@@ -146,18 +149,67 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	// The fields of the open draft, reset to its values when it opens. This
 	// page subscribes to none of them, so edits never render it.
 	const form = useStrategyForm(draft?.values, submit);
+	const unsaved = () =>
+		draft !== undefined &&
+		strategyFormDirty(
+			draft.values,
+			strategyFormValues(form.state.values),
+			draft.signal,
+		);
+	const isSaving = createMutation.isPending || updateMutation.isPending;
+	const show = (next: Omit<StrategyDraft, "revision"> | undefined) => {
+		if (!next) {
+			setDraft(undefined);
+			return;
+		}
+		revision.current += 1;
+		form.reset(next.values);
+		setDraft({ ...next, revision: revision.current });
+	};
+	// Opening another strategy or closing the form would silently drop unsaved
+	// changes, so it asks first. A form that is saving stays open.
+	const open = (next: Omit<StrategyDraft, "revision"> | undefined) => {
+		if (isSaving) return;
+		if (unsaved()) {
+			// A transition renders the dialog after the current event: rendered
+			// during it, the dialog would close on the same Escape press.
+			startTransition(() => setPending({ next }));
+		} else {
+			show(next);
+		}
+	};
+	const openingMutation = useCanonicalRules((strategy, rules) =>
+		open(strategyDraft(strategy, rules)),
+	);
+	// Leaving the page asks about unsaved changes, and waits for a save to end.
+	const navigation = useBlocker({
+		enableBeforeUnload: false,
+		shouldBlockFn: () => !isSaving && unsaved(),
+		withResolver: true,
+	});
+	useBlocker({
+		disabled: !isSaving,
+		enableBeforeUnload: false,
+		shouldBlockFn: () => true,
+	});
+	// The browser warns before closing or reloading the tab. Not through the
+	// blockers: after a history.back() the router skips its next warning.
+	useWindowEvent("beforeunload", (event) => {
+		if (isSaving || unsaved()) event.preventDefault();
+	});
 
 	if (strategies.isPending || catalog.isPending) {
 		return <Loader aria-label={`Loading ${nouns.many}`} />;
 	}
-	if (strategies.isError || catalog.isError) {
+	if (strategies.isLoadingError || catalog.isLoadingError) {
 		return (
 			<Text c="red" size="sm">
 				{`${nouns.title} could not be loaded.`}
 			</Text>
 		);
 	}
-	const isSaving = createMutation.isPending || updateMutation.isPending;
+	const confirmingDiscard =
+		pending !== undefined || navigation.status === "blocked";
 	// Rows wait for saves too, so a strategy is not deleted while it saves.
 	const busy =
 		enabledMutation.isPending ||
@@ -169,26 +221,10 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 		catalog.data.intervals.length === 0 ||
 		(catalog.data.candle_fields.length === 0 &&
 			catalog.data.indicator_types.length === 0);
-	const show = (next: Omit<StrategyDraft, "revision">) => {
-		revision.current += 1;
-		form.reset(next.values);
-		setDraft({ ...next, revision: revision.current });
-	};
-	// Beside the list, opening another strategy would silently drop the
-	// changes of the open one, so it asks first.
-	const open = (next: Omit<StrategyDraft, "revision">) => {
-		if (
-			draft &&
-			strategyFormDirty(
-				draft.values,
-				strategyFormValues(form.state.values),
-				draft.signal,
-			)
-		) {
-			setPending(next);
-		} else {
-			show(next);
-		}
+	const close = () => {
+		// An Escape press in the dialog also reaches the form below it.
+		if (confirmingDiscard) return;
+		open(undefined);
 	};
 	const list = (
 		<Stack gap="md">
@@ -204,7 +240,10 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 			) : null}
 			{/* Full width on phones and in the sidebar. */}
 			<Group grow>
-				<Button disabled={empty} onClick={() => open(newStrategyDraft(kind))}>
+				<Button
+					disabled={empty || isSaving}
+					onClick={() => open(newStrategyDraft(kind))}
+				>
 					{`Add ${nouns.one}`}
 				</Button>
 			</Group>
@@ -223,7 +262,6 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 											message: strategyErrorMessage(error),
 											title: `${nouns.name} could not be opened`,
 										}),
-									onSuccess: (rules) => open(strategyDraft(strategy, rules)),
 								})
 							}
 							onEnabledChange={(enabled) =>
@@ -243,12 +281,16 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	const confirmations = (
 		<>
 			<StrategyDiscardConfirmation
-				onCancel={() => setPending(undefined)}
-				onConfirm={() => {
-					if (pending) show(pending);
+				onCancel={() => {
+					navigation.reset?.();
 					setPending(undefined);
 				}}
-				opened={pending !== undefined}
+				onConfirm={() => {
+					navigation.proceed?.();
+					if (pending) show(pending.next);
+					setPending(undefined);
+				}}
+				opened={confirmingDiscard}
 			/>
 			<StrategyRemovalConfirmation
 				isPending={deleteMutation.isPending}
@@ -270,7 +312,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 				<StrategyForm
 					draft={draft}
 					isSaving={isSaving}
-					onCancel={() => setDraft(undefined)}
+					onCancel={close}
 					catalog={catalog.data}
 					form={form}
 				/>
@@ -287,7 +329,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 							draft={draft}
 							isSaving={isSaving}
 							key={draft.revision}
-							onCancel={() => setDraft(undefined)}
+							onCancel={close}
 							catalog={catalog.data}
 							form={form}
 						/>

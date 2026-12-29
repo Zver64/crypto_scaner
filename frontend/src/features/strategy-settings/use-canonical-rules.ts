@@ -9,8 +9,11 @@ import type { CanonicalRules } from "@/features/strategy-settings/types";
 import type { ApiError } from "@/utils/api-error";
 
 // Spells the rules of a strategy canonically, which the builder needs to
-// open it.
-export function useCanonicalRules() {
+// open it. onSpelled runs with the render current when the rules arrive, not the
+// one that requested them.
+export function useCanonicalRules(
+	onSpelled: (strategy: Strategy, rules: CanonicalRules) => void,
+) {
 	return useMutation<CanonicalRules, ApiError, Strategy>({
 		mutationFn: async (strategy) => {
 			const canonical = async (
@@ -33,5 +36,6 @@ export function useCanonicalRules() {
 				stop_loss_expression: stopLoss,
 			};
 		},
+		onSuccess: (rules, strategy) => onSpelled(strategy, rules),
 	});
 }

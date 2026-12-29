@@ -278,7 +278,7 @@ func TestContractViolationsNameTheirField(t *testing.T) {
 	}{
 		{name: "path pattern", method: http.MethodGet, target: "/api/v1/admin/strategies/not-a-uuid", want: `Invalid path parameter "strategy_id": invalid format`},
 		{name: "body pattern", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: `{"strategy":` + saved + `,"symbol":"BTC/USDT"}`, want: `Invalid request body field "symbol": invalid format`},
-		{name: "alert target", method: http.MethodPost, target: "/api/v1/instruments/BTCUSDT/alerts", body: `{"target":"abc"}`, want: `Invalid request body: at '/target': invalid format`},
+		{name: "alert target", method: http.MethodPost, target: "/api/v1/instruments/BTCUSDT/alerts", body: `{"target":"abc"}`, want: `Invalid request body field "target": invalid format`},
 		{name: "history load symbol", method: http.MethodPost, target: "/api/v1/admin/candle-history-loads", body: `{"symbols":["BTC/USDT"],"intervals":["1h"],"depth":3000}`, want: `Invalid request body field "symbols/0": invalid format`},
 		{name: "saved strategy id", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(`{"kind":"saved","id":"1"}`, ""), want: `Invalid request body field "strategy/id": invalid format`},
 		{name: "date without time", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(saved, `,"from":"2026-02-20"`), want: `Invalid request body field "from": invalid format`},

@@ -33,5 +33,5 @@
 import type { CandleInterval } from './candleInterval.ts';
 
 export type ListChartIndicatorsParams = {
-interval: CandleInterval;
+  interval: CandleInterval;
 };

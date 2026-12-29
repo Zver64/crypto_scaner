@@ -58,7 +58,7 @@ func TestCandleHistoryValidationNamesTheParameter(t *testing.T) {
 		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1d&limit=501", message: `Invalid query parameter "limit": maximum: got 501, want 500`},
 		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=yesterday", message: `Invalid query parameter "before": invalid format`},
 		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=abc%5C", message: `Invalid query parameter "before": invalid format`},
-		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=2026-02-30T00:00:00Z", message: `Invalid parameter "before": invalid format`},
+		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=2026-02-30T00:00:00Z", message: `Invalid query parameter "before": invalid format`},
 		{target: "/api/v1/instruments/%20/candles?interval=1h", message: "Symbol is required"},
 	} {
 		t.Run(test.target, func(t *testing.T) {

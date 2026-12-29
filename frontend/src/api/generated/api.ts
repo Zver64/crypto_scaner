@@ -133,6 +133,26 @@ import type { ErrorType } from '../fetch.ts';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
+
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -186,9 +206,10 @@ export const getLiveness = async ( options?: Parameters<typeof apiFetch>[1]): Pr
 
 
 export const getGetLivenessQueryKey = () => {
-    return [
+    const queryKey = [
     `/health/live`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getLiveness>>, ErrorType<unknown>>;
     }
 
 
@@ -207,13 +228,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLiveness>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLiveness>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLiveness>>, TError> }
 }
 
 export type GetLivenessQueryResult = NonNullable<Awaited<ReturnType<typeof getLiveness>>>
 export type GetLivenessQueryError = ErrorType<unknown>
 
 
+/** @summary Check whether the process is alive */
 export function useGetLiveness<TData = Awaited<ReturnType<typeof getLiveness>>, TError = ErrorType<unknown>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLiveness>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -223,7 +245,8 @@ export function useGetLiveness<TData = Awaited<ReturnType<typeof getLiveness>>, 
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLiveness>>, TError> }
+/** @summary Check whether the process is alive */
 export function useGetLiveness<TData = Awaited<ReturnType<typeof getLiveness>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLiveness>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -233,23 +256,21 @@ export function useGetLiveness<TData = Awaited<ReturnType<typeof getLiveness>>, 
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLiveness>>, TError> }
+/** @summary Check whether the process is alive */
 export function useGetLiveness<TData = Awaited<ReturnType<typeof getLiveness>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLiveness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Check whether the process is alive
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLiveness>>, TError> }
+/** @summary Check whether the process is alive */
 export function useGetLiveness<TData = Awaited<ReturnType<typeof getLiveness>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLiveness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLiveness>>, TError> } {
 
   const queryOptions = getGetLivenessQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getLiveness>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -304,9 +325,10 @@ export const getReadiness = async ( options?: Parameters<typeof apiFetch>[1]): P
 
 
 export const getGetReadinessQueryKey = () => {
-    return [
+    const queryKey = [
     `/health/ready`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getReadiness>>, ErrorType<ReadinessResponse>>;
     }
 
 
@@ -325,13 +347,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReadiness>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReadiness>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadiness>>, TError> }
 }
 
 export type GetReadinessQueryResult = NonNullable<Awaited<ReturnType<typeof getReadiness>>>
 export type GetReadinessQueryError = ErrorType<ReadinessResponse>
 
 
+/** @summary Check whether required service dependencies are ready */
 export function useGetReadiness<TData = Awaited<ReturnType<typeof getReadiness>>, TError = ErrorType<ReadinessResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadiness>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -341,7 +364,8 @@ export function useGetReadiness<TData = Awaited<ReturnType<typeof getReadiness>>
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadiness>>, TError> }
+/** @summary Check whether required service dependencies are ready */
 export function useGetReadiness<TData = Awaited<ReturnType<typeof getReadiness>>, TError = ErrorType<ReadinessResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadiness>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -351,23 +375,21 @@ export function useGetReadiness<TData = Awaited<ReturnType<typeof getReadiness>>
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadiness>>, TError> }
+/** @summary Check whether required service dependencies are ready */
 export function useGetReadiness<TData = Awaited<ReturnType<typeof getReadiness>>, TError = ErrorType<ReadinessResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadiness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Check whether required service dependencies are ready
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadiness>>, TError> }
+/** @summary Check whether required service dependencies are ready */
 export function useGetReadiness<TData = Awaited<ReturnType<typeof getReadiness>>, TError = ErrorType<ReadinessResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadiness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadiness>>, TError> } {
 
   const queryOptions = getGetReadinessQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadiness>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -465,9 +487,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateSessionMutationError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
-    /**
- * @summary Exchange Telegram init data for a session token
- */
+    /** @summary Exchange Telegram init data for a session token */
 export const useCreateSession = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -568,6 +588,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
     /**
+ * A session presented in the `__Host-session` cookie is revoked and the cookie is removed.
  * @summary Revoke the current session
  */
 export const useDeleteSession = <TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>,
@@ -623,9 +644,10 @@ export const startTelegramLogin = async ( options?: Parameters<typeof apiFetch>[
 
 
 export const getStartTelegramLoginQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/auth/telegram/login`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof startTelegramLogin>>, ErrorType<void>>;
     }
 
 
@@ -644,13 +666,19 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startTelegramLogin>>, TError> }
 }
 
 export type StartTelegramLoginQueryResult = NonNullable<Awaited<ReturnType<typeof startTelegramLogin>>>
 export type StartTelegramLoginQueryError = ErrorType<void>
 
 
+/**
+ * Keeps the state, nonce, and PKCE verifier of the sign-in in the
+ * `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+ * to the Telegram authorization address.
+ * @summary Start a browser sign-in with Telegram
+ */
 export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -660,7 +688,13 @@ export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTel
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startTelegramLogin>>, TError> }
+/**
+ * Keeps the state, nonce, and PKCE verifier of the sign-in in the
+ * `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+ * to the Telegram authorization address.
+ * @summary Start a browser sign-in with Telegram
+ */
 export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -670,23 +704,31 @@ export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTel
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startTelegramLogin>>, TError> }
 /**
+ * Keeps the state, nonce, and PKCE verifier of the sign-in in the
+ * `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+ * to the Telegram authorization address.
  * @summary Start a browser sign-in with Telegram
  */
-
 export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startTelegramLogin>>, TError> }
+/**
+ * Keeps the state, nonce, and PKCE verifier of the sign-in in the
+ * `__Host-telegram-login` cookie for 10 minutes and redirects the browser
+ * to the Telegram authorization address.
+ * @summary Start a browser sign-in with Telegram
+ */
+export function useStartTelegramLogin<TData = Awaited<ReturnType<typeof startTelegramLogin>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof startTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startTelegramLogin>>, TError> } {
 
   const queryOptions = getStartTelegramLoginQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof startTelegramLogin>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -754,9 +796,10 @@ export const finishTelegramLogin = async (params?: FinishTelegramLoginParams, op
 
 
 export const getFinishTelegramLoginQueryKey = (params?: FinishTelegramLoginParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/auth/telegram/callback`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, ErrorType<void | BadRequestResponse>>;
     }
 
 
@@ -775,13 +818,22 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, TError> }
 }
 
 export type FinishTelegramLoginQueryResult = NonNullable<Awaited<ReturnType<typeof finishTelegramLogin>>>
 export type FinishTelegramLoginQueryError = ErrorType<void | BadRequestResponse>
 
 
+/**
+ * Telegram redirects the browser here. The server matches `state` with the
+ * `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+ * a verified ID token, and sets the session in the `__Host-session` cookie,
+ * then redirects to `/`. A Telegram user who is not an application user is
+ * redirected to `/?auth_error=access_denied` without a session; any other
+ * failure redirects to `/` without a session.
+ * @summary Finish a browser sign-in with Telegram
+ */
 export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params: undefined |  FinishTelegramLoginParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -791,7 +843,16 @@ export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishT
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, TError> }
+/**
+ * Telegram redirects the browser here. The server matches `state` with the
+ * `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+ * a verified ID token, and sets the session in the `__Host-session` cookie,
+ * then redirects to `/`. A Telegram user who is not an application user is
+ * redirected to `/?auth_error=access_denied` without a session; any other
+ * failure redirects to `/` without a session.
+ * @summary Finish a browser sign-in with Telegram
+ */
 export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -801,23 +862,37 @@ export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishT
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
- params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, TError> }
 /**
+ * Telegram redirects the browser here. The server matches `state` with the
+ * `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+ * a verified ID token, and sets the session in the `__Host-session` cookie,
+ * then redirects to `/`. A Telegram user who is not an application user is
+ * redirected to `/?auth_error=access_denied` without a session; any other
+ * failure redirects to `/` without a session.
  * @summary Finish a browser sign-in with Telegram
  */
-
 export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, TError> }
+/**
+ * Telegram redirects the browser here. The server matches `state` with the
+ * `__Host-telegram-login` cookie, removes that cookie, exchanges `code` for
+ * a verified ID token, and sets the session in the `__Host-session` cookie,
+ * then redirects to `/`. A Telegram user who is not an application user is
+ * redirected to `/?auth_error=access_denied` without a session; any other
+ * failure redirects to `/` without a session.
+ * @summary Finish a browser sign-in with Telegram
+ */
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
+ params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, TError> } {
 
   const queryOptions = getFinishTelegramLoginQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof finishTelegramLogin>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -890,29 +965,16 @@ export const getAnalyzeInstrumentUrl = (symbol: string,) => {
 
 /**
  * @summary Analyze one active instrument
+ * @param symbol Market symbol.
  */
 export const analyzeInstrument = async (symbol: string,
     instrumentAnalysisRequest: InstrumentAnalysisRequest, options?: Parameters<typeof apiFetch>[1]): Promise<analyzeInstrumentResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<analyzeInstrumentResponseSuccess>(getAnalyzeInstrumentUrl(symbol),
+  return apiFetch<analyzeInstrumentResponseSuccess>(getAnalyzeInstrumentUrl(symbol),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(instrumentAnalysisRequest)
   }
 );}
@@ -923,9 +985,10 @@ return apiFetch<analyzeInstrumentResponseSuccess>(getAnalyzeInstrumentUrl(symbol
 
 export const getAnalyzeInstrumentQueryKey = (symbol: string,
     instrumentAnalysisRequest?: InstrumentAnalysisRequest,) => {
-    return [
+    const queryKey = [
     'POST', `/api/v1/analysis/instruments/${symbol}`, instrumentAnalysisRequest
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof analyzeInstrument>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>;
     }
 
 
@@ -945,13 +1008,17 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeInstrument>>, TError> }
 }
 
 export type AnalyzeInstrumentQueryResult = NonNullable<Awaited<ReturnType<typeof analyzeInstrument>>>
 export type AnalyzeInstrumentQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>
 
 
+/**
+ * @summary Analyze one active instrument
+ * @param symbol Market symbol.
+ */
 export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeInstrument>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  symbol: string,
     instrumentAnalysisRequest: InstrumentAnalysisRequest, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData>> & Pick<
@@ -962,7 +1029,11 @@ export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeIn
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeInstrument>>, TError> }
+/**
+ * @summary Analyze one active instrument
+ * @param symbol Market symbol.
+ */
 export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeInstrument>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  symbol: string,
     instrumentAnalysisRequest: InstrumentAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData>> & Pick<
@@ -973,25 +1044,29 @@ export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeIn
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeInstrument>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
- symbol: string,
-    instrumentAnalysisRequest: InstrumentAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeInstrument>>, TError> }
 /**
  * @summary Analyze one active instrument
+ * @param symbol Market symbol.
  */
-
 export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeInstrument>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  symbol: string,
     instrumentAnalysisRequest: InstrumentAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeInstrument>>, TError> }
+/**
+ * @summary Analyze one active instrument
+ * @param symbol Market symbol.
+ */
+export function useAnalyzeInstrument<TData = Awaited<ReturnType<typeof analyzeInstrument>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InsufficientDataResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
+ symbol: string,
+    instrumentAnalysisRequest: InstrumentAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeInstrument>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeInstrument>>, TError> } {
 
   const queryOptions = getAnalyzeInstrumentQueryOptions(symbol,instrumentAnalysisRequest,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeInstrument>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1052,25 +1127,11 @@ export const getAnalyzeMarketUrl = () => {
  */
 export const analyzeMarket = async (marketAnalysisRequest: MarketAnalysisRequest, options?: Parameters<typeof apiFetch>[1]): Promise<analyzeMarketResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<analyzeMarketResponseSuccess>(getAnalyzeMarketUrl(),
+  return apiFetch<analyzeMarketResponseSuccess>(getAnalyzeMarketUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(marketAnalysisRequest)
   }
 );}
@@ -1080,9 +1141,10 @@ return apiFetch<analyzeMarketResponseSuccess>(getAnalyzeMarketUrl(),
 
 
 export const getAnalyzeMarketQueryKey = (marketAnalysisRequest?: MarketAnalysisRequest,) => {
-    return [
+    const queryKey = [
     'POST', `/api/v1/analysis/market`, marketAnalysisRequest
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof analyzeMarket>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>;
     }
 
 
@@ -1101,13 +1163,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeMarket>>, TError> }
 }
 
 export type AnalyzeMarketQueryResult = NonNullable<Awaited<ReturnType<typeof analyzeMarket>>>
 export type AnalyzeMarketQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>
 
 
+/** @summary Analyze the instruments of a universe */
 export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1117,7 +1180,8 @@ export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeMarket>>, TError> }
+/** @summary Analyze the instruments of a universe */
 export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1127,23 +1191,21 @@ export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeMarket>>, TError> }
+/** @summary Analyze the instruments of a universe */
 export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Analyze the instruments of a universe
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeMarket>>, TError> }
+/** @summary Analyze the instruments of a universe */
 export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeMarket>>, TError> } {
 
   const queryOptions = getAnalyzeMarketQueryOptions(marketAnalysisRequest,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof analyzeMarket>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1209,6 +1271,7 @@ export const getListInstrumentCandlesUrl = (symbol: string,
 
 /**
  * @summary List a chronological page of closed candles
+ * @param symbol Market symbol.
  */
 export const listInstrumentCandles = async (symbol: string,
     params: ListInstrumentCandlesParams, options?: Parameters<typeof apiFetch>[1]): Promise<listInstrumentCandlesResponseSuccess> => {
@@ -1228,9 +1291,10 @@ export const listInstrumentCandles = async (symbol: string,
 
 export const getListInstrumentCandlesInfiniteQueryKey = (symbol: string,
     params?: ListInstrumentCandlesParams,) => {
-    return [
+    const queryKey = [
     'infinite', `/api/v1/instruments/${symbol}/candles`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>>;
     }
 
 
@@ -1250,13 +1314,17 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError> }
 }
 
 export type ListInstrumentCandlesInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listInstrumentCandles>>>
 export type ListInstrumentCandlesInfiniteQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>
 
 
+/**
+ * @summary List a chronological page of closed candles
+ * @param symbol Market symbol.
+ */
 export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>>(
  symbol: string,
     params: ListInstrumentCandlesParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']>> & Pick<
@@ -1267,7 +1335,11 @@ export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<Re
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError> }
+/**
+ * @summary List a chronological page of closed candles
+ * @param symbol Market symbol.
+ */
 export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>>(
  symbol: string,
     params: ListInstrumentCandlesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']>> & Pick<
@@ -1278,25 +1350,29 @@ export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<Re
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>>(
- symbol: string,
-    params: ListInstrumentCandlesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError> }
 /**
  * @summary List a chronological page of closed candles
+ * @param symbol Market symbol.
  */
-
 export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>>(
  symbol: string,
     params: ListInstrumentCandlesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError> }
+/**
+ * @summary List a chronological page of closed candles
+ * @param symbol Market symbol.
+ */
+export function useListInstrumentCandlesInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>>(
+ symbol: string,
+    params: ListInstrumentCandlesParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listInstrumentCandles>>, TError, TData, QueryKey, ListInstrumentCandlesParams['before']>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError> } {
 
   const queryOptions = getListInstrumentCandlesInfiniteQueryOptions(symbol,params,options)
 
-  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listInstrumentCandles>>, ListInstrumentCandlesParams['before']>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1382,6 +1458,7 @@ export const getGetInstrumentGridLimitsUrl = (symbol: string,) => {
  * `contract_size` converts contracts to USD and `equal_qty_precision`
  * is the precision of their base-asset equivalent.
  * @summary Get the Binance grid bot limits of an instrument
+ * @param symbol Market symbol.
  */
 export const getInstrumentGridLimits = async (symbol: string, options?: Parameters<typeof apiFetch>[1]): Promise<getInstrumentGridLimitsResponseSuccess> => {
 
@@ -1399,9 +1476,10 @@ export const getInstrumentGridLimits = async (symbol: string, options?: Paramete
 
 
 export const getGetInstrumentGridLimitsQueryKey = (symbol: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/instruments/${symbol}/grid-limits`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>>;
     }
 
 
@@ -1420,13 +1498,40 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError> }
 }
 
 export type GetInstrumentGridLimitsQueryResult = NonNullable<Awaited<ReturnType<typeof getInstrumentGridLimits>>>
 export type GetInstrumentGridLimitsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>
 
 
+/**
+ * Returns what Binance grid bots derive their price range limits and
+ * minimum investment from, for the spot market (`spot`) and for the
+ * trading USD-M USDT-margined perpetual (`usdm`) and COIN-M USD
+ * perpetual (`coinm`) of the instrument's base asset, matched exactly
+ * by Binance's base asset (so `1000PEPEUSDT` is not PEPE's). A futures market is null when the base asset
+ * has no such trading contract or its data is temporarily unavailable;
+ * the spot market is always present. A filter value is 0 when the
+ * symbol has no such filter.
+ *
+ * Spot price range: the bot accepts a lower price down to
+ * `max(min_price, (1 − (1 − bid_multiplier_down) × 0.85) × average_price)`
+ * and an upper price up to
+ * `min(max_price, (1 + (ask_multiplier_up − 1) × 0.85) × average_price)`.
+ * Without a multiplier, clients allow 50% below or above the average
+ * price; a `max_price` of 0 sets no maximum. Grid prices are multiples of
+ * `tick_size`.
+ *
+ * Minimum investment inputs: `min_qty` and `step_size` bound each grid
+ * order's quantity (in the base asset on spot and USD-M, in contracts on
+ * COIN-M) and `min_notional` its value in USDT (spot and USD-M), priced
+ * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
+ * `contract_size` converts contracts to USD and `equal_qty_precision`
+ * is the precision of their base-asset equivalent.
+ * @summary Get the Binance grid bot limits of an instrument
+ * @param symbol Market symbol.
+ */
 export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  symbol: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1436,7 +1541,34 @@ export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof get
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError> }
+/**
+ * Returns what Binance grid bots derive their price range limits and
+ * minimum investment from, for the spot market (`spot`) and for the
+ * trading USD-M USDT-margined perpetual (`usdm`) and COIN-M USD
+ * perpetual (`coinm`) of the instrument's base asset, matched exactly
+ * by Binance's base asset (so `1000PEPEUSDT` is not PEPE's). A futures market is null when the base asset
+ * has no such trading contract or its data is temporarily unavailable;
+ * the spot market is always present. A filter value is 0 when the
+ * symbol has no such filter.
+ *
+ * Spot price range: the bot accepts a lower price down to
+ * `max(min_price, (1 − (1 − bid_multiplier_down) × 0.85) × average_price)`
+ * and an upper price up to
+ * `min(max_price, (1 + (ask_multiplier_up − 1) × 0.85) × average_price)`.
+ * Without a multiplier, clients allow 50% below or above the average
+ * price; a `max_price` of 0 sets no maximum. Grid prices are multiples of
+ * `tick_size`.
+ *
+ * Minimum investment inputs: `min_qty` and `step_size` bound each grid
+ * order's quantity (in the base asset on spot and USD-M, in contracts on
+ * COIN-M) and `min_notional` its value in USDT (spot and USD-M), priced
+ * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
+ * `contract_size` converts contracts to USD and `equal_qty_precision`
+ * is the precision of their base-asset equivalent.
+ * @summary Get the Binance grid bot limits of an instrument
+ * @param symbol Market symbol.
+ */
 export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1446,23 +1578,73 @@ export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof get
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
- symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError> }
 /**
+ * Returns what Binance grid bots derive their price range limits and
+ * minimum investment from, for the spot market (`spot`) and for the
+ * trading USD-M USDT-margined perpetual (`usdm`) and COIN-M USD
+ * perpetual (`coinm`) of the instrument's base asset, matched exactly
+ * by Binance's base asset (so `1000PEPEUSDT` is not PEPE's). A futures market is null when the base asset
+ * has no such trading contract or its data is temporarily unavailable;
+ * the spot market is always present. A filter value is 0 when the
+ * symbol has no such filter.
+ *
+ * Spot price range: the bot accepts a lower price down to
+ * `max(min_price, (1 − (1 − bid_multiplier_down) × 0.85) × average_price)`
+ * and an upper price up to
+ * `min(max_price, (1 + (ask_multiplier_up − 1) × 0.85) × average_price)`.
+ * Without a multiplier, clients allow 50% below or above the average
+ * price; a `max_price` of 0 sets no maximum. Grid prices are multiples of
+ * `tick_size`.
+ *
+ * Minimum investment inputs: `min_qty` and `step_size` bound each grid
+ * order's quantity (in the base asset on spot and USD-M, in contracts on
+ * COIN-M) and `min_notional` its value in USDT (spot and USD-M), priced
+ * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
+ * `contract_size` converts contracts to USD and `equal_qty_precision`
+ * is the precision of their base-asset equivalent.
  * @summary Get the Binance grid bot limits of an instrument
+ * @param symbol Market symbol.
  */
-
 export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError> }
+/**
+ * Returns what Binance grid bots derive their price range limits and
+ * minimum investment from, for the spot market (`spot`) and for the
+ * trading USD-M USDT-margined perpetual (`usdm`) and COIN-M USD
+ * perpetual (`coinm`) of the instrument's base asset, matched exactly
+ * by Binance's base asset (so `1000PEPEUSDT` is not PEPE's). A futures market is null when the base asset
+ * has no such trading contract or its data is temporarily unavailable;
+ * the spot market is always present. A filter value is 0 when the
+ * symbol has no such filter.
+ *
+ * Spot price range: the bot accepts a lower price down to
+ * `max(min_price, (1 − (1 − bid_multiplier_down) × 0.85) × average_price)`
+ * and an upper price up to
+ * `min(max_price, (1 + (ask_multiplier_up − 1) × 0.85) × average_price)`.
+ * Without a multiplier, clients allow 50% below or above the average
+ * price; a `max_price` of 0 sets no maximum. Grid prices are multiples of
+ * `tick_size`.
+ *
+ * Minimum investment inputs: `min_qty` and `step_size` bound each grid
+ * order's quantity (in the base asset on spot and USD-M, in contracts on
+ * COIN-M) and `min_notional` its value in USDT (spot and USD-M), priced
+ * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
+ * `contract_size` converts contracts to USD and `equal_qty_precision`
+ * is the precision of their base-asset equivalent.
+ * @summary Get the Binance grid bot limits of an instrument
+ * @param symbol Market symbol.
+ */
+export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
+ symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError> } {
 
   const queryOptions = getGetInstrumentGridLimitsQueryOptions(symbol,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstrumentGridLimits>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1542,9 +1724,10 @@ export const listChartIndicators = async (params: ListChartIndicatorsParams, opt
 
 
 export const getListChartIndicatorsQueryKey = (params?: ListChartIndicatorsParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/chart/indicators`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listChartIndicators>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>;
     }
 
 
@@ -1563,13 +1746,19 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartIndicators>>, TError> }
 }
 
 export type ListChartIndicatorsQueryResult = NonNullable<Awaited<ReturnType<typeof listChartIndicators>>>
 export type ListChartIndicatorsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
+/**
+ * Clients subscribe to live charts of the interval with each item's `type`
+ * and `parameters`, in this order; the charts arrive drawn as shapes. The
+ * administrator configures the catalog, so it may be empty.
+ * @summary List the indicators charts of an interval request
+ */
 export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1579,7 +1768,13 @@ export function useListChartIndicators<TData = Awaited<ReturnType<typeof listCha
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartIndicators>>, TError> }
+/**
+ * Clients subscribe to live charts of the interval with each item's `type`
+ * and `parameters`, in this order; the charts arrive drawn as shapes. The
+ * administrator configures the catalog, so it may be empty.
+ * @summary List the indicators charts of an interval request
+ */
 export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1589,23 +1784,31 @@ export function useListChartIndicators<TData = Awaited<ReturnType<typeof listCha
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
- params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartIndicators>>, TError> }
 /**
+ * Clients subscribe to live charts of the interval with each item's `type`
+ * and `parameters`, in this order; the charts arrive drawn as shapes. The
+ * administrator configures the catalog, so it may be empty.
  * @summary List the indicators charts of an interval request
  */
-
 export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartIndicators>>, TError> }
+/**
+ * Clients subscribe to live charts of the interval with each item's `type`
+ * and `parameters`, in this order; the charts arrive drawn as shapes. The
+ * administrator configures the catalog, so it may be empty.
+ * @summary List the indicators charts of an interval request
+ */
+export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+ params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartIndicators>>, TError> } {
 
   const queryOptions = getListChartIndicatorsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartIndicators>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1682,9 +1885,10 @@ export const listInstruments = async (params?: ListInstrumentsParams, options?: 
 
 
 export const getListInstrumentsQueryKey = (params?: ListInstrumentsParams,) => {
-    return [
+    const queryKey = [
     `/api/v1/instruments`, ...(params ? [params] : [])
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listInstruments>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>;
     }
 
 
@@ -1703,13 +1907,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInstruments>>, TError> }
 }
 
 export type ListInstrumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listInstruments>>>
 export type ListInstrumentsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
+/** @summary List the active instruments */
 export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: undefined |  ListInstrumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -1719,7 +1924,8 @@ export function useListInstruments<TData = Awaited<ReturnType<typeof listInstrum
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInstruments>>, TError> }
+/** @summary List the active instruments */
 export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1729,23 +1935,21 @@ export function useListInstruments<TData = Awaited<ReturnType<typeof listInstrum
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInstruments>>, TError> }
+/** @summary List the active instruments */
 export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List the active instruments
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInstruments>>, TError> }
+/** @summary List the active instruments */
 export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInstruments>>, TError> } {
 
   const queryOptions = getListInstrumentsQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listInstruments>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1807,9 +2011,10 @@ export const listFavorites = async ( options?: Parameters<typeof apiFetch>[1]): 
 
 
 export const getListFavoritesQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/favorites`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listFavorites>>, ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>;
     }
 
 
@@ -1828,7 +2033,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFavorites>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFavorites>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFavorites>>, TError> }
 }
 
 export type ListFavoritesQueryResult = NonNullable<Awaited<ReturnType<typeof listFavorites>>>
@@ -1844,7 +2049,7 @@ export function useListFavorites<TData = Awaited<ReturnType<typeof listFavorites
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFavorites>>, TError> }
 export function useListFavorites<TData = Awaited<ReturnType<typeof listFavorites>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFavorites>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -1854,20 +2059,19 @@ export function useListFavorites<TData = Awaited<ReturnType<typeof listFavorites
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFavorites>>, TError> }
 export function useListFavorites<TData = Awaited<ReturnType<typeof listFavorites>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFavorites>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFavorites>>, TError> }
 export function useListFavorites<TData = Awaited<ReturnType<typeof listFavorites>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listFavorites>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFavorites>>, TError> } {
 
   const queryOptions = getListFavoritesQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listFavorites>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1923,6 +2127,9 @@ export const getAddFavoriteUrl = (symbol: string,) => {
   return `/api/v1/favorites/${encodeURIComponent(String(symbol))}`
 }
 
+/**
+ * @param symbol Market symbol.
+ */
 export const addFavorite = async (symbol: string, options?: Parameters<typeof apiFetch>[1]): Promise<addFavoriteResponseSuccess> => {
 
   return apiFetch<addFavoriteResponseSuccess>(getAddFavoriteUrl(symbol),
@@ -1970,7 +2177,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AddFavoriteMutationResult = NonNullable<Awaited<ReturnType<typeof addFavorite>>>
 
     export type AddFavoriteMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>
-    export type AddFavoriteMutationVariables = {symbol: string}
+    export type AddFavoriteMutationVariables = {
+/** Market symbol. */
+symbol: string}
 
     export const useAddFavorite = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFavorite>>, TError,AddFavoriteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -2041,6 +2250,9 @@ export const getRemoveFavoriteUrl = (symbol: string,
   return stringifiedParams.length > 0 ? `/api/v1/favorites/${encodeURIComponent(String(symbol))}?${stringifiedParams}` : `/api/v1/favorites/${encodeURIComponent(String(symbol))}`
 }
 
+/**
+ * @param symbol Market symbol.
+ */
 export const removeFavorite = async (symbol: string,
     params?: RemoveFavoriteParams, options?: Parameters<typeof apiFetch>[1]): Promise<removeFavoriteResponseSuccess> => {
 
@@ -2089,7 +2301,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveFavoriteMutationResult = NonNullable<Awaited<ReturnType<typeof removeFavorite>>>
 
     export type RemoveFavoriteMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>
-    export type RemoveFavoriteMutationVariables = {symbol: string;params?: RemoveFavoriteParams}
+    export type RemoveFavoriteMutationVariables = {
+/** Market symbol. */
+symbol: string;params?: RemoveFavoriteParams}
 
     export const useRemoveFavorite = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFavorite>>, TError,RemoveFavoriteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -2142,6 +2356,9 @@ export const getListPriceAlertsUrl = (symbol: string,) => {
   return `/api/v1/instruments/${encodeURIComponent(String(symbol))}/alerts`
 }
 
+/**
+ * @param symbol Market symbol.
+ */
 export const listPriceAlerts = async (symbol: string, options?: Parameters<typeof apiFetch>[1]): Promise<listPriceAlertsResponseSuccess> => {
 
   return apiFetch<listPriceAlertsResponseSuccess>(getListPriceAlertsUrl(symbol),
@@ -2158,9 +2375,10 @@ export const listPriceAlerts = async (symbol: string, options?: Parameters<typeo
 
 
 export const getListPriceAlertsQueryKey = (symbol: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/instruments/${symbol}/alerts`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listPriceAlerts>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>;
     }
 
 
@@ -2179,13 +2397,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPriceAlerts>>, TError> }
 }
 
 export type ListPriceAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listPriceAlerts>>>
 export type ListPriceAlertsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
+/** @param symbol Market symbol. */
 export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2195,7 +2414,8 @@ export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAl
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPriceAlerts>>, TError> }
+/** @param symbol Market symbol. */
 export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2205,20 +2425,21 @@ export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAl
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPriceAlerts>>, TError> }
+/** @param symbol Market symbol. */
 export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPriceAlerts>>, TError> }
+/** @param symbol Market symbol. */
 export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPriceAlerts>>, TError> } {
 
   const queryOptions = getListPriceAlertsQueryOptions(symbol,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPriceAlerts>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2279,28 +2500,17 @@ export const getCreatePriceAlertUrl = (symbol: string,) => {
   return `/api/v1/instruments/${encodeURIComponent(String(symbol))}/alerts`
 }
 
+/**
+ * @param symbol Market symbol.
+ */
 export const createPriceAlert = async (symbol: string,
     priceAlertInput: PriceAlertInput, options?: Parameters<typeof apiFetch>[1]): Promise<createPriceAlertResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<createPriceAlertResponseSuccess>(getCreatePriceAlertUrl(symbol),
+  return apiFetch<createPriceAlertResponseSuccess>(getCreatePriceAlertUrl(symbol),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(priceAlertInput)
   }
 );}
@@ -2341,7 +2551,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreatePriceAlertMutationResult = NonNullable<Awaited<ReturnType<typeof createPriceAlert>>>
     export type CreatePriceAlertMutationBody = PriceAlertInput
     export type CreatePriceAlertMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | AlertConflictResponse | InternalErrorResponse>
-    export type CreatePriceAlertMutationVariables = {symbol: string;data: PriceAlertInput}
+    export type CreatePriceAlertMutationVariables = {
+/** Market symbol. */
+symbol: string;data: PriceAlertInput}
 
     export const useCreatePriceAlert = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | AlertConflictResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPriceAlert>>, TError,CreatePriceAlertMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
@@ -2407,25 +2619,11 @@ export const getUpdatePriceAlertUrl = (alertId: number,) => {
 export const updatePriceAlert = async (alertId: number,
     priceAlertInput: PriceAlertInput, options?: Parameters<typeof apiFetch>[1]): Promise<updatePriceAlertResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<updatePriceAlertResponseSuccess>(getUpdatePriceAlertUrl(alertId),
+  return apiFetch<updatePriceAlertResponseSuccess>(getUpdatePriceAlertUrl(alertId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(priceAlertInput)
   }
 );}
@@ -2638,9 +2836,10 @@ export const getCurrentUser = async ( options?: Parameters<typeof apiFetch>[1]):
 
 
 export const getGetCurrentUserQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/me`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCurrentUser>>, ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>;
     }
 
 
@@ -2659,13 +2858,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
 }
 
 export type GetCurrentUserQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
 export type GetCurrentUserQueryError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
+/** @summary Describe the authenticated user */
 export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2675,7 +2875,8 @@ export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUs
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
+/** @summary Describe the authenticated user */
 export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2685,23 +2886,21 @@ export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUs
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
+/** @summary Describe the authenticated user */
 export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Describe the authenticated user
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> }
+/** @summary Describe the authenticated user */
 export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> } {
 
   const queryOptions = getGetCurrentUserQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCurrentUser>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2767,9 +2966,10 @@ export const listIndicatorTypes = async ( options?: Parameters<typeof apiFetch>[
 
 
 export const getListIndicatorTypesQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/indicator-types`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -2788,13 +2988,17 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, TError> }
 }
 
 export type ListIndicatorTypesQueryResult = NonNullable<Awaited<ReturnType<typeof listIndicatorTypes>>>
 export type ListIndicatorTypesQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * Self-descriptions of the registered indicators, used to build the scanner indicator form.
+ * @summary List every indicator the scanner can calculate
+ */
 export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndicatorTypes>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2804,7 +3008,11 @@ export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndi
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, TError> }
+/**
+ * Self-descriptions of the registered indicators, used to build the scanner indicator form.
+ * @summary List every indicator the scanner can calculate
+ */
 export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndicatorTypes>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2814,23 +3022,27 @@ export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndi
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndicatorTypes>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, TError> }
 /**
+ * Self-descriptions of the registered indicators, used to build the scanner indicator form.
  * @summary List every indicator the scanner can calculate
  */
-
 export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndicatorTypes>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, TError> }
+/**
+ * Self-descriptions of the registered indicators, used to build the scanner indicator form.
+ * @summary List every indicator the scanner can calculate
+ */
+export function useListIndicatorTypes<TData = Awaited<ReturnType<typeof listIndicatorTypes>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIndicatorTypes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, TError> } {
 
   const queryOptions = getListIndicatorTypesQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listIndicatorTypes>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2900,9 +3112,10 @@ export const listScannerIndicators = async ( options?: Parameters<typeof apiFetc
 
 
 export const getListScannerIndicatorsQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/scanner-indicators`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listScannerIndicators>>, ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -2921,13 +3134,21 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listScannerIndicators>>, TError> }
 }
 
 export type ListScannerIndicatorsQueryResult = NonNullable<Awaited<ReturnType<typeof listScannerIndicators>>>
 export type ListScannerIndicatorsQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * Strategies can read every configured indicator on every interval. Each
+ * of its periods draws it on the charts of the period's interval when
+ * `show_in_chart` is set and shows it as a market table column when
+ * `show_in_table` is set. Items are in display order, which orders the
+ * table columns and the chart indicators of every interval.
+ * @summary List the configured scanner indicators
+ */
 export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listScannerIndicators>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -2937,7 +3158,15 @@ export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listS
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listScannerIndicators>>, TError> }
+/**
+ * Strategies can read every configured indicator on every interval. Each
+ * of its periods draws it on the charts of the period's interval when
+ * `show_in_chart` is set and shows it as a market table column when
+ * `show_in_table` is set. Items are in display order, which orders the
+ * table columns and the chart indicators of every interval.
+ * @summary List the configured scanner indicators
+ */
 export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listScannerIndicators>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -2947,23 +3176,35 @@ export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listS
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listScannerIndicators>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listScannerIndicators>>, TError> }
 /**
+ * Strategies can read every configured indicator on every interval. Each
+ * of its periods draws it on the charts of the period's interval when
+ * `show_in_chart` is set and shows it as a market table column when
+ * `show_in_table` is set. Items are in display order, which orders the
+ * table columns and the chart indicators of every interval.
  * @summary List the configured scanner indicators
  */
-
 export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listScannerIndicators>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listScannerIndicators>>, TError> }
+/**
+ * Strategies can read every configured indicator on every interval. Each
+ * of its periods draws it on the charts of the period's interval when
+ * `show_in_chart` is set and shows it as a market table column when
+ * `show_in_table` is set. Items are in display order, which orders the
+ * table columns and the chart indicators of every interval.
+ * @summary List the configured scanner indicators
+ */
+export function useListScannerIndicators<TData = Awaited<ReturnType<typeof listScannerIndicators>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listScannerIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listScannerIndicators>>, TError> } {
 
   const queryOptions = getListScannerIndicatorsQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listScannerIndicators>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3025,25 +3266,11 @@ export const getCreateScannerIndicatorUrl = () => {
  */
 export const createScannerIndicator = async (scannerIndicatorInput: ScannerIndicatorInput, options?: Parameters<typeof apiFetch>[1]): Promise<createScannerIndicatorResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<createScannerIndicatorResponseSuccess>(getCreateScannerIndicatorUrl(),
+  return apiFetch<createScannerIndicatorResponseSuccess>(getCreateScannerIndicatorUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(scannerIndicatorInput)
   }
 );}
@@ -3087,6 +3314,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateScannerIndicatorMutationVariables = {data: ScannerIndicatorInput}
 
     /**
+ * Adds the indicator at the end of the display order.
  * @summary Add a scanner indicator with its periods
  */
 export const useCreateScannerIndicator = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorConflictResponse | InternalErrorResponse>,
@@ -3150,25 +3378,11 @@ export const getReorderScannerIndicatorsUrl = () => {
  */
 export const reorderScannerIndicators = async (scannerIndicatorOrder: ScannerIndicatorOrder, options?: Parameters<typeof apiFetch>[1]): Promise<reorderScannerIndicatorsResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<reorderScannerIndicatorsResponseSuccess>(getReorderScannerIndicatorsUrl(),
+  return apiFetch<reorderScannerIndicatorsResponseSuccess>(getReorderScannerIndicatorsUrl(),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(scannerIndicatorOrder)
   }
 );}
@@ -3211,9 +3425,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ReorderScannerIndicatorsMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>
     export type ReorderScannerIndicatorsMutationVariables = {data: ScannerIndicatorOrder}
 
-    /**
- * @summary Set the display order of the scanner indicators
- */
+    /** @summary Set the display order of the scanner indicators */
 export const useReorderScannerIndicators = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderScannerIndicators>>, TError,ReorderScannerIndicatorsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -3281,25 +3493,11 @@ export const getUpdateScannerIndicatorUrl = (indicatorId: number,) => {
 export const updateScannerIndicator = async (indicatorId: number,
     scannerIndicatorUpdate: ScannerIndicatorUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updateScannerIndicatorResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<updateScannerIndicatorResponseSuccess>(getUpdateScannerIndicatorUrl(indicatorId),
+  return apiFetch<updateScannerIndicatorResponseSuccess>(getUpdateScannerIndicatorUrl(indicatorId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(scannerIndicatorUpdate)
   }
 );}
@@ -3342,9 +3540,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateScannerIndicatorMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | ScannerIndicatorConflictResponse | InternalErrorResponse>
     export type UpdateScannerIndicatorMutationVariables = {indicatorId: number;data: ScannerIndicatorUpdate}
 
-    /**
- * @summary Replace the periods and pane scale of a scanner indicator
- */
+    /** @summary Replace the periods and pane scale of a scanner indicator */
 export const useUpdateScannerIndicator = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | ScannerIndicatorConflictResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateScannerIndicator>>, TError,UpdateScannerIndicatorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -3453,9 +3649,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteScannerIndicatorMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>
     export type DeleteScannerIndicatorMutationVariables = {indicatorId: number}
 
-    /**
- * @summary Remove a scanner indicator
- */
+    /** @summary Remove a scanner indicator */
 export const useDeleteScannerIndicator = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScannerIndicator>>, TError,DeleteScannerIndicatorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -3522,9 +3716,10 @@ export const listUsers = async ( options?: Parameters<typeof apiFetch>[1]): Prom
 
 
 export const getListUsersQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/users`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listUsers>>, ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -3543,13 +3738,17 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> }
 }
 
 export type ListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
 export type ListUsersQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * Users are added through the Telegram bot. The administrator comes first.
+ * @summary List the application users
+ */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3559,7 +3758,11 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> }
+/**
+ * Users are added through the Telegram bot. The administrator comes first.
+ * @summary List the application users
+ */
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3569,23 +3772,27 @@ export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TErr
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> }
 /**
+ * Users are added through the Telegram bot. The administrator comes first.
  * @summary List the application users
  */
-
 export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> }
+/**
+ * Users are added through the Telegram bot. The administrator comes first.
+ * @summary List the application users
+ */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> } {
 
   const queryOptions = getListUsersQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -3653,25 +3860,11 @@ export const getUpdateUserUrl = (telegramId: number,) => {
 export const updateUser = async (telegramId: number,
     userUpdate: UserUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updateUserResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<updateUserResponseSuccess>(getUpdateUserUrl(telegramId),
+  return apiFetch<updateUserResponseSuccess>(getUpdateUserUrl(telegramId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(userUpdate)
   }
 );}
@@ -3715,6 +3908,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateUserMutationVariables = {telegramId: number;data: UserUpdate}
 
     /**
+ * The administrator always receives them and cannot be changed.
  * @summary Choose whether a user receives strategy alerts
  */
 export const useUpdateUser = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
@@ -3832,6 +4026,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteUserMutationVariables = {telegramId: number}
 
     /**
+ * The user loses access, and their favorites and price alerts are deleted. The administrator cannot be deleted.
  * @summary Delete an application user
  */
 export const useDeleteUser = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
@@ -3904,9 +4099,10 @@ export const getStrategyCatalog = async ( options?: Parameters<typeof apiFetch>[
 
 
 export const getGetStrategyCatalogQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/strategy-catalog`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -3925,13 +4121,21 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, TError> }
 }
 
 export type GetStrategyCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getStrategyCatalog>>>
 export type GetStrategyCatalogQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * The configured indicators in display order with their calls, every
+ * indicator type calls may name, the candle fields, the periods every
+ * indicator and candle field call takes first, and the position
+ * variables of exit rules. Expressions read indicators that are not
+ * configured all the same.
+ * @summary List what strategy expressions read
+ */
 export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrategyCatalog>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -3941,7 +4145,15 @@ export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrat
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, TError> }
+/**
+ * The configured indicators in display order with their calls, every
+ * indicator type calls may name, the candle fields, the periods every
+ * indicator and candle field call takes first, and the position
+ * variables of exit rules. Expressions read indicators that are not
+ * configured all the same.
+ * @summary List what strategy expressions read
+ */
 export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrategyCatalog>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -3951,23 +4163,35 @@ export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrat
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrategyCatalog>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, TError> }
 /**
+ * The configured indicators in display order with their calls, every
+ * indicator type calls may name, the candle fields, the periods every
+ * indicator and candle field call takes first, and the position
+ * variables of exit rules. Expressions read indicators that are not
+ * configured all the same.
  * @summary List what strategy expressions read
  */
-
 export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrategyCatalog>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, TError> }
+/**
+ * The configured indicators in display order with their calls, every
+ * indicator type calls may name, the candle fields, the periods every
+ * indicator and candle field call takes first, and the position
+ * variables of exit rules. Expressions read indicators that are not
+ * configured all the same.
+ * @summary List what strategy expressions read
+ */
+export function useGetStrategyCatalog<TData = Awaited<ReturnType<typeof getStrategyCatalog>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategyCatalog>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, TError> } {
 
   const queryOptions = getGetStrategyCatalogQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategyCatalog>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -4030,25 +4254,11 @@ export const getValidateStrategyUrl = () => {
  */
 export const validateStrategy = async (strategyValidationInput: StrategyValidationInput, options?: Parameters<typeof apiFetch>[1]): Promise<validateStrategyResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<validateStrategyResponseSuccess>(getValidateStrategyUrl(),
+  return apiFetch<validateStrategyResponseSuccess>(getValidateStrategyUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(strategyValidationInput)
   }
 );}
@@ -4092,6 +4302,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ValidateStrategyMutationVariables = {data: StrategyValidationInput}
 
     /**
+ * Lists every problem that would reject the expression as the entry
+ * rule of a strategy, as its exit rule, which may also read the
+ * position variables, or as a price: syntax, unknown indicators,
+ * periods, parameters, outputs, and functions, history depth, and coins
+ * read through `Of` that are not active. Whatever the problems, it
+ * returns the expression with every call that resolves spelled
+ * canonically and the indicators it calls, configured or not.
  * @summary Check a strategy expression
  */
 export const useValidateStrategy = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>,
@@ -4178,9 +4395,10 @@ export const listStrategies = async ( options?: Parameters<typeof apiFetch>[1]):
 
 
 export const getListStrategiesQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/strategies`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listStrategies>>, ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -4199,13 +4417,35 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listStrategies>>, TError> }
 }
 
 export type ListStrategiesQueryResult = NonNullable<Awaited<ReturnType<typeof listStrategies>>>
 export type ListStrategiesQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * Enabled strategies trade their coins, and signals their coins or every
+ * active coin, on the closed candles of the finest interval their rules read. An entry signal is
+ * the entry rule turning from false to true. A strategy that exits,
+ * through an exit rule, a take profit, or a stop loss, holds one buy per
+ * trade: a signal opens a trade, fixing its take profit and stop loss
+ * prices at the signal's close, and signals during the trade buy
+ * nothing. A strategy without exits buys at every signal and never
+ * sells. A candle reaching the stop loss or the take profit sells the
+ * trade there, the stop loss first when it reaches both; the exit rule
+ * being true sells it at the next open. A sell counts the entry as
+ * false on its candle. A strategy trades in its `direction`, long or
+ * short; a short strategy opens a short position instead of buying,
+ * always has a take profit below and a stop loss above the close, and
+ * closes when the price rises to the stop loss or falls to the take
+ * profit. A strategy with `signal` true is a signal instead: it has no
+ * exits, buys nothing, and only announces its entry signals with the
+ * move its `direction` expects, which may also be sideways or none in particular (simple), on the
+ * coins within its market cap range. The administrator and users with strategy alerts get a
+ * Telegram message for every buy, sell, short, cover, and signal.
+ * @summary List the strategies
+ */
 export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategies>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4215,7 +4455,29 @@ export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategi
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listStrategies>>, TError> }
+/**
+ * Enabled strategies trade their coins, and signals their coins or every
+ * active coin, on the closed candles of the finest interval their rules read. An entry signal is
+ * the entry rule turning from false to true. A strategy that exits,
+ * through an exit rule, a take profit, or a stop loss, holds one buy per
+ * trade: a signal opens a trade, fixing its take profit and stop loss
+ * prices at the signal's close, and signals during the trade buy
+ * nothing. A strategy without exits buys at every signal and never
+ * sells. A candle reaching the stop loss or the take profit sells the
+ * trade there, the stop loss first when it reaches both; the exit rule
+ * being true sells it at the next open. A sell counts the entry as
+ * false on its candle. A strategy trades in its `direction`, long or
+ * short; a short strategy opens a short position instead of buying,
+ * always has a take profit below and a stop loss above the close, and
+ * closes when the price rises to the stop loss or falls to the take
+ * profit. A strategy with `signal` true is a signal instead: it has no
+ * exits, buys nothing, and only announces its entry signals with the
+ * move its `direction` expects, which may also be sideways or none in particular (simple), on the
+ * coins within its market cap range. The administrator and users with strategy alerts get a
+ * Telegram message for every buy, sell, short, cover, and signal.
+ * @summary List the strategies
+ */
 export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategies>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4225,23 +4487,63 @@ export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategi
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategies>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listStrategies>>, TError> }
 /**
+ * Enabled strategies trade their coins, and signals their coins or every
+ * active coin, on the closed candles of the finest interval their rules read. An entry signal is
+ * the entry rule turning from false to true. A strategy that exits,
+ * through an exit rule, a take profit, or a stop loss, holds one buy per
+ * trade: a signal opens a trade, fixing its take profit and stop loss
+ * prices at the signal's close, and signals during the trade buy
+ * nothing. A strategy without exits buys at every signal and never
+ * sells. A candle reaching the stop loss or the take profit sells the
+ * trade there, the stop loss first when it reaches both; the exit rule
+ * being true sells it at the next open. A sell counts the entry as
+ * false on its candle. A strategy trades in its `direction`, long or
+ * short; a short strategy opens a short position instead of buying,
+ * always has a take profit below and a stop loss above the close, and
+ * closes when the price rises to the stop loss or falls to the take
+ * profit. A strategy with `signal` true is a signal instead: it has no
+ * exits, buys nothing, and only announces its entry signals with the
+ * move its `direction` expects, which may also be sideways or none in particular (simple), on the
+ * coins within its market cap range. The administrator and users with strategy alerts get a
+ * Telegram message for every buy, sell, short, cover, and signal.
  * @summary List the strategies
  */
-
 export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategies>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listStrategies>>, TError> }
+/**
+ * Enabled strategies trade their coins, and signals their coins or every
+ * active coin, on the closed candles of the finest interval their rules read. An entry signal is
+ * the entry rule turning from false to true. A strategy that exits,
+ * through an exit rule, a take profit, or a stop loss, holds one buy per
+ * trade: a signal opens a trade, fixing its take profit and stop loss
+ * prices at the signal's close, and signals during the trade buy
+ * nothing. A strategy without exits buys at every signal and never
+ * sells. A candle reaching the stop loss or the take profit sells the
+ * trade there, the stop loss first when it reaches both; the exit rule
+ * being true sells it at the next open. A sell counts the entry as
+ * false on its candle. A strategy trades in its `direction`, long or
+ * short; a short strategy opens a short position instead of buying,
+ * always has a take profit below and a stop loss above the close, and
+ * closes when the price rises to the stop loss or falls to the take
+ * profit. A strategy with `signal` true is a signal instead: it has no
+ * exits, buys nothing, and only announces its entry signals with the
+ * move its `direction` expects, which may also be sideways or none in particular (simple), on the
+ * coins within its market cap range. The administrator and users with strategy alerts get a
+ * Telegram message for every buy, sell, short, cover, and signal.
+ * @summary List the strategies
+ */
+export function useListStrategies<TData = Awaited<ReturnType<typeof listStrategies>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listStrategies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listStrategies>>, TError> } {
 
   const queryOptions = getListStrategiesQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listStrategies>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -4303,25 +4605,11 @@ export const getCreateStrategyUrl = () => {
  */
 export const createStrategy = async (strategyInput: StrategyInput, options?: Parameters<typeof apiFetch>[1]): Promise<createStrategyResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<createStrategyResponseSuccess>(getCreateStrategyUrl(),
+  return apiFetch<createStrategyResponseSuccess>(getCreateStrategyUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(strategyInput)
   }
 );}
@@ -4365,6 +4653,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateStrategyMutationVariables = {data: StrategyInput}
 
     /**
+ * An enabled strategy announces the instruments whose entry is true now, then signals buys and sells.
  * @summary Add a strategy
  */
 export const useCreateStrategy = <TError = ErrorType<StrategyInvalidResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyConflictResponse | InternalErrorResponse>,
@@ -4442,9 +4731,10 @@ export const getStrategy = async (strategyId: string, options?: Parameters<typeo
 
 
 export const getGetStrategyQueryKey = (strategyId: string,) => {
-    return [
+    const queryKey = [
     `/api/v1/admin/strategies/${strategyId}`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getStrategy>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>;
     }
 
 
@@ -4463,13 +4753,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: strategyId !== null && strategyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: strategyId !== null && strategyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategy>>, TError> }
 }
 
 export type GetStrategyQueryResult = NonNullable<Awaited<ReturnType<typeof getStrategy>>>
 export type GetStrategyQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>
 
 
+/** @summary Show a strategy */
 export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -4479,7 +4770,8 @@ export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, 
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategy>>, TError> }
+/** @summary Show a strategy */
 export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -4489,23 +4781,21 @@ export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, 
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategy>>, TError> }
+/** @summary Show a strategy */
 export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Show a strategy
- */
-
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategy>>, TError> }
+/** @summary Show a strategy */
 export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategy>>, TError> } {
 
   const queryOptions = getGetStrategyQueryOptions(strategyId,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStrategy>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -4573,25 +4863,11 @@ export const getUpdateStrategyUrl = (strategyId: string,) => {
 export const updateStrategy = async (strategyId: string,
     strategyUpdate: StrategyUpdate, options?: Parameters<typeof apiFetch>[1]): Promise<updateStrategyResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<updateStrategyResponseSuccess>(getUpdateStrategyUrl(strategyId),
+  return apiFetch<updateStrategyResponseSuccess>(getUpdateStrategyUrl(strategyId),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(strategyUpdate)
   }
 );}
@@ -4635,6 +4911,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateStrategyMutationVariables = {strategyId: string;data: StrategyUpdate}
 
     /**
+ * A change of how an enabled strategy trades or of its coins forgets its open trades and starts it afresh.
  * @summary Change a strategy
  */
 export const useUpdateStrategy = <TError = ErrorType<StrategyInvalidResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | StrategyConflictResponse | InternalErrorResponse>,
@@ -4700,25 +4977,11 @@ export const getSetStrategyEnabledUrl = (strategyId: string,) => {
 export const setStrategyEnabled = async (strategyId: string,
     strategyEnabled: StrategyEnabled, options?: Parameters<typeof apiFetch>[1]): Promise<setStrategyEnabledResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<setStrategyEnabledResponseSuccess>(getSetStrategyEnabledUrl(strategyId),
+  return apiFetch<setStrategyEnabledResponseSuccess>(getSetStrategyEnabledUrl(strategyId),
   {
     ...options,
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(strategyEnabled)
   }
 );}
@@ -4762,6 +5025,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetStrategyEnabledMutationVariables = {strategyId: string;data: StrategyEnabled}
 
     /**
+ * Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
  * @summary Turn a strategy on or off
  */
 export const useSetStrategyEnabled = <TError = ErrorType<StrategyInvalidResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>,
@@ -4872,9 +5136,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteStrategyMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>
     export type DeleteStrategyMutationVariables = {strategyId: string}
 
-    /**
- * @summary Remove a strategy
- */
+    /** @summary Remove a strategy */
 export const useDeleteStrategy = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStrategy>>, TError,DeleteStrategyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
@@ -4976,25 +5238,11 @@ export const getBacktestStrategyUrl = () => {
  */
 export const backtestStrategy = async (strategyBacktestInput: StrategyBacktestInput, options?: Parameters<typeof apiFetch>[1]): Promise<backtestStrategyResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<backtestStrategyResponseSuccess>(getBacktestStrategyUrl(),
+  return apiFetch<backtestStrategyResponseSuccess>(getBacktestStrategyUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(strategyBacktestInput)
   }
 );}
@@ -5038,6 +5286,36 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type BacktestStrategyMutationVariables = {data: StrategyBacktestInput}
 
     /**
+ * Backtests a saved strategy, enabled or not, or an unsaved one, whose
+ * rules are checked as a save checks them. It evaluates the strategy at
+ * the close of every
+ * stored candle of the finest interval its rules read, and replays its
+ * trades exactly as live signals trade, starting without a trade. Any active coin can be
+ * backtested; coins read through `Of` must be active, otherwise the
+ * request is rejected. Only the stored closed
+ * history is replayed (up to 20,000 candles; the administrator loads
+ * deeper history with `POST /api/v1/admin/candle-history-loads`,
+ * backtests never load it); when older candles may be missing, candles
+ * before the full indicator warm-up are not evaluated.
+ *
+ * Every buy spends the same amount at the open of the candle after its
+ * signal. A take profit or stop loss sells every buy of the trade at its
+ * price on the candle that reaches it, or at that candle's open when it
+ * opens past it; an exit rule sells at the open of the candle after its
+ * signal. Both sides pay `fee`. A trade still open when the history
+ * ends is valued at the last close. `from` and `to` limit the evaluated
+ * candles by open time; older candles still warm the indicators up. Two baselines
+ * cover the same evaluated period of a long strategy: buying and
+ * holding, and buying the same amount at every candle (DCA). A short
+ * strategy sells at entry and buys back at exit, gaining as the price
+ * falls; funding, leverage, and liquidation are not modeled, and it has
+ * no baselines. A backtest that does not finish
+ * within its time limit fails with `backtest_too_heavy`. At most two
+ * backtests run at once; another fails at once with `backtest_busy`.
+ *
+ * A signal trades nothing: its backtest has no trades and no baselines,
+ * and `signal` lists its entry signals and how the price moved after
+ * them.
  * @summary Backtest a strategy on one coin
  */
 export const useBacktestStrategy = <TError = ErrorType<StrategyInvalidResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ErrorResponse | BacktestBusyResponse | InternalErrorResponse | BacktestTooHeavyResponse>,
@@ -5119,25 +5397,11 @@ export const getStartCandleHistoryLoadUrl = () => {
  */
 export const startCandleHistoryLoad = async (candleHistoryLoadInput: CandleHistoryLoadInput, options?: Parameters<typeof apiFetch>[1]): Promise<startCandleHistoryLoadResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<startCandleHistoryLoadResponseSuccess>(getStartCandleHistoryLoadUrl(),
+  return apiFetch<startCandleHistoryLoadResponseSuccess>(getStartCandleHistoryLoadUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(candleHistoryLoadInput)
   }
 );}
@@ -5181,6 +5445,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StartCandleHistoryLoadMutationVariables = {data: CandleHistoryLoadInput}
 
     /**
+ * Starts a background job that extends the stored closed history of
+ * each coin on each interval backwards to `depth` candles, or to the
+ * oldest candle Binance has, and returns at once. Synchronization keeps
+ * only the latest 2,000 candles complete; deeper candles serve backtests
+ * and stay until the retention pruner removes those beyond 20,000.
+ * Histories already deep enough cost nothing, and a history that
+ * synchronization has not filled yet is skipped as `not_ready` while
+ * the job goes on. Pages are fetched at most
+ * one per second, so a first hourly load to 20,000 candles takes about
+ * 20 seconds per coin. One job runs at a time; follow it with
+ * `GET /api/v1/admin/candle-history-loads`. Only the administrator
+ * starts loads, from the Mini App: requests authenticated with an API
+ * token are refused (`session_required`). Backtests never load history.
  * @summary Start loading deeper candle history
  */
 export const useStartCandleHistoryLoad = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | SessionRequiredResponse | SymbolNotFoundResponse | HistoryLoadRunningResponse | InternalErrorResponse>,
@@ -5256,9 +5533,10 @@ export const getCandleHistoryLoad = async ( options?: Parameters<typeof apiFetch
 
 
 export const getGetCandleHistoryLoadQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/candle-history-loads`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -5277,13 +5555,19 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError> }
 }
 
 export type GetCandleHistoryLoadQueryResult = NonNullable<Awaited<ReturnType<typeof getCandleHistoryLoad>>>
 export type GetCandleHistoryLoadQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * The running job, or the last one since the server started; jobs are
+ * kept in memory only, so a restart forgets them and stops a running
+ * one.
+ * @summary Show the current or last history load
+ */
 export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -5293,7 +5577,13 @@ export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCan
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError> }
+/**
+ * The running job, or the last one since the server started; jobs are
+ * kept in memory only, so a restart forgets them and stops a running
+ * one.
+ * @summary Show the current or last history load
+ */
 export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -5303,23 +5593,31 @@ export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCan
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError> }
 /**
+ * The running job, or the last one since the server started; jobs are
+ * kept in memory only, so a restart forgets them and stops a running
+ * one.
  * @summary Show the current or last history load
  */
-
 export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError> }
+/**
+ * The running job, or the last one since the server started; jobs are
+ * kept in memory only, so a restart forgets them and stops a running
+ * one.
+ * @summary Show the current or last history load
+ */
+export function useGetCandleHistoryLoad<TData = Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError> } {
 
   const queryOptions = getGetCandleHistoryLoadQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCandleHistoryLoad>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -5387,9 +5685,10 @@ export const listApiTokens = async ( options?: Parameters<typeof apiFetch>[1]): 
 
 
 export const getListApiTokensQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/admin/api-tokens`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listApiTokens>>, ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>>;
     }
 
 
@@ -5408,13 +5707,19 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> }
 }
 
 export type ListApiTokensQueryResult = NonNullable<Awaited<ReturnType<typeof listApiTokens>>>
 export type ListApiTokensQueryError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>
 
 
+/**
+ * Newest first. A deleted token is no longer listed. API tokens are
+ * managed only from the Mini App: requests authenticated with an API
+ * token are refused (`session_required`).
+ * @summary List the administrator's API tokens
+ */
 export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens>>, TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -5424,7 +5729,13 @@ export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> }
+/**
+ * Newest first. A deleted token is no longer listed. API tokens are
+ * managed only from the Mini App: requests authenticated with an API
+ * token are refused (`session_required`).
+ * @summary List the administrator's API tokens
+ */
 export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens>>, TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -5434,23 +5745,31 @@ export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens>>, TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> }
 /**
+ * Newest first. A deleted token is no longer listed. API tokens are
+ * managed only from the Mini App: requests authenticated with an API
+ * token are refused (`session_required`).
  * @summary List the administrator's API tokens
  */
-
 export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens>>, TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> }
+/**
+ * Newest first. A deleted token is no longer listed. API tokens are
+ * managed only from the Mini App: requests authenticated with an API
+ * token are refused (`session_required`).
+ * @summary List the administrator's API tokens
+ */
+export function useListApiTokens<TData = Awaited<ReturnType<typeof listApiTokens>>, TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> } {
 
   const queryOptions = getListApiTokensQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -5512,25 +5831,11 @@ export const getCreateApiTokenUrl = () => {
  */
 export const createApiToken = async (apiTokenInput: ApiTokenInput, options?: Parameters<typeof apiFetch>[1]): Promise<createApiTokenResponseSuccess> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-return apiFetch<createApiTokenResponseSuccess>(getCreateApiTokenUrl(),
+  return apiFetch<createApiTokenResponseSuccess>(getCreateApiTokenUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(apiTokenInput)
   }
 );}
@@ -5574,6 +5879,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateApiTokenMutationVariables = {data: ApiTokenInput}
 
     /**
+ * Issues a token for clients other than the Mini App, such as the scanner
+ * CLI. It authenticates as a session of the calling administrator, with
+ * the same rights, except managing API tokens and starting history
+ * loads (`session_required`), until it is deleted; it does not expire.
+ * The token is returned only in this response; only its hash is stored.
+ * Only a Mini App session issues tokens.
  * @summary Issue an API token
  */
 export const useCreateApiToken = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | SessionRequiredResponse | InternalErrorResponse>,
@@ -5686,6 +5997,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteApiTokenMutationVariables = {tokenId: number}
 
     /**
+ * The token stops authenticating immediately. Only a Mini App session revokes tokens (`session_required`).
  * @summary Revoke an API token
  */
 export const useDeleteApiToken = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>,

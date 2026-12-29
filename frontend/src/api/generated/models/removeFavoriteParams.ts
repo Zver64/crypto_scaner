@@ -32,5 +32,5 @@
  */
 
 export type RemoveFavoriteParams = {
-confirm_alerts?: boolean;
+  confirm_alerts?: boolean;
 };

@@ -249,7 +249,7 @@ const invalidFormat = "invalid format"
 // errors.
 func requestErrorMessage(err error) string {
 	// The generated handlers reject parameters that only look valid to the
-	// validator, such as the date-time of a February 30.
+	// validator.
 	var format *InvalidParamFormatError
 	if errors.As(err, &format) {
 		return fmt.Sprintf("Invalid parameter %q: %s", format.ParamName, invalidFormat)

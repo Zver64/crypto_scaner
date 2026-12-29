@@ -217,7 +217,11 @@ describe("market scan query policy", () => {
 			criteria: [...buildTopCoinsCriteria(defaultVolatilitySettings)],
 			...topCoinsRequestOptions,
 		};
-		const topData = { data: response(10), headers: new Headers(), status: 200 };
+		const topData = {
+			data: response(10),
+			headers: new Headers(),
+			status: 200 as const,
+		};
 		queryClient.setQueryData(getAnalyzeMarketQueryKey(topRequest), topData);
 
 		await fetchFreshMarketScan(queryClient, criteriaA);

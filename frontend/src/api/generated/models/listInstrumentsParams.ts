@@ -33,5 +33,5 @@
 import type { MarketUniverse } from './marketUniverse.ts';
 
 export type ListInstrumentsParams = {
-universe?: MarketUniverse;
+  universe?: MarketUniverse;
 };

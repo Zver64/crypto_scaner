@@ -33,18 +33,14 @@
 import type { CandleInterval } from './candleInterval.ts';
 
 export type ListInstrumentCandlesParams = {
-/**
- * Supported Binance Spot candle interval.
- */
-interval: CandleInterval;
-/**
- * Return candles whose open time is before this cursor.
- */
-before?: string;
-/**
- * Maximum number of candles to return.
- * @minimum 1
- * @maximum 500
- */
-limit?: number;
+  /** Supported Binance Spot candle interval. */
+  interval: CandleInterval;
+  /** Return candles whose open time is before this cursor. */
+  before?: string;
+  /**
+   * Maximum number of candles to return.
+   * @minimum 1
+   * @maximum 500
+   */
+  limit?: number;
 };

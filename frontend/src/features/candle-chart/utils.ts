@@ -53,7 +53,6 @@ import type {
 	ChartMinMax,
 	ChartMinMaxMarkerOptions,
 	ChartPaneData,
-	ChartPriceLevels,
 	ChartSegmentsShapeData,
 	ChartSeriesData,
 	ChartShapeData,
@@ -814,7 +813,7 @@ function legendItem(
 }
 
 // Fits a scale to the visible values while keeping its levels, such as RSI 30
-// and 70 or the bounds of price levels, in view and staying within its bounds.
+// and 70, in view and staying within its bounds.
 export function fitScaleToLevels(
 	visible: AutoscaleInfo | null,
 	{
@@ -843,21 +842,6 @@ export function fitScaleToLevels(
 // 0-100, so the line fills the pane without empty space above and below.
 function paneScaleProvider(scale: ChartIndicatorScale): AutoscaleInfoProvider {
 	return (baseImplementation) => fitScaleToLevels(baseImplementation(), scale);
-}
-
-// Keeps the bounds of the price levels in view. The autoscale provider is
-// created with the levels, so it keeps its identity while they do not change.
-export function createChartPriceLevels(
-	levels: readonly number[],
-): ChartPriceLevels {
-	const bounds = [levels[0], levels[levels.length - 1]].map((value) => ({
-		value,
-	}));
-	return {
-		autoscaleInfoProvider: (baseImplementation) =>
-			fitScaleToLevels(baseImplementation(), { levels: bounds }),
-		levels,
-	};
 }
 
 // The label of an interval; an interval unknown to the frontend reads as is.

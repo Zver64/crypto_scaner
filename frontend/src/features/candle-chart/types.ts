@@ -157,13 +157,6 @@ export interface ChartSegmentsShapeData extends ChartShapePlace {
 	// followed by a gap colors the join to the next segment transparent.
 	data: readonly LineData<UTCTimestamp>[];
 }
-// Price levels drawn across the candles, such as the levels of a grid, with an
-// autoscale provider that keeps them in view. Created with createChartPriceLevels.
-export interface ChartPriceLevels {
-	autoscaleInfoProvider: AutoscaleInfoProvider;
-	// Ascending and distinct; the first and last are the bounds.
-	levels: readonly number[];
-}
 // Entry and exit times of trades, arrows under and over their candles, and
 // other marked times, circles over their candles.
 interface ChartMarkerGroup {
@@ -188,7 +181,9 @@ export interface PriceHistoryChartProps {
 	// first.
 	intervals?: readonly CandleInterval[];
 	paperPadding: string;
-	priceLevels?: ChartPriceLevels;
+	// Drawn across the candles without affecting the price scale, such as the
+	// levels of a grid. Ascending and distinct; the first and last are the bounds.
+	priceLevels?: readonly number[];
 	source: PriceHistorySource;
 	symbol: string;
 }

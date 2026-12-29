@@ -3,10 +3,6 @@ import equal from "fast-deep-equal";
 
 import { criterionKeys } from "@/features/analysis/identifiers";
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
-import {
-	type ChartPriceLevels,
-	createChartPriceLevels,
-} from "@/features/candle-chart";
 import { gridCalculatorLevels } from "@/features/instrument-analysis/grid-estimator/estimate";
 import type { GridCalculatorFormValues } from "@/features/instrument-analysis/grid-estimator/types";
 import { useGridCalculatorForm } from "@/features/instrument-analysis/grid-estimator/use-grid-calculator-form";
@@ -20,21 +16,8 @@ import { volatilityCriterionSelections } from "@/features/market-scan/pipeline";
 import { baseAssetOfUsdtSymbol } from "@/utils/base-asset";
 import { useBusinessRequestPermission } from "@/utils/business-request-context";
 
-// The calculator grid drawn on the chart, kept while its levels are equal.
-function selectGridLevels({
-	values,
-}: {
-	values: GridCalculatorFormValues;
-}): ChartPriceLevels | null {
-	const levels = gridCalculatorLevels(values);
-	return levels && createChartPriceLevels(levels);
-}
-
-function sameGridLevels(
-	a: ChartPriceLevels | null,
-	b: ChartPriceLevels | null,
-): boolean {
-	return equal(a?.levels, b?.levels);
+function selectGridLevels({ values }: { values: GridCalculatorFormValues }) {
+	return gridCalculatorLevels(values);
 }
 
 // The data of the coin page: the analysis of symbol under settings, the
@@ -81,8 +64,9 @@ export function useCoinPage(symbol: string, settings: VolatilitySettings) {
 		rangesKey: `${JSON.stringify(settings)}:${analysis.isPlaceholderData ? "previous" : current ? "current" : "none"}`,
 		ready: calculatorReady,
 	});
+	// The calculator grid drawn on the chart, kept while its levels are equal.
 	const gridLevels = useSelector(calculatorForm.store, selectGridLevels, {
-		compare: sameGridLevels,
+		compare: equal,
 	});
 
 	return {

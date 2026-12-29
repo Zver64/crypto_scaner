@@ -57,9 +57,7 @@ import {
 } from "@/features/candle-chart/utils";
 import { VolumeSeries } from "@/features/candle-chart/volume-series";
 
-export { createChartPriceLevels } from "@/features/candle-chart/utils";
 export type {
-	ChartPriceLevels,
 	PriceComparison,
 	PriceHistorySnapshot,
 	PriceHistorySource,

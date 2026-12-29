@@ -1,7 +1,4 @@
-import {
-	type ChartPriceLevels,
-	PriceHistoryChart,
-} from "@/features/candle-chart";
+import { PriceHistoryChart } from "@/features/candle-chart";
 import type { CoinChartData } from "@/features/instrument-analysis/coin-chart-data";
 import { CoinChartPlaceholder } from "@/features/instrument-analysis/coin-chart-placeholder";
 import { useCoinPageLayout } from "@/features/instrument-analysis/use-coin-page-layout";
@@ -9,7 +6,7 @@ import { useCoinPageLayout } from "@/features/instrument-analysis/use-coin-page-
 interface CoinChartProps {
 	failed: boolean;
 	fillHeight: boolean;
-	priceLevels?: ChartPriceLevels;
+	priceLevels?: readonly number[];
 	// The backend indicator catalogs of every interval have loaded.
 	ready: boolean;
 	source: CoinChartData;

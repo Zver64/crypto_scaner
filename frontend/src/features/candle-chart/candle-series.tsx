@@ -15,7 +15,6 @@ import type {
 	ChartCandle,
 	ChartCandleSlot,
 	ChartMarker,
-	ChartPriceLevels,
 	ValueResolution,
 } from "@/features/candle-chart/types";
 import {
@@ -32,7 +31,7 @@ interface CandleSeriesProps {
 	// The price measuring tool is selected.
 	measureArmed: boolean;
 	onMeasureDisarm(): void;
-	priceLevels?: ChartPriceLevels;
+	priceLevels?: readonly number[];
 	priceResolution: ValueResolution;
 	onActiveCandleChange(candle: ChartCandle | null): void;
 	visibleRange: IRange<number> | null;
@@ -59,8 +58,6 @@ export function CandleSeries({
 				priceResolution.fractionDigits,
 			)
 		: markers;
-	// The levels are colored by the current price, so they wait for a candle.
-	const shownLevels = currentPrice === undefined ? undefined : priceLevels;
 	return (
 		<Series
 			data={data}
@@ -68,22 +65,16 @@ export function CandleSeries({
 			onCrosshairMove={(value) =>
 				onActiveCandleChange(isChartCandle(value) ? value : null)
 			}
-			options={{
-				...candleSeriesOptions,
-				// Present even when undefined, so removed levels reset the autoscale.
-				autoscaleInfoProvider: shownLevels?.autoscaleInfoProvider,
-			}}
+			options={candleSeriesOptions}
 			priceScale={candlePriceScaleOptions}
 		>
 			<AxisPriceFormat resolution={priceResolution} />
 			{minMax ? (
 				<MinMaxPriceLines max={minMax.max.price} min={minMax.min.price} />
 			) : null}
-			{shownLevels && currentPrice !== undefined ? (
-				<PriceLevelLines
-					currentPrice={currentPrice}
-					levels={shownLevels.levels}
-				/>
+			{/* The levels are colored by the current price, so they wait for a candle. */}
+			{priceLevels && currentPrice !== undefined ? (
+				<PriceLevelLines currentPrice={currentPrice} levels={priceLevels} />
 			) : null}
 			{shownMarkers ? <SeriesMarkers markers={shownMarkers} /> : null}
 			<PriceMeasure armed={measureArmed} onDisarm={onMeasureDisarm} />

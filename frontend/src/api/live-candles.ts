@@ -10,7 +10,7 @@ import type {
 // comes alone, and selects only this one.
 const liveCandleProtocol = "crypto-scanner.live.v1";
 
-export type LiveCandleConnection = "connecting" | "connected" | "disconnected";
+type LiveCandleConnection = "connecting" | "connected" | "disconnected";
 
 export interface LiveCandleSubscription {
 	interval: CandleInterval;

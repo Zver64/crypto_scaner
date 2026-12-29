@@ -13,7 +13,7 @@ export function normalizeBacktestSymbols(values: readonly string[]): string[] {
 	];
 }
 
-export function backtestFailure(error: unknown): {
+function backtestFailure(error: unknown): {
 	message: string;
 	stop: boolean;
 } {

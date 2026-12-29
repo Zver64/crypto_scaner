@@ -96,7 +96,7 @@ export function scaleDraft(scale: ScannerIndicatorScale): ScaleDraft {
 }
 
 // The chosen periods in the given order; table columns only where allowed.
-export function indicatorPeriods(
+function indicatorPeriods(
 	choices: PeriodChoices,
 	order: readonly CandleInterval[],
 	tableAllowed: boolean,
@@ -115,7 +115,7 @@ export function indicatorPeriods(
 	});
 }
 
-export function periodChoices(
+function periodChoices(
 	periods: readonly ScannerIndicatorPeriod[],
 ): PeriodChoices {
 	return Object.fromEntries(

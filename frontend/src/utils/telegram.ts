@@ -101,12 +101,6 @@ function telegramBackButton() {
 		: undefined;
 }
 
-// Whether Telegram shows its native back button, for pages whose back action
-// is registered by a parent.
-export function hasTelegramBackButton(): boolean {
-	return telegramBackButton() !== undefined;
-}
-
 export function useTelegramBackButton(onBack: () => void) {
 	const backButton = telegramBackButton();
 	const onBackEvent = useEffectEvent(onBack);

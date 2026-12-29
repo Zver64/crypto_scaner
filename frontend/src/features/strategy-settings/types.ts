@@ -31,7 +31,7 @@ export type StrategyOperator =
 	| "crossesAbove"
 	| "crossesBelow";
 
-export type StrategyRule = RuleType<string, StrategyOperator>;
+type StrategyRule = RuleType<string, StrategyOperator>;
 
 export type StrategyQuery = RuleGroupType<StrategyRule>;
 
@@ -62,10 +62,10 @@ export interface StrategyFormValues {
 	window: string;
 }
 
-export type StrategyFormField = keyof StrategyFormValues;
+type StrategyFormField = keyof StrategyFormValues;
 
 // The fields holding a rule or price expression tree.
-export type StrategyTreeField = Extract<
+type StrategyTreeField = Extract<
 	StrategyFormField,
 	"exitQuery" | "query" | "stopLoss" | "takeProfit"
 >;

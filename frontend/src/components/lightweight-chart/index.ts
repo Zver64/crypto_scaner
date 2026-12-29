@@ -6,6 +6,5 @@ export { SeriesFill } from "@/components/lightweight-chart/series-fill";
 export { SeriesMarkers } from "@/components/lightweight-chart/series-markers";
 export type {
 	ChartCanvasHandle,
-	ChartCanvasProps,
 	SeriesFillPoint,
 } from "@/components/lightweight-chart/types";

@@ -382,7 +382,7 @@ export function choiceArgument(
 }
 
 // The argument a call leaves out for parameter: its default.
-export function defaultArgument(parameter: IndicatorParameter): string {
+function defaultArgument(parameter: IndicatorParameter): string {
 	const choice = parameter.choices?.find(
 		({ value }) => value === parameter.default,
 	);

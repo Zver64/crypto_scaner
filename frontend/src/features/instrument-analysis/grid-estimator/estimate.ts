@@ -481,7 +481,7 @@ export function gridMarketCountFits(
 // The ascending price levels of a grid, or null while its range is invalid or
 // too narrow to keep its levels apart as numbers. Spot and futures grids share
 // their levels.
-export function gridPriceLevels(
+function gridPriceLevels(
 	{ gridCount, lowerPrice, upperPrice }: GridInput,
 	gridType: GridType,
 ): number[] | null {

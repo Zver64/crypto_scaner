@@ -89,7 +89,7 @@ function operandSchema(withCoin: boolean): z.ZodType<ExpressionNode> {
 }
 
 // An operand of a condition.
-export const expressionNodeSchema = operandSchema(true);
+const expressionNodeSchema = operandSchema(true);
 
 // A take profit or stop loss operand, which reads the evaluated coin only.
 export const priceNodeSchema = operandSchema(false);

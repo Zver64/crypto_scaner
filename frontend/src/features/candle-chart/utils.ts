@@ -154,7 +154,7 @@ function shapePlace(
 
 // A line aligned with the candle slots. A point that is not joined to the
 // point before leaves out the join from that point.
-export function createLineShapeData(
+function createLineShapeData(
 	slots: readonly ChartCandleSlot[],
 	{ color, id, indicator, points, title }: ChartLineShape,
 	place: ChartShapePlace,
@@ -215,7 +215,7 @@ export function lineSeriesData(
 
 // An area aligned with the candle slots, with its values as the data of the
 // series it lies on.
-export function createAreaShapeData(
+function createAreaShapeData(
 	slots: readonly ChartCandleSlot[],
 	{ id, points }: ChartAreaShape,
 	place: ChartShapePlace,
@@ -254,7 +254,7 @@ export function areaFillPoints(
 
 // Markers on the candle slots, split into those on a line and those on the
 // candles. A marker on a candle the slots do not have is not drawn.
-export function createMarkersShapeData(
+function createMarkersShapeData(
 	slots: readonly ChartCandleSlot[],
 	{ color, id, indicator, points, position, title }: ChartMarkersShape,
 	place: ChartShapePlace,
@@ -301,7 +301,7 @@ export function lineMarkers(
 // The segments on the candle slots as the data of one line series. A segment
 // with a point on a candle the slots do not have, or starting before the end
 // of the one before, is not drawn.
-export function createSegmentsShapeData(
+function createSegmentsShapeData(
 	slots: readonly ChartCandleSlot[],
 	{ color, id, segments }: ChartSegmentsShape,
 	place: ChartShapePlace,
@@ -535,7 +535,7 @@ function candleOpenTime(value: string, interval: CandleInterval): UTCTimestamp {
 	return (date.getTime() / 1_000) as UTCTimestamp;
 }
 
-export function createVolumeData(
+function createVolumeData(
 	data: readonly ChartCandleSlot[],
 	candles: readonly PriceCandle[],
 	colors: { down: string; up: string },
@@ -679,7 +679,7 @@ export function isChartCandle(value: unknown): value is ChartCandle {
 	);
 }
 
-export function chartPriceResolution(
+function chartPriceResolution(
 	data: readonly ChartCandleSlot[],
 ): ValueResolution {
 	return valueResolution(

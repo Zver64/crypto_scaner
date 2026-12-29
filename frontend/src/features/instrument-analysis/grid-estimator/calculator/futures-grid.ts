@@ -18,7 +18,7 @@ import type {
 } from "@/features/instrument-analysis/grid-estimator/calculator/types";
 
 // A common futures maker fee; grid orders are limit orders.
-export const FUTURES_GRID_FEE_RATE = new GridDecimal("0.0002");
+const FUTURES_GRID_FEE_RATE = new GridDecimal("0.0002");
 // A general maintenance margin rate rather than a per-symbol exchange bracket,
 // conservative for most symbols' first bracket.
 export const FUTURES_GRID_MAINTENANCE_MARGIN_RATE = new GridDecimal("0.01");
@@ -48,7 +48,7 @@ export interface FuturesGridInput extends GridInput {
 
 // Amounts are in the margin currency: the quote for linear contracts, the
 // coin for inverse ones.
-export interface FuturesGridTrade {
+interface FuturesGridTrade {
 	grossProfit: Decimal;
 	profit: Decimal;
 	profitPercent: Decimal;

@@ -100,7 +100,7 @@ export function emptyStrategyQuery(): StrategyQuery {
 // starting from the number compared with, or 0 after an indicator or
 // expression; other operators one number, indicator, or expression. Numbers
 // stay as their inputs hold them.
-export function valueForOperator(
+function valueForOperator(
 	operator: string,
 	value: unknown,
 	valueSource: string | undefined,

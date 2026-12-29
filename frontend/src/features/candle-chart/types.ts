@@ -166,7 +166,7 @@ export interface ChartPriceLevels {
 }
 // Entry and exit times of trades, arrows under and over their candles, and
 // other marked times, circles over their candles.
-export interface ChartMarkerGroup {
+interface ChartMarkerGroup {
 	times: readonly string[];
 	options: Omit<ChartMarker, "time">;
 }
@@ -209,7 +209,7 @@ export interface PriceMeasure {
 export type ChartCandleSlot = ChartCandle | WhitespaceData<UTCTimestamp>;
 export type ChartMarker = SeriesMarkerBar<UTCTimestamp>;
 // A price of a candle, such as its high.
-export interface ChartPricePoint {
+interface ChartPricePoint {
 	price: number;
 	time: UTCTimestamp;
 }

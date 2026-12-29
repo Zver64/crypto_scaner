@@ -4,7 +4,7 @@ import { GridDecimal } from "@/features/instrument-analysis/grid-estimator/calcu
 import type { PositionDirection } from "@/features/instrument-analysis/grid-estimator/calculator/types";
 
 // The margin share Binance futures grid bots keep free (`adjustCoef`).
-export const FUTURES_GRID_ADJUST_COEF = new GridDecimal("0.8");
+const FUTURES_GRID_ADJUST_COEF = new GridDecimal("0.8");
 // Reserves of a Binance spot grid bot on top of its orders: a multiple of the
 // minimum order value, of one order, or of the trading fee, and the share of
 // the investment the bot spends on orders.

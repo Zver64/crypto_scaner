@@ -159,7 +159,7 @@ export const volumePriceScaleOptions = {
 	scaleMargins: { bottom: 0, top: 0.8 },
 } satisfies DeepPartial<PriceScaleOptions>;
 
-export const overlayIndicatorSeriesOptions = {
+const overlayIndicatorSeriesOptions = {
 	crosshairMarkerVisible: false,
 	// Moving averages and similar lines should not hide the candles.
 	lineWidth: 1,
@@ -176,7 +176,7 @@ export const comparisonSeriesOptions = {
 	priceScaleId: "left",
 } satisfies LineSeriesPartialOptions;
 
-export const volumeIndicatorSeriesOptions = {
+const volumeIndicatorSeriesOptions = {
 	...overlayIndicatorSeriesOptions,
 	priceScaleId: volumePriceScaleId,
 } satisfies LineSeriesPartialOptions;
@@ -218,7 +218,7 @@ export const lineGapColor = "transparent";
 // SUPERTREND fill.
 export const areaFillOpacity = 0.1;
 
-export const paneIndicatorSeriesOptions = {
+const paneIndicatorSeriesOptions = {
 	crosshairMarkerVisible: false,
 	// Pane values are in the legend.
 	lastValueVisible: false,

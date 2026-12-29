@@ -91,7 +91,7 @@ func TestSynchronizerBackfillsLatestClosedCandlesForInstrumentWithoutHistory(t *
 	if len(store.saved) != 2 || store.saved[1].Status != market.SyncStatusSucceeded || store.saved[1].LastClosedOpenTime == nil || !store.saved[1].LastClosedOpenTime.Equal(closed.OpenTime) {
 		t.Fatalf("saved states = %#v, want successful candle progress", store.saved)
 	}
-	for _, field := range []string{`"outcome":"succeeded"`, `"instruments_total":1`, `"instruments_succeeded":1`, `"instruments_failed":0`, `"exchange_requests":2`, `"candle_rows_requested":4`, `"candle_rows_written":1`, `"gap_ranges_repaired":0`, `"lag_intervals":`, `"retry_count":0`} {
+	for _, field := range []string{`"outcome":"succeeded"`, `"instruments_total":1`, `"instruments_succeeded":1`, `"instruments_failed":0`, `"exchange_requests":1`, `"candle_rows_requested":2`, `"candle_rows_written":1`, `"gap_ranges_repaired":0`, `"lag_intervals":`, `"retry_count":0`} {
 		if !strings.Contains(logs.String(), field) {
 			t.Fatalf("structured log %s missing %s", logs.String(), field)
 		}
@@ -143,7 +143,7 @@ func TestSynchronizerRepairsDepthWhenLatestClosedIntervalIsStored(t *testing.T) 
 		state:  market.SyncState{Profile: market.BinanceSpotSyncProfile(market.IntervalHour), Status: market.SyncStatusSucceeded},
 		active: []market.Instrument{instrument}, latest: map[int64][]market.Candle{instrument.ID: {latest}},
 	}
-	if err := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalHour)).Sync(context.Background()); err != nil {
+	if err := syncAndBackfill(t.Context(), marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalHour))); err != nil {
 		t.Fatal(err)
 	}
 	if len(exchange.candleRequests) != 2 || exchange.candleRequests[0].AfterOpenTime == nil ||
@@ -183,7 +183,7 @@ func TestSynchronizerRechecksLatestStoredOpenTime(t *testing.T) {
 		active: []market.Instrument{instrument}, latest: map[int64][]market.Candle{instrument.ID: {latest}},
 	}
 
-	if err := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 4, 1000, market.BinanceSpotSyncProfile(market.IntervalDay)).Sync(context.Background()); err != nil {
+	if err := syncAndBackfill(t.Context(), marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 4, 1000, market.BinanceSpotSyncProfile(market.IntervalDay))); err != nil {
 		t.Fatalf("Sync() error = %v", err)
 	}
 	if len(exchange.candleRequests) != 2 {

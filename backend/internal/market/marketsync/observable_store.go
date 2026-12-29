@@ -51,8 +51,9 @@ func (store *ObservableStore) OnInstrumentsChanged(listener func([]market.Instru
 
 // OnHistorySynced sets the consumer of the end of a batch of candle changes
 // of one interval, replacing any earlier one: a synchronization round, even a
-// failed one, which may have committed some candles, or a history load that
-// changed the live history, so consumers process its changes together.
+// failed one, which may have committed some candles, or a backfill of an
+// instrument or a history load that changed the live history, so consumers
+// process its changes together.
 func (store *ObservableStore) OnHistorySynced(listener func(market.CandleInterval)) {
 	store.historySynced.set(listener)
 }

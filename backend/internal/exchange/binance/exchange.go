@@ -70,6 +70,7 @@ func New(logger *slog.Logger, options Options) *Exchange {
 		// every profile and worker using this Exchange instance.
 		options.HistoryRepairLimiter = rate.NewLimiter(rate.Limit(1), 1)
 	}
+	logger = logger.With("module", "binance_exchange")
 	client := connector.NewClient("", "", options.BaseURL)
 	httpClient := *options.HTTPClient
 	baseTransport := options.HTTPClient.Transport
@@ -79,10 +80,10 @@ func New(logger *slog.Logger, options Options) *Exchange {
 	transport := &retryTransport{
 		base: baseTransport, limiter: options.Limiter, repairLimiter: options.HistoryRepairLimiter,
 		attempts: options.RetryAttempts, baseDelay: options.RetryBaseDelay, timeout: options.RequestTimeout,
+		rateLimit: logging.NewFailure(logger),
 	}
 	httpClient.Transport = transport
 	client.HTTPClient = &httpClient
-	logger = logger.With("module", "binance_exchange")
 	return &Exchange{client: client, transport: transport, logger: logger, unknownStatuses: logging.NewFailures[string](logger)}
 }
 

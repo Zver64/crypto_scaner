@@ -10,7 +10,9 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"crypto-scanner/internal/exchange/binance"
@@ -381,6 +383,101 @@ func TestExchangeRetriesHungAttemptAfterRequestTimeout(t *testing.T) {
 	if calls != 2 {
 		t.Fatalf("calls = %d, want the hung attempt retried once", calls)
 	}
+}
+
+// Rate limits are logged with their status and the end of the pause they
+// start, a ban of the IP address as an urgent error, and so is their end.
+func TestExchangeLogsRateLimitPauses(t *testing.T) {
+	for _, test := range []struct {
+		status int
+		want   []string
+	}{
+		{http.StatusTooManyRequests, []string{"level=WARN", "status=429 paused_until=2000-01-01T00:01:00", "level=INFO"}},
+		{http.StatusTeapot, []string{"level=ERROR", "status=418 paused_until=2000-01-01T00:01:00", "urgent=true", "level=INFO"}},
+	} {
+		t.Run(strconv.Itoa(test.status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var logs bytes.Buffer
+				calls := 0
+				exchange := binance.New(slog.New(slog.NewTextHandler(&logs, nil)), binance.Options{
+					BaseURL: "https://fixture.invalid", RetryAttempts: 1, Limiter: rate.NewLimiter(rate.Inf, 1),
+					HTTPClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+						if calls++; calls > 1 {
+							return jsonResponse(`[]`), nil
+						}
+						response := statusResponse(test.status, `{"code":-1003,"msg":"too many requests"}`)
+						response.Header.Set("Retry-After", "60")
+						return response, nil
+					})},
+				})
+				request := market.CandleRequest{Symbol: "BTCUSDT", Interval: market.IntervalDay, Limit: 10, ClosedBefore: time.Now()}
+				if _, err := exchange.ListClosedCandles(t.Context(), request); err == nil {
+					t.Fatal("a rate-limited request succeeded")
+				}
+				for range 2 {
+					if _, err := exchange.ListClosedCandles(t.Context(), request); err != nil {
+						t.Fatal(err)
+					}
+				}
+				output := logs.String()
+				if strings.Count(output, "\n") != 2 {
+					t.Fatalf("logged %q, want the pause and its end", output)
+				}
+				for _, want := range test.want {
+					if !strings.Contains(output, want) {
+						t.Fatalf("logged %q, want %q", output, want)
+					}
+				}
+			})
+		})
+	}
+}
+
+// A later response that asks for a shorter pause does not shorten the one in
+// effect, and a server failure after it is not a recovery.
+func TestExchangeLogsThePauseInEffect(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logs bytes.Buffer
+		later := []int{http.StatusServiceUnavailable, http.StatusOK}
+		exchange := binance.New(slog.New(slog.NewTextHandler(&logs, nil)), binance.Options{
+			BaseURL: "https://fixture.invalid", RetryAttempts: 1, Limiter: rate.NewLimiter(rate.Inf, 1),
+			HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				limited := func(after time.Duration, retryAfter string) (*http.Response, error) {
+					time.Sleep(after)
+					response := statusResponse(http.StatusTooManyRequests, `{"code":-1003,"msg":"too many requests"}`)
+					response.Header.Set("Retry-After", retryAfter)
+					return response, nil
+				}
+				switch request.URL.Query().Get("symbol") {
+				case "LONGUSDT":
+					return limited(time.Second, "120")
+				case "SHORTUSDT":
+					return limited(2*time.Second, "10")
+				}
+				status := later[0]
+				later = later[1:]
+				return statusResponse(status, `[]`), nil
+			})},
+		})
+		get := func(symbol string) {
+			_, _ = exchange.ListClosedCandles(t.Context(), market.CandleRequest{Symbol: symbol, Interval: market.IntervalDay, Limit: 10, ClosedBefore: time.Now()})
+		}
+		var requests sync.WaitGroup
+		requests.Go(func() { get("LONGUSDT") })
+		requests.Go(func() { get("SHORTUSDT") })
+		requests.Wait()
+		if output := logs.String(); strings.Count(output, "paused_until=2000-01-01T00:02:01") != 2 {
+			t.Fatalf("logged %q, want both records to name the end of the longer pause", output)
+		}
+		get("BTCUSDT")
+		if output := logs.String(); strings.Contains(output, "level=INFO") {
+			t.Fatalf("logged %q, want no recovery after a server failure", output)
+		}
+		get("BTCUSDT")
+		if output := logs.String(); strings.Count(output, "level=INFO") != 1 {
+			t.Fatalf("logged %q, want the recovery", output)
+		}
+	})
 }
 
 func TestExchangeUsesDiscoveryRequestWeightMetadata(t *testing.T) {

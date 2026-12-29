@@ -90,7 +90,7 @@ func (extender *Extender) LoadHistory(ctx context.Context, instrument market.Ins
 			continue
 		}
 		live := target <= market.SyncDepth
-		loaded, ranOut := extender.loadOlder(ctx, instrument, history.Oldest.UTC(), target-history.Count, startedAt, live)
+		loaded, ranOut := extender.loadOlder(ctx, olderHistory{instrument: instrument, oldest: history.Oldest.UTC(), remaining: target - history.Count}, startedAt, live)
 		historyChanged, exhausted = historyChanged || loaded.rowsChanged > 0, ranOut
 		liveChanged = liveChanged || live && loaded.rowsChanged > 0
 		if loaded.err != nil {

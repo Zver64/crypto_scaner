@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"crypto-scanner/internal/platform/backoff"
+	"crypto-scanner/internal/platform/logging"
 
 	"golang.org/x/time/rate"
 )
@@ -39,6 +40,8 @@ type retryTransport struct {
 	// pausedUntil (Unix nanoseconds) stops every request after a rate-limit
 	// response or a nearly exhausted weight budget, not only the one that saw it.
 	pausedUntil atomic.Int64
+	// rateLimit logs rate-limit responses and the end of their pause.
+	rateLimit *logging.Failure
 }
 
 func (transport *retryTransport) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -62,7 +65,7 @@ func (transport *retryTransport) RoundTrip(request *http.Request) (*http.Respons
 		}
 		attemptCtx, cancel := context.WithTimeout(ctx, transport.timeout)
 		response, err = transport.base.RoundTrip(request.Clone(attemptCtx))
-		transport.observe(response)
+		transport.observe(ctx, response)
 		if !retryable(response, err) || attempt == transport.attempts-1 {
 			if response == nil || response.Body == nil {
 				cancel()
@@ -101,16 +104,31 @@ func (body cancelOnClose) Close() error {
 }
 
 // observe pauses all requests when Binance reports a rate limit (429), an IP
-// ban (418), or a weight budget close to exhaustion.
-func (transport *retryTransport) observe(response *http.Response) {
+// ban (418), or a weight budget close to exhaustion, and logs the first two.
+func (transport *retryTransport) observe(ctx context.Context, response *http.Response) {
 	if response == nil {
 		return
 	}
 	if response.StatusCode == http.StatusTooManyRequests || response.StatusCode == http.StatusTeapot {
+		attributes := []any{"status", response.StatusCode}
 		if delay, ok := retryAfter(response); ok {
 			transport.pause(time.Now().Add(delay))
 		}
+		// An earlier response may have started a longer pause.
+		if until := time.Unix(0, transport.pausedUntil.Load()); until.After(time.Now()) {
+			attributes = append(attributes, "paused_until", until.UTC())
+		}
+		if response.StatusCode == http.StatusTeapot {
+			transport.rateLimit.Error(ctx, "Binance banned the IP address", append(attributes, logging.Urgent)...)
+		} else {
+			transport.rateLimit.Warn(ctx, "Binance rate limit exceeded", attributes...)
+		}
 		return
+	}
+	// Requests sent before the pause may still succeed during it, and a server
+	// failure tells nothing about the limit.
+	if response.StatusCode < http.StatusInternalServerError && time.Now().UnixNano() >= transport.pausedUntil.Load() {
+		transport.rateLimit.Recover(ctx, "Binance accepts requests again")
 	}
 	limit := transport.weightLimit.Load()
 	used, err := strconv.ParseInt(response.Header.Get(usedWeightHeader), 10, 64)

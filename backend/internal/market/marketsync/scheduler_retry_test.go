@@ -1,12 +1,15 @@
 package marketsync
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"crypto-scanner/internal/market"
@@ -50,7 +53,73 @@ func TestSchedulerRetriesFailedStartupProfile(t *testing.T) {
 	}
 }
 
+// Instruments that keep failing are retried a few times and then reported as
+// an urgent error.
+func TestSchedulerReportsInstrumentsThatKeepFailing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logs bytes.Buffer
+		scheduler := NewScheduler(map[market.CandleInterval]Runner{market.IntervalDay: partialRunner{}}, slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelWarn})))
+		ctx, cancel := context.WithCancel(t.Context())
+		result := make(chan error, 1)
+		go func() { result <- scheduler.Run(ctx) }()
+		time.Sleep(time.Hour)
+		cancel()
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if output := logs.String(); strings.Count(output, "\n") != 1 || !strings.Contains(output, "level=ERROR") || !strings.Contains(output, "urgent=true") {
+			t.Fatalf("logged %q, want one urgent error after the last retry", output)
+		}
+	})
+}
+
+// Failed runs, such as during an exchange outage, do not use up the retries of
+// the instruments that fail after it.
+func TestSchedulerRetriesInstrumentsAfterAnOutage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logs bytes.Buffer
+		runner := &outageRunner{outage: maxInstrumentRetries + 1}
+		scheduler := NewScheduler(map[market.CandleInterval]Runner{market.IntervalDay: runner}, slog.New(slog.NewTextHandler(&logs, nil)))
+		ctx, cancel := context.WithCancel(t.Context())
+		result := make(chan error, 1)
+		go func() { result <- scheduler.Run(ctx) }()
+		time.Sleep(2 * time.Hour)
+		cancel()
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if want := runner.outage + 1 + maxInstrumentRetries; runner.calls != want || strings.Count(logs.String(), "urgent=true") != 1 {
+			t.Fatalf("synchronized %d times, want %d and one urgent error; logged %q", runner.calls, want, logs.String())
+		}
+	})
+}
+
+// outageRunner fails its first outage runs whole and then always some
+// instruments.
+type outageRunner struct {
+	noBackfill
+	outage, calls int
+}
+
+func (runner *outageRunner) Sync(context.Context) error {
+	if runner.calls++; runner.calls <= runner.outage {
+		return errors.New("exchange unavailable")
+	}
+	return ErrInstrumentsFailed
+}
+
+// partialRunner always fails to synchronize some instruments.
+type partialRunner struct{ noBackfill }
+
+func (partialRunner) Sync(context.Context) error { return ErrInstrumentsFailed }
+
+// noBackfill leaves no older history to load.
+type noBackfill struct{}
+
+func (noBackfill) Backfill(context.Context) (bool, error) { return false, nil }
+
 type failOnceRunner struct {
+	noBackfill
 	mu        sync.Mutex
 	calls     int
 	succeeded chan struct{}

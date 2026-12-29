@@ -75,17 +75,20 @@ func newCandleLoader(exchange Exchange, store *ObservableStore, depth int, profi
 	return candleLoader{exchange: exchange, store: store, depth: max(depth, 1), profile: profile}
 }
 
-// Synchronizer coordinates instrument discovery, backfill, and incremental loading.
+// Synchronizer coordinates instrument discovery and incremental loading, and
+// then the backfill of older history.
 type Synchronizer struct {
 	candleLoader
 	logger  *slog.Logger
 	workers int
 	runLock sync.Mutex
 	// retryIDs are the instruments that failed in the last run, which closed
-	// candles through retryClosed; guarded by runLock. A run before the next
-	// candle closes synchronizes only them.
+	// candles through retryClosed, or in its backfill; guarded by runLock. A
+	// run before the next candle closes synchronizes only them.
 	retryIDs    map[int64]struct{}
 	retryClosed time.Time
+	// backfill is the older history still to load; guarded by runLock.
+	backfill backfill
 }
 
 const (
@@ -114,7 +117,7 @@ var ErrInstrumentsFailed = errors.New("some instruments failed to synchronize")
 const maxReportedFailures = 3
 
 // New creates a synchronizer for one independently persisted interval that
-// backfills depth closed candles per instrument. The logger must be non-nil.
+// keeps depth closed candles per instrument. The logger must be non-nil.
 func New(exchange Exchange, store *ObservableStore, logger *slog.Logger, workers, depth int, profile market.SyncProfile) *Synchronizer {
 	if workers < 1 {
 		workers = 1
@@ -122,8 +125,9 @@ func New(exchange Exchange, store *ObservableStore, logger *slog.Logger, workers
 	return &Synchronizer{candleLoader: newCandleLoader(exchange, store, depth, profile), logger: logger, workers: workers}
 }
 
-// Sync applies the catalog, backfills new instruments, and incrementally loads
-// missing closed candles for instruments with history. Once the run ends, even
+// Sync applies the catalog, loads the newest candles of new instruments, and
+// incrementally loads missing closed candles for instruments with history; the
+// older history they still lack is left to Backfill. Once the run ends, even
 // failed, it reports the interval synced, so consumers process its committed
 // candle changes together.
 func (synchronizer *Synchronizer) Sync(ctx context.Context) (syncErr error) {
@@ -178,10 +182,11 @@ func (synchronizer *Synchronizer) Sync(ctx context.Context) (syncErr error) {
 	if err := synchronizer.store.ApplyInstrumentSnapshot(ctx, items); err != nil {
 		return synchronizer.recordFailure(ctx, &state, fmt.Errorf("apply instrument snapshot: %w", err))
 	}
-	active, err := synchronizer.store.ListActiveInstrumentsByMarketCap(ctx)
+	listed, err := synchronizer.store.ListActiveInstrumentsByMarketCap(ctx)
 	if err != nil {
 		return synchronizer.recordFailure(ctx, &state, fmt.Errorf("list active instruments: %w", err))
 	}
+	active := listed
 	closedThrough := profile.Interval.LastClosedOpenTime(startedAt)
 	if len(synchronizer.retryIDs) > 0 && synchronizer.retryClosed.Equal(closedThrough) {
 		active = slices.DeleteFunc(slices.Clone(active), func(instrument market.Instrument) bool {
@@ -205,6 +210,7 @@ func (synchronizer *Synchronizer) Sync(ctx context.Context) (syncErr error) {
 	var instrumentFailures []error
 	failedIDs := make(map[int64]struct{})
 	synced := make(map[int64]struct{}, len(active))
+	older := make(map[int64]olderHistory)
 	beforeClosed := profile.Interval.PreviousOpenTime(closedThrough)
 	// collect records the results and returns the instruments that lack only
 	// the latest closed candle, in their given order.
@@ -218,6 +224,11 @@ func (synchronizer *Synchronizer) Sync(ctx context.Context) (syncErr error) {
 					instrumentFailures = append(instrumentFailures, result.err)
 				}
 				continue
+			}
+			if result.older.remaining > 0 {
+				older[result.instrument.ID] = result.older
+			} else {
+				delete(older, result.instrument.ID)
 			}
 			stats.exchangeRequests += result.exchangeRequests
 			stats.candleRowsRequested += result.rowsRequested
@@ -267,6 +278,11 @@ func (synchronizer *Synchronizer) Sync(ctx context.Context) (syncErr error) {
 		return synchronizer.recordFailure(ctx, &state, err)
 	}
 	synchronizer.retryIDs, synchronizer.retryClosed = failedIDs, closedThrough
+	synchronizer.backfill.plan(listed, older, func(id int64) bool {
+		_, attempted := synced[id]
+		_, failed := failedIDs[id]
+		return attempted && !failed
+	})
 	var partial error
 	if len(failedIDs) > 0 {
 		// The other instruments are current, so the profile still succeeds.
@@ -296,6 +312,9 @@ type instrumentResult struct {
 	gapRangesRepaired int
 	latestOpenTime    *time.Time
 	oldestOpenTime    *time.Time
+	// older is the history the instrument still lacks, with none remaining
+	// when it has all of it.
+	older olderHistory
 }
 
 // syncInstruments starts synchronizing the instruments in their given order;
@@ -334,16 +353,17 @@ func (synchronizer *Synchronizer) syncInstruments(ctx context.Context, instrumen
 	return results
 }
 
-// syncInstrument synchronizes one instrument from its history summary and
-// coverage, both read before the run; the instrument's own writes are the
-// only ones that change them during the run.
+// syncInstrument synchronizes the newest candles and gaps of one instrument
+// from its history summary and coverage, both read before the run, and finds
+// the older history it lacks; the instrument's own writes are the only ones
+// that change them during the run.
 func (synchronizer *Synchronizer) syncInstrument(ctx context.Context, instrument market.Instrument, history HistorySummary, coverage market.HistoryCoverage, covered bool, profile market.SyncProfile, startedAt time.Time) instrumentResult {
 	result := instrumentResult{}
 	initiallyEmpty := history.Count == 0
 	if initiallyEmpty {
 		// Coverage records only a verified oldest stored candle, so an
 		// instrument without candles is always requested; the first page is
-		// the newest one, and older pages follow as history repair.
+		// the newest one, and older pages follow as backfill.
 		result = synchronizer.loadRange(ctx, instrument, market.CandleRequest{
 			Symbol: instrument.Symbol, Interval: profile.Interval,
 			Limit: min(synchronizer.depth, exchangePageLimit), ClosedBefore: startedAt,
@@ -425,34 +445,8 @@ func (synchronizer *Synchronizer) syncInstrument(ctx context.Context, instrument
 		return result
 	}
 
-	loaded, _ := synchronizer.loadOlder(ctx, instrument, oldest, synchronizer.depth-history.Count, startedAt, true)
-	return mergeInstrumentResults(result, loaded)
-}
-
-// loadOlder loads up to remaining candles before oldest, page by page, until
-// they are loaded or the exchange runs out; exhausted reports the latter,
-// which is recorded as coverage. live tells whether the candles belong to the
-// live history, as loadRange.
-func (loader candleLoader) loadOlder(ctx context.Context, instrument market.Instrument, oldest time.Time, remaining int, startedAt time.Time, live bool) (result instrumentResult, exhausted bool) {
-	for remaining > 0 {
-		limit := min(remaining, exchangePageLimit)
-		loaded := loader.loadRange(ctx, instrument, market.CandleRequest{
-			Symbol: instrument.Symbol, Interval: loader.profile.Interval, Limit: limit,
-			ClosedBefore: oldest, HistoryRepair: true,
-		}, false, live)
-		result = mergeInstrumentResults(result, loaded)
-		if result.err != nil {
-			return result, false
-		}
-		if loaded.rowsRequested < limit || loaded.oldestOpenTime == nil {
-			verifiedOldest := *earlierOf(&oldest, loaded.oldestOpenTime)
-			result.err = loader.saveExhaustedHistory(ctx, instrument, verifiedOldest, startedAt)
-			return result, result.err == nil
-		}
-		remaining -= loaded.rowsRequested
-		oldest = *loaded.oldestOpenTime
-	}
-	return result, false
+	result.older = olderHistory{instrument: instrument, oldest: oldest, remaining: synchronizer.depth - history.Count}
+	return result
 }
 
 // summary reads the current summary of up to limit latest candles of one

@@ -57,14 +57,14 @@ func TestSyncEnsuresHistoryDepthForEverySupportedInterval(t *testing.T) {
 					exchange := &historyExchange{instrument: instrument, candles: all}
 					store := &historyStore{fakeMarketStore: fakeMarketStore{active: []market.Instrument{instrument}}, candles: stored}
 					synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(interval))
-					if err := synchronizer.Sync(t.Context()); err != nil {
+					if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 						t.Fatal(err)
 					}
 					assertContinuousHistory(t, store, interval, want)
 					requestsAfterRepair := len(exchange.requests)
 
 					restarted := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(interval))
-					if err := restarted.Sync(t.Context()); err != nil {
+					if err := syncAndBackfill(t.Context(), restarted); err != nil {
 						t.Fatal(err)
 					}
 					assertContinuousHistory(t, store, interval, want)
@@ -95,14 +95,14 @@ func TestForwardPaginationResumesFromPersistedProgressAfterFailure(t *testing.T)
 		exchange := &historyExchange{instrument: instrument, candles: all, failAtRequest: 2, requestErr: exchangeErr}
 		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalHour))
 
-		if err := synchronizer.Sync(t.Context()); !errors.Is(err, exchangeErr) {
+		if err := syncAndBackfill(t.Context(), synchronizer); !errors.Is(err, exchangeErr) {
 			t.Fatalf("Sync() error = %v, want pagination failure", err)
 		}
 		if len(store.candles) != 1000 {
 			t.Fatalf("persisted progress = %d candles, want first page retained including overlap", len(store.candles))
 		}
 		exchange.failAtRequest = 0
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		assertContinuousHistory(t, store, market.IntervalHour, 2201)
@@ -122,13 +122,13 @@ func TestHistoryRepairDatabaseFailureDoesNotAdvanceCoverage(t *testing.T) {
 		exchange := &historyExchange{instrument: instrument, candles: all}
 		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalDay))
 
-		if err := synchronizer.Sync(t.Context()); !errors.Is(err, storeErr) {
+		if err := syncAndBackfill(t.Context(), synchronizer); !errors.Is(err, storeErr) {
 			t.Fatalf("Sync() error = %v, want storage failure", err)
 		}
 		if len(store.candles) != 50 || len(store.coverage) != 0 {
 			t.Fatalf("failed write advanced history=%d or coverage=%#v", len(store.candles), store.coverage)
 		}
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		assertContinuousHistory(t, store, market.IntervalDay, 1000)
@@ -145,14 +145,14 @@ func TestHistoryRepairFailureKeepsDurableProgressAndDoesNotMarkExhausted(t *test
 		store := &historyStore{fakeMarketStore: fakeMarketStore{active: []market.Instrument{instrument}}, candles: stored}
 		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalDay))
 
-		if err := synchronizer.Sync(t.Context()); !errors.Is(err, exchangeErr) {
+		if err := syncAndBackfill(t.Context(), synchronizer); !errors.Is(err, exchangeErr) {
 			t.Fatalf("Sync() error = %v, want repair failure", err)
 		}
 		if len(store.coverage) != 0 {
 			t.Fatalf("API failure persisted false exhaustion marker: %#v", store.coverage)
 		}
 		exchange.repairErr = nil
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		assertContinuousHistory(t, store, market.IntervalDay, 1000)
@@ -179,14 +179,14 @@ func TestEmptyGapIsNotRequestedAgainBeforeItsRetry(t *testing.T) {
 		var logs bytes.Buffer
 		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.NewJSONHandler(&logs, nil)), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalDay))
 
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		if gapRequests(0) != 1 || !strings.Contains(logs.String(), `"gap_ranges_repaired":0`) {
 			t.Fatalf("first run made %d gap requests and logged %s, want one request not counted as repaired", gapRequests(0), logs.String())
 		}
 		requests := len(exchange.requests)
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		if gapRequests(requests) != 0 {
@@ -195,7 +195,7 @@ func TestEmptyGapIsNotRequestedAgainBeforeItsRetry(t *testing.T) {
 
 		time.Sleep(8 * 24 * time.Hour)
 		requests = len(exchange.requests)
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		if gapRequests(requests) != 1 {
@@ -210,7 +210,7 @@ func TestInstrumentWithoutClosedCandlesIsRequestedAgainNextRun(t *testing.T) {
 		exchange := &historyExchange{instrument: instrument, candles: intervalCandles(market.IntervalHour, 1)}
 		store := &historyStore{fakeMarketStore: fakeMarketStore{active: []market.Instrument{instrument}}}
 		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalHour))
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		if len(store.coverage) != 0 {
@@ -218,7 +218,7 @@ func TestInstrumentWithoutClosedCandlesIsRequestedAgainNextRun(t *testing.T) {
 		}
 
 		time.Sleep(time.Hour)
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		assertContinuousHistory(t, store, market.IntervalHour, 1)
@@ -232,18 +232,59 @@ func TestUnchangedHistoryIsSummarizedOncePerRun(t *testing.T) {
 		exchange := &historyExchange{instrument: instrument, candles: all}
 		store := &historyStore{fakeMarketStore: fakeMarketStore{active: []market.Instrument{instrument}}, candles: cloneCandles(all[23:73])}
 		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, 1000, market.BinanceSpotSyncProfile(market.IntervalDay))
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		store.summaries = 0
 
-		if err := synchronizer.Sync(t.Context()); err != nil {
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
 			t.Fatal(err)
 		}
 		if store.summaries != 1 {
 			t.Fatalf("young listing with current coverage was summarized %d times, want once", store.summaries)
 		}
 		assertContinuousHistory(t, store, market.IntervalDay, 73)
+	})
+}
+
+// syncAndBackfill synchronizes and then loads the older history left to load.
+func syncAndBackfill(ctx context.Context, synchronizer *marketsync.Synchronizer) error {
+	err := synchronizer.Sync(ctx)
+	for more := err == nil; more && err == nil; {
+		more, err = synchronizer.Backfill(ctx)
+	}
+	return err
+}
+
+// An instrument whose older history fails to load does not stop the others,
+// and the next run of the same candle resumes only it.
+func TestBackfillContinuesPastAFailedInstrument(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const depth = 2500
+		active := []market.Instrument{{ID: 1, Symbol: "BTCUSDT", Active: true}, {ID: 2, Symbol: "ETHUSDT", Active: true}}
+		exchange := &endlessExchange{active: active, failing: "BTCUSDT"}
+		store := &fakeMarketStore{active: active}
+		synchronizer := marketsync.New(exchange, marketsync.NewObservableStore(store), slog.New(slog.DiscardHandler), 1, depth, market.BinanceSpotSyncProfile(market.IntervalHour))
+		assertCounts := func(btc, eth int, repairs int64) {
+			t.Helper()
+			histories, err := store.SummarizeCandleHistory(t.Context(), []int64{1, 2}, market.IntervalHour, 2*depth)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if histories[1].Count != btc || histories[2].Count != eth || exchange.repairs.Load() != repairs {
+				t.Fatalf("stored %d and %d candles after %d repairs, want %d and %d after %d", histories[1].Count, histories[2].Count, exchange.repairs.Load(), btc, eth, repairs)
+			}
+		}
+
+		if err := syncAndBackfill(t.Context(), synchronizer); !errors.Is(err, marketsync.ErrInstrumentsFailed) || !errors.Is(err, errRepair) {
+			t.Fatalf("error = %v, want the failed instrument", err)
+		}
+		assertCounts(1000, depth, 3)
+		exchange.failing = ""
+		if err := syncAndBackfill(t.Context(), synchronizer); err != nil {
+			t.Fatal(err)
+		}
+		assertCounts(depth, depth, 5)
 	})
 }
 

@@ -27,6 +27,6 @@ func TestJobQueueCoalescesPendingRunsPerProfile(t *testing.T) {
 	}
 }
 
-type queueTestRunner struct{}
+type queueTestRunner struct{ noBackfill }
 
 func (queueTestRunner) Sync(context.Context) error { return nil }

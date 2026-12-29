@@ -2,9 +2,13 @@ package marketsync_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
+	"slices"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"crypto-scanner/internal/market"
@@ -139,6 +143,100 @@ func TestSchedulerDiscardsQueuedHourlyRunOnCancellation(t *testing.T) {
 	}
 }
 
+// Older history waits until every interval has its new candles and reported
+// them, gives way to a synchronization due meanwhile after one request, and
+// reports the candles it loads.
+func TestSchedulerLoadsOlderHistoryAfterEverySynchronization(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const depth, requestDuration = 2500, time.Minute
+		active := []market.Instrument{{ID: 1, Symbol: "BTCUSDT", Active: true}, {ID: 2, Symbol: "ETHUSDT", Active: true}}
+		exchange := &endlessExchange{active: active, repairDuration: requestDuration}
+		store := &fakeMarketStore{active: active}
+		observable := marketsync.NewObservableStore(store)
+		type round struct {
+			interval market.CandleInterval
+			at       time.Time
+			repairs  int
+		}
+		var rounds []round
+		unreported := map[market.CandleInterval]bool{}
+		observable.OnCandlesChanged(func(candles []market.Candle) { unreported[candles[0].Interval] = true })
+		observable.OnHistorySynced(func(interval market.CandleInterval) {
+			delete(unreported, interval)
+			rounds = append(rounds, round{interval, time.Now(), int(exchange.repairs.Load())})
+		})
+		profiles := map[market.CandleInterval]marketsync.Runner{}
+		for _, interval := range []market.CandleInterval{market.IntervalDay, market.IntervalHour} {
+			profiles[interval] = marketsync.New(exchange, observable, slog.New(slog.DiscardHandler), 1, depth, market.BinanceSpotSyncProfile(interval))
+		}
+		// The hourly run at 01:00:05 falls into the backfill.
+		time.Sleep(58 * time.Minute)
+		ctx, cancel := context.WithCancel(t.Context())
+		result := make(chan error, 1)
+		go func() { result <- marketsync.NewScheduler(profiles, slog.New(slog.DiscardHandler)).Run(ctx) }()
+		time.Sleep(30 * time.Minute)
+		cancel()
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+
+		if len(rounds) < 2 || rounds[0].interval != market.IntervalDay || rounds[1].interval != market.IntervalHour || rounds[1].repairs != 0 {
+			t.Fatalf("first rounds = %+v, want both intervals before any older history", rounds[:min(len(rounds), 2)])
+		}
+		due := time.Date(2000, time.January, 1, 1, 0, 5, 0, time.UTC)
+		if index := slices.IndexFunc(rounds, func(round round) bool { return round.interval == market.IntervalHour && !round.at.Before(due) }); rounds[index].at.Sub(due) > requestDuration {
+			t.Fatalf("hourly run due at %s ended at %s, want at most one request later", due, rounds[index].at)
+		}
+		if len(unreported) != 0 {
+			t.Fatalf("changes of %v were not reported synced", unreported)
+		}
+		for interval := range profiles {
+			histories, err := store.SummarizeCandleHistory(t.Context(), []int64{1, 2}, interval, 2*depth)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for id := range int64(2) {
+				if history := histories[id+1]; history.Count < depth || len(history.Gaps) != 0 {
+					t.Fatalf("%s history of %d = %+v, want %d candles without gaps", interval, id+1, history, depth)
+				}
+			}
+		}
+	})
+}
+
+// endlessExchange has candles of any age for every instrument; its history
+// repair requests take repairDuration and fail for the symbol failing.
+type endlessExchange struct {
+	active         []market.Instrument
+	repairDuration time.Duration
+	failing        string
+	repairs        atomic.Int64
+}
+
+var errRepair = errors.New("history repair failed")
+
+func (exchange *endlessExchange) ListInstruments(context.Context) ([]market.Instrument, error) {
+	return exchange.active, nil
+}
+
+func (*endlessExchange) RetryCount() uint64 { return 0 }
+
+func (exchange *endlessExchange) ListClosedCandles(_ context.Context, request market.CandleRequest) ([]market.Candle, error) {
+	if request.HistoryRepair {
+		exchange.repairs.Add(1)
+		time.Sleep(exchange.repairDuration)
+		if request.Symbol == exchange.failing {
+			return nil, errRepair
+		}
+	}
+	var candles []market.Candle
+	for open := request.Interval.LastClosedOpenTime(request.ClosedBefore); len(candles) < request.Limit && (request.AfterOpenTime == nil || open.After(*request.AfterOpenTime)); open = request.Interval.PreviousOpenTime(open) {
+		candles = append(candles, market.Candle{OpenTime: open, CloseTime: request.Interval.NextOpenTime(open).Add(-time.Millisecond), Open: 1, High: 1, Low: 1, Close: 1})
+	}
+	slices.Reverse(candles)
+	return candles, nil
+}
+
 type blockingSyncRunner struct {
 	started chan struct{}
 	stopped chan struct{}
@@ -159,4 +257,6 @@ func (runner *blockingSyncRunner) Sync(ctx context.Context) error {
 	return ctx.Err()
 }
 
-var _ interface{ Sync(context.Context) error } = (*blockingSyncRunner)(nil)
+func (*blockingSyncRunner) Backfill(context.Context) (bool, error) { return false, nil }
+
+var _ marketsync.Runner = (*blockingSyncRunner)(nil)

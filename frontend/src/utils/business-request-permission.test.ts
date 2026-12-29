@@ -35,6 +35,26 @@ describe("getBusinessRequestPermission", () => {
 		});
 	});
 
+	it("keeps a loaded browser user signed in until a request answers 401", () => {
+		const browser = {
+			backendReady: true,
+			insideTelegram: false,
+			currentUserLoaded: true,
+		};
+		expect(
+			getBusinessRequestPermission({
+				...browser,
+				currentUserErrorStatus: 500,
+			}),
+		).toMatchObject({ allowed: true, signInRequired: false });
+		expect(
+			getBusinessRequestPermission({
+				...browser,
+				currentUserErrorStatus: 401,
+			}),
+		).toMatchObject({ allowed: false, signInRequired: true });
+	});
+
 	it("requires a browser to sign in only when the current user answers 401", () => {
 		const browser = {
 			backendReady: true,

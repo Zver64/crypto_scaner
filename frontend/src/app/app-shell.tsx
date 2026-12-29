@@ -45,7 +45,7 @@ export function MiniAppShell() {
 	const permission = getBusinessRequestPermission({
 		backendReady,
 		insideTelegram: telegram,
-		currentUserLoaded: currentUser.isSuccess,
+		currentUserLoaded: currentUser.data !== undefined,
 		currentUserErrorStatus: currentUser.error?.status,
 	});
 	const administrator = currentUser.data?.data.administrator === true;

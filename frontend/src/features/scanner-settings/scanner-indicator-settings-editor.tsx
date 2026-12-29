@@ -1,4 +1,4 @@
-import { Button, Group, Stack } from "@mantine/core";
+import { Button, Fieldset, Group, Stack } from "@mantine/core";
 
 import type {
 	ScannerIndicator,
@@ -45,30 +45,30 @@ export function ScannerIndicatorSettingsEditor({
 				void form.handleSubmit();
 			}}
 		>
-			<Stack gap="xs">
-				<form.Field name="periods">
-					{(field) => (
-						<ScannerIndicatorPeriodsField
-							onChange={field.handleChange}
-							tableAllowed={indicator.outputs.length === 1}
-							value={field.state.value}
-						/>
-					)}
-				</form.Field>
-				{indicator.placement === "pane" ? (
-					<ScannerIndicatorScaleFields fields={scaleFields} form={form} />
-				) : null}
-				<Group gap="xs" justify="flex-end">
-					<Button onClick={onCancel} size="compact-xs" variant="subtle">
-						Cancel
-					</Button>
-					<form.AppForm>
-						<form.SubmitButton disabled={disabled} size="compact-xs">
-							Save
-						</form.SubmitButton>
-					</form.AppForm>
-				</Group>
-			</Stack>
+			<Fieldset disabled={disabled} variant="unstyled">
+				<Stack gap="xs">
+					<form.Field name="periods">
+						{(field) => (
+							<ScannerIndicatorPeriodsField
+								onChange={field.handleChange}
+								tableAllowed={indicator.outputs.length === 1}
+								value={field.state.value}
+							/>
+						)}
+					</form.Field>
+					{indicator.placement === "pane" ? (
+						<ScannerIndicatorScaleFields fields={scaleFields} form={form} />
+					) : null}
+					<Group gap="xs" justify="flex-end">
+						<Button onClick={onCancel} size="compact-xs" variant="subtle">
+							Cancel
+						</Button>
+						<form.AppForm>
+							<form.SubmitButton size="compact-xs">Save</form.SubmitButton>
+						</form.AppForm>
+					</Group>
+				</Stack>
+			</Fieldset>
 		</form>
 	);
 }

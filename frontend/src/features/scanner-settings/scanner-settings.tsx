@@ -69,7 +69,7 @@ export function ScannerSettings() {
 	if (types.isPending || indicators.isPending) {
 		return <Loader aria-label="Loading scanner settings" />;
 	}
-	if (types.isError || indicators.isError) {
+	if (types.isLoadingError || indicators.isLoadingError) {
 		return (
 			<Text c="red" size="sm">
 				Scanner settings could not be loaded.

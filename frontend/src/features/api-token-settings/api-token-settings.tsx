@@ -63,7 +63,7 @@ export function ApiTokenSettings() {
 		<Stack gap="sm">
 			{tokens.isPending ? (
 				<Loader />
-			) : tokens.isError ? (
+			) : tokens.isLoadingError ? (
 				<Text c="red" size="sm">
 					API tokens could not be loaded.
 				</Text>

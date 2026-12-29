@@ -102,12 +102,14 @@ export function ScannerIndicatorRow({
 					{editing ? (
 						<ScannerIndicatorSettingsEditor
 							disabled={disabled}
-							indicator={indicator}
+							indicator={savedIndicator}
 							onCancel={() => setEditing(false)}
 							onSave={(data) => {
 								if (disabled) return;
-								update.mutate({ data, indicatorId: indicator.id });
-								setEditing(false);
+								update.mutate(
+									{ data, indicatorId: indicator.id },
+									{ onSuccess: () => setEditing(false) },
+								);
 							}}
 						/>
 					) : null}

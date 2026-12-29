@@ -61,7 +61,7 @@ export function UserSettings() {
 	if (users.isPending) {
 		return <Loader aria-label="Loading users" />;
 	}
-	if (users.isError) {
+	if (users.isLoadingError) {
 		return (
 			<Text c="red" size="sm">
 				Users could not be loaded.

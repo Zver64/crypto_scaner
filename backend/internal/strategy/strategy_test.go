@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/strategy/language"
@@ -45,5 +46,23 @@ func TestInvalidExpressionsAreInvalidStrategies(t *testing.T) {
 	if !errors.Is(err, ErrInvalidArgument) || !errors.As(err, &invalid) || len(invalid.Problems) != 2 ||
 		!strings.HasPrefix(invalid.Problems[0], "unknown name bar") || !strings.HasPrefix(invalid.Problems[1], "exit rule: unknown name foo") {
 		t.Fatalf("compileEntry() error = %v, want the problems of the entry and the exit rule", err)
+	}
+}
+
+// A stored strategy that no longer compiles is not enabled, and enabling and
+// backtesting it list every problem of its rules, as saving it does.
+func TestStrategyThatDoesNotCompileListsItsProblems(t *testing.T) {
+	service := newBacktestService(t, newBacktestStore(market.IntervalHour, nil),
+		Strategy{ID: testID(1), Name: "Broken", Expression: "bar > 1", ExitExpression: "foo > 1", CoinSource: CoinsSelected, Coins: []string{"BTCUSDT"}})
+	_, enableErr := service.SetEnabled(context.Background(), testID(1), true)
+	_, backtestErr := service.Backtest(context.Background(), testID(1), "BTCUSDT", time.Time{}, time.Time{}, false)
+	for operation, err := range map[string]error{"SetEnabled": enableErr, "Backtest": backtestErr} {
+		var invalid *InvalidError
+		if !errors.Is(err, ErrInvalidArgument) || !errors.As(err, &invalid) || len(invalid.Problems) != 2 {
+			t.Errorf("%s() error = %v, want the problems of the entry and the exit rule", operation, err)
+		}
+	}
+	if entry, err := service.Get(testID(1)); err != nil || entry.Enabled {
+		t.Errorf("Get() = %+v, %v, want the strategy still disabled", entry, err)
 	}
 }

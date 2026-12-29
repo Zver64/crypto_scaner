@@ -18,6 +18,7 @@ import (
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/market/marketsync"
+	"crypto-scanner/internal/outbox"
 	"crypto-scanner/internal/scannerindicator"
 	"crypto-scanner/internal/storage/postgres"
 	"crypto-scanner/internal/strategy"
@@ -761,24 +762,82 @@ func TestPostgresStoreContracts(t *testing.T) {
 		at := func(hour int) map[int64]strategy.TradeState {
 			return map[int64]strategy.TradeState{instrument.ID: {OpenTime: time.Date(2026, time.May, 1, hour, 0, 0, 0, time.UTC), Entry: true}}
 		}
-		if saved, err := store.SaveStrategyStates(ctx, id, revision, at(1)); err != nil || len(saved) != 0 {
+		message := func(text string) []outbox.Message { return []outbox.Message{{TelegramID: 700, Text: text}} }
+		announce := func(stored []int64) []outbox.Message {
+			if len(stored) == 0 {
+				return nil
+			}
+			return append(message("saved 1"), message("saved 2")...)
+		}
+		if saved, err := store.SaveStrategyStates(ctx, id, revision, at(1), announce); err != nil || len(saved) != 0 {
 			t.Fatalf("save while the baseline is pending = %v, %v", saved, err)
 		}
-		if replaced, err := store.ReplaceStrategyStates(ctx, id, revision, at(1)); err != nil || !replaced {
+		if replaced, err := store.ReplaceStrategyStates(ctx, id, revision, at(1), message("baseline")); err != nil || !replaced {
 			t.Fatalf("ReplaceStrategyStates() = %t, %v", replaced, err)
 		}
-		if saved, err := store.SaveStrategyStates(ctx, id, revision-1, at(2)); err != nil || len(saved) != 0 {
+		if saved, err := store.SaveStrategyStates(ctx, id, revision-1, at(2), announce); err != nil || len(saved) != 0 {
 			t.Fatalf("save of a stale revision = %v, %v", saved, err)
 		}
-		if saved, err := store.SaveStrategyStates(ctx, id, revision, at(3)); err != nil || !reflect.DeepEqual(saved, []int64{instrument.ID}) {
+		if saved, err := store.SaveStrategyStates(ctx, id, revision, at(3), announce); err != nil || !reflect.DeepEqual(saved, []int64{instrument.ID}) {
 			t.Fatalf("save of a later candle = %v, %v", saved, err)
 		}
-		if saved, err := store.SaveStrategyStates(ctx, id, revision, at(2)); err != nil || len(saved) != 0 {
+		if saved, err := store.SaveStrategyStates(ctx, id, revision, at(2), announce); err != nil || len(saved) != 0 {
 			t.Fatalf("save of an earlier candle = %v, %v", saved, err)
 		}
 		states, err := store.ListStrategyStates(ctx)
 		if err != nil || !states[id][instrument.ID].OpenTime.Equal(at(3)[instrument.ID].OpenTime) {
 			t.Fatalf("stored states = %+v, %v; want the later candle", states[id], err)
+		}
+		if _, disabled, err := store.DisableStrategyAtRevision(ctx, id, revision-1, message("stale")); err != nil || disabled {
+			t.Fatalf("disable at a stale revision = %t, %v", disabled, err)
+		}
+		if _, disabled, err := store.DisableStrategyAtRevision(ctx, id, revision, message("disabled")); err != nil || !disabled {
+			t.Fatalf("DisableStrategyAtRevision() = %t, %v", disabled, err)
+		}
+		// Only the stored changes have messages, in their order.
+		if got, want := takeMessages(t, store, 700), []string{"baseline", "saved 1", "saved 2", "disabled"}; !slices.Equal(got, want) {
+			t.Fatalf("stored messages = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("a fired alert is deleted together with storing its message", func(t *testing.T) {
+		owner, err := store.FindByTelegramID(ctx, 202)
+		if err != nil {
+			t.Fatal(err)
+		}
+		instruments, err := store.ListActiveInstruments(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		symbol := instruments[0].Symbol
+		alert, _, err := store.CreateAlert(ctx, owner.ID, symbol, "123")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := db.Exec(ctx, `DELETE FROM app.favorites WHERE user_id = $1`, owner.ID); err != nil {
+				t.Errorf("clean favorite fixture: %v", err)
+			}
+		})
+		fired := outbox.Message{TelegramID: owner.TelegramID, Text: "fired"}
+		if err := store.FireAlert(ctx, alert.ID, alert.Version+1, outbox.Message{TelegramID: owner.TelegramID, Text: "another version"}); err != nil {
+			t.Fatal(err)
+		}
+		// PostgreSQL text holds no NUL, so storing this message fails.
+		if err := store.FireAlert(ctx, alert.ID, alert.Version, outbox.Message{TelegramID: owner.TelegramID, Text: "\x00"}); err == nil {
+			t.Fatal("fired with a message that cannot be stored")
+		}
+		if items, err := store.ListAlerts(ctx, owner.ID, symbol); err != nil || len(items) != 1 {
+			t.Fatalf("alerts after a fire of another version and a failed one = %+v, %v; want the alert kept", items, err)
+		}
+		if err := store.FireAlert(ctx, alert.ID, alert.Version, fired); err != nil {
+			t.Fatal(err)
+		}
+		if items, err := store.ListAlerts(ctx, owner.ID, symbol); err != nil || len(items) != 0 {
+			t.Fatalf("alerts after the fire = %+v, %v", items, err)
+		}
+		if got := takeMessages(t, store, owner.TelegramID); !slices.Equal(got, []string{"fired"}) {
+			t.Fatalf("stored messages = %q, want one", got)
 		}
 	})
 
@@ -803,7 +862,7 @@ func TestPostgresStoreContracts(t *testing.T) {
 			t.Fatal(err)
 		}
 		open := time.Date(2026, time.May, 1, 0, 0, 0, 0, time.UTC)
-		if replaced, err := store.ReplaceStrategyStates(ctx, id, revision, map[int64]strategy.TradeState{instruments[0].ID: {OpenTime: open}}); err != nil || !replaced {
+		if replaced, err := store.ReplaceStrategyStates(ctx, id, revision, map[int64]strategy.TradeState{instruments[0].ID: {OpenTime: open}}, nil); err != nil || !replaced {
 			t.Fatalf("ReplaceStrategyStates() = %t, %v", replaced, err)
 		}
 		// Each row is identified by the strategy name, since the round trip
@@ -869,6 +928,32 @@ func TestPostgresStoreContracts(t *testing.T) {
 			t.Fatalf("strategy ids are UUIDs again = %t, %v", uuidIDs, err)
 		}
 	})
+}
+
+// takeMessages deletes the stored messages to telegramID, as delivery does,
+// and returns their texts.
+func takeMessages(t *testing.T, store *postgres.Store, telegramID int64) []string {
+	t.Helper()
+	if recipients, err := store.ListMessageRecipients(t.Context()); err != nil || !slices.Equal(recipients, []int64{telegramID}) {
+		t.Fatalf("ListMessageRecipients() = %v, %v; want only %d", recipients, err, telegramID)
+	}
+	var texts []string
+	for {
+		message, found, err := store.NextMessage(t.Context(), telegramID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !found {
+			return texts
+		}
+		if message.TelegramID != telegramID || time.Since(message.CreatedAt).Abs() > time.Hour {
+			t.Fatalf("NextMessage() = %+v", message)
+		}
+		texts = append(texts, message.Text)
+		if err := store.DeleteMessage(t.Context(), message.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func timePointer(value time.Time) *time.Time { return &value }

@@ -12,8 +12,8 @@ import (
 	"crypto-scanner/internal/closedindicator"
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
+	"crypto-scanner/internal/outbox"
 	"crypto-scanner/internal/platform/backoff"
-	"crypto-scanner/internal/platform/delivery"
 	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/telegramhtml"
 
@@ -21,7 +21,6 @@ import (
 )
 
 const (
-	sendWorkers = 4
 	// retryDelay and maxRetryDelay space the rounds after a failed one.
 	retryDelay    = 10 * time.Second
 	maxRetryDelay = 5 * time.Minute
@@ -46,13 +45,14 @@ type MonitorStore interface {
 	// instruments.
 	ListStrategyStates(context.Context) (map[uuid.UUID]map[int64]TradeState, error)
 	// ReplaceStrategyStates stores the baseline states of revision, which
-	// hold no trades, and completes its pending baseline. It reports false,
-	// changing nothing, when that revision no longer awaits a baseline.
-	ReplaceStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]TradeState) (bool, error)
+	// hold no trades, with messages, and completes its pending baseline. It
+	// reports false, changing nothing, when that revision no longer awaits a
+	// baseline.
+	ReplaceStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]TradeState, messages []outbox.Message) (bool, error)
 	// SaveStrategyStates stores states of later candles than the stored ones
-	// while revision is current and announced, and returns the instruments
-	// stored.
-	SaveStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]TradeState) ([]int64, error)
+	// while revision is current and announced, with the messages about them
+	// that messages builds, and returns the instruments stored.
+	SaveStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]TradeState, messages func(stored []int64) []outbox.Message) ([]int64, error)
 	DeleteStrategyStates(ctx context.Context, strategyID uuid.UUID, instrumentIDs []int64) error
 	// ListStrategyRecipients returns those who receive strategy messages:
 	// the administrator and users with strategy alerts.
@@ -82,14 +82,17 @@ type Values interface {
 
 // Strategies supplies the plan of the evaluated strategies, the one the
 // tracker is subscribed to. A change requests its baseline before Plan can
-// return the changed strategy. DisableAtRevision
-// disables a strategy that a rule error halts, only while it still has the
-// revision that failed, and reports whether it did. ReloadFavorites rereads
-// the administrator's favorites after they changed.
+// return the changed strategy. DisableAtRevision disables a strategy that the
+// monitor halts and stores messages with it, only while it still has the
+// revision that failed, and reports whether it did. Reload rereads the
+// strategies, when they may differ from the stored ones, and reports whether
+// it did, and the administrator's favorites. MarkStale makes the next Reload
+// reread the strategies.
 type Strategies interface {
 	Plan() Plan
-	DisableAtRevision(ctx context.Context, id uuid.UUID, revision int64) (bool, error)
-	ReloadFavorites(ctx context.Context) error
+	DisableAtRevision(ctx context.Context, id uuid.UUID, revision int64, messages []outbox.Message) (bool, error)
+	Reload(ctx context.Context) (bool, error)
+	MarkStale()
 }
 
 // CandleStore reads the stored candles that catch-ups and backtests replay.
@@ -97,10 +100,6 @@ type CandleStore interface {
 	// ListLatestCandles returns up to limit latest closed candles per
 	// instrument in chronological order.
 	ListLatestCandles(context.Context, []int64, market.CandleInterval, int) (map[int64][]market.Candle, error)
-}
-
-type Sender interface {
-	Send(ctx context.Context, telegramID int64, text string) error
 }
 
 // Monitor evaluates enabled strategies whenever indicator values of monitored
@@ -112,7 +111,6 @@ type Monitor struct {
 	registry   *indicator.Registry
 	values     Values
 	strategies Strategies
-	sender     Sender
 	coins      telegramhtml.Coins
 	logger     *slog.Logger
 	now        func() time.Time
@@ -121,8 +119,9 @@ type Monitor struct {
 	// administratorID always receives strategy messages.
 	administratorID int64
 
-	wake  chan struct{}
-	sends chan message
+	wake chan struct{}
+	// messagesQueued is told that messages may have been stored.
+	messagesQueued func()
 	// resync reloads the stored states before the next round, after a state
 	// write failed, conflicted, or was rejected; failed delays the next round
 	// after a failed store call, but not after a conflict. Only Run's goroutine uses them.
@@ -141,37 +140,33 @@ type Monitor struct {
 	baselines map[uuid.UUID]struct{}
 }
 
-// message is the Telegram messages of one text to one recipient, sent in
-// order by one worker.
-type message struct {
-	telegramID int64
-	texts      []string
-}
-
 // failureKey names a recurring failure of the monitor: an operation and the
-// strategy and Telegram recipient it concerns, if any.
+// strategy it concerns, if any.
 type failureKey struct {
-	operation  string
-	strategy   uuid.UUID
-	telegramID int64
+	operation string
+	strategy  uuid.UUID
 }
 
 // loadStatesFailure is the failure of loading the stored states.
 var loadStatesFailure = failureKey{operation: "load states"}
 
-// NewMonitor creates a monitor and subscribes it to value changes. Messages
-// go to administratorID and to users with strategy alerts.
+// NewMonitor creates a monitor. Its messages, linking coins with coins, are
+// stored for administratorID and to users with strategy alerts.
 // Missed candles are replayed over the candles stored in candles with the
 // indicators of registry.
-func NewMonitor(store MonitorStore, candles CandleStore, registry *indicator.Registry, values Values, strategies Strategies, sender Sender, coins telegramhtml.Coins, administratorID int64, logger *slog.Logger) *Monitor {
+func NewMonitor(store MonitorStore, candles CandleStore, registry *indicator.Registry, values Values, strategies Strategies, coins telegramhtml.Coins, administratorID int64, logger *slog.Logger) *Monitor {
 	logger = logger.With("module", "strategy")
 	return &Monitor{
-		store: store, candles: candles, registry: registry, values: values, strategies: strategies, sender: sender, coins: coins, administratorID: administratorID,
+		store: store, candles: candles, registry: registry, values: values, strategies: strategies, coins: coins, administratorID: administratorID,
 		logger: logger, failures: logging.NewFailures[failureKey](logger), now: time.Now, catchUpLimit: catchUpLimit,
-		wake: make(chan struct{}, 1), sends: make(chan message, 256),
+		wake: make(chan struct{}, 1), messagesQueued: func() {},
 		pending: map[int64]struct{}{}, baselines: map[uuid.UUID]struct{}{}, catchUps: map[uuid.UUID]map[int64]*catchUpRetry{},
 	}
 }
+
+// OnMessagesQueued sets the consumer of stored messages, which must not
+// block. Call it before Run.
+func (monitor *Monitor) OnMessagesQueued(listener func()) { monitor.messagesQueued = listener }
 
 // ValuesChanged schedules an evaluation of the instruments of one tracker
 // step, such as that of a synchronization round, as one round, so its alerts
@@ -226,10 +221,6 @@ func (monitor *Monitor) Run(ctx context.Context) error {
 		}
 	}
 	monitor.failures.Recover(ctx, loadStatesFailure, "strategy states load recovered")
-	// The alerts queued at shutdown, whose states are stored, are still
-	// sent.
-	waitSends := delivery.Start(ctx, sendWorkers, monitor.sends, monitor.deliver)
-	defer waitSends()
 	// Baselines requested before a restart start now.
 	var pending []uuid.UUID
 	for _, entry := range monitor.strategies.Plan().entries {
@@ -279,15 +270,19 @@ func (monitor *Monitor) Run(ctx context.Context) error {
 	}
 }
 
-// round reloads the stored states when they may differ and the favorites
-// after they changed, and evaluates the pending work, with the
-// favorites last read when they cannot be reloaded.
+// round reloads the stored states, strategies, and favorites that may
+// differ, and evaluates the pending work, with the strategies and favorites
+// last read when they cannot be reloaded.
 func (monitor *Monitor) round(ctx context.Context, state map[uuid.UUID]map[int64]TradeState) {
-	// Stale favorites do not hold up the round; its failure, which the
-	// strategies log, only retries it.
-	favoritesErr := monitor.strategies.ReloadFavorites(ctx)
+	// Stale strategies or favorites do not hold up the round; a failed read,
+	// which the strategies log, only retries it.
+	reread, reloadErr := monitor.strategies.Reload(ctx)
+	if reread {
+		// A transaction without an answer may have become visible only now.
+		monitor.messagesQueued()
+	}
 	defer func() {
-		if favoritesErr != nil {
+		if reloadErr != nil {
 			monitor.failed = true
 		}
 	}()
@@ -299,6 +294,8 @@ func (monitor *Monitor) round(ctx context.Context, state map[uuid.UUID]map[int64
 		}
 		monitor.failures.Recover(ctx, loadStatesFailure, "strategy states load recovered")
 		monitor.resync = false
+		// As after rereading the strategies.
+		monitor.messagesQueued()
 	}
 	monitor.evaluate(ctx, state)
 }
@@ -354,6 +351,9 @@ func (monitor *Monitor) evaluate(ctx context.Context, state map[uuid.UUID]map[in
 	// rejects its writes. Plan runs outside mu, because changes request baselines while
 	// holding the strategies lock.
 	plan := monitor.strategies.Plan()
+	for _, entry := range plan.broken {
+		monitor.halt(ctx, entry, entry.Problem)
+	}
 	var strategies []Entry
 	monitor.mu.Lock()
 	for _, entry := range plan.entries {
@@ -418,26 +418,14 @@ func (monitor *Monitor) evaluate(ctx context.Context, state map[uuid.UUID]map[in
 	}
 }
 
-// send queues to each recipient the messages built for their favorites.
-func (monitor *Monitor) send(ctx context.Context, recipients []Recipient, texts func(favorite func(symbol string) bool) []string) {
+// messagesTo builds the messages to each recipient, in order, from the texts
+// written for their favorites.
+func messagesTo(recipients []Recipient, texts func(favorite func(symbol string) bool) []string) []outbox.Message {
+	var messages []outbox.Message
 	for _, recipient := range recipients {
-		select {
-		case monitor.sends <- message{telegramID: recipient.TelegramID, texts: texts(recipient.favorite)}:
-		case <-ctx.Done():
-			return
+		for _, text := range texts(recipient.favorite) {
+			messages = append(messages, outbox.Message{TelegramID: recipient.TelegramID, Text: text})
 		}
 	}
-}
-
-// deliver sends the messages of item in order and stops at the first that
-// fails.
-func (monitor *Monitor) deliver(ctx context.Context, item message) {
-	key := failureKey{operation: "deliver", telegramID: item.telegramID}
-	for _, text := range item.texts {
-		if err := monitor.sender.Send(ctx, item.telegramID, text); err != nil {
-			monitor.failures.Error(ctx, key, "strategy Telegram delivery failed", "telegram_id", item.telegramID, "error", err)
-			return
-		}
-	}
-	monitor.failures.Recover(ctx, key, "strategy Telegram delivery recovered", "telegram_id", item.telegramID)
+	return messages
 }

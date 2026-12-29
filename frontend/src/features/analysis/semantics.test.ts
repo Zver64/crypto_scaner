@@ -4,28 +4,35 @@ import type {
 	CriterionRequest,
 	Evaluation,
 	MarketAnalysisResponse,
+	VolatilityCriterionRequest,
 } from "@/api/generated/models";
 import {
 	hasExpectedInstrumentAnalysisEvaluations,
 	hasExpectedMarketScanResult,
 } from "@/features/analysis/semantics";
 
-const dailyCriterion: CriterionRequest = {
+const dailyCriterion: VolatilityCriterionRequest = {
 	key: "daily_volatility",
 	label: "Daily Volatility",
 	name: "volatility",
-	parameters: {},
+	parameters: {
+		minimum_range_percent: 0,
+		percentile: 80,
+		period: 30,
+		unit: "days",
+	},
 };
 const hourlyCriterion: CriterionRequest = {
 	...dailyCriterion,
 	key: "hourly_volatility",
 	label: "Hourly Volatility",
+	parameters: { ...dailyCriterion.parameters, period: 60, unit: "hours" },
 };
 const marketCapCriterion: CriterionRequest = {
 	key: "market_cap",
 	label: "Market Cap",
 	name: "market_cap",
-	parameters: {},
+	parameters: { min_market_cap_usd: 0 },
 };
 const dailyEvaluation = (matched: boolean): Evaluation => ({
 	candle_count: 30,

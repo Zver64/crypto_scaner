@@ -21,39 +21,35 @@ import (
 
 // Defines values for APIErrorCode.
 const (
-	APIErrorCodeAccessDenied               APIErrorCode = "access_denied"
-	APIErrorCodeAdministratorProtected     APIErrorCode = "administrator_protected"
-	APIErrorCodeAdministratorRequired      APIErrorCode = "administrator_required"
-	APIErrorCodeAlertLimit                 APIErrorCode = "alert_limit"
-	APIErrorCodeAlertNotFound              APIErrorCode = "alert_not_found"
-	APIErrorCodeApiTokenNotFound           APIErrorCode = "api_token_not_found"
-	APIErrorCodeBacktestBusy               APIErrorCode = "backtest_busy"
-	APIErrorCodeBacktestTooHeavy           APIErrorCode = "backtest_too_heavy"
-	APIErrorCodeDuplicateTarget            APIErrorCode = "duplicate_target"
-	APIErrorCodeFavoriteHasAlerts          APIErrorCode = "favorite_has_alerts"
-	APIErrorCodeFavoriteNotFound           APIErrorCode = "favorite_not_found"
-	APIErrorCodeHistoryLoadRunning         APIErrorCode = "history_load_running"
-	APIErrorCodeInsufficientData           APIErrorCode = "insufficient_data"
-	APIErrorCodeInternalError              APIErrorCode = "internal_error"
-	APIErrorCodeInvalidArgument            APIErrorCode = "invalid_argument"
-	APIErrorCodeMappingConflict            APIErrorCode = "mapping_conflict"
-	APIErrorCodeMappingNotFound            APIErrorCode = "mapping_not_found"
-	APIErrorCodeMappingProviderUnavailable APIErrorCode = "mapping_provider_unavailable"
-	APIErrorCodeMarketCapMissing           APIErrorCode = "market_cap_missing"
-	APIErrorCodeMarketCapUnavailable       APIErrorCode = "market_cap_unavailable"
-	APIErrorCodeMarketDataUnavailable      APIErrorCode = "market_data_unavailable"
-	APIErrorCodeOriginMismatch             APIErrorCode = "origin_mismatch"
-	APIErrorCodeRateLimited                APIErrorCode = "rate_limited"
-	APIErrorCodeScannerIndicatorExists     APIErrorCode = "scanner_indicator_exists"
-	APIErrorCodeScannerIndicatorLimit      APIErrorCode = "scanner_indicator_limit"
-	APIErrorCodeScannerIndicatorNotFound   APIErrorCode = "scanner_indicator_not_found"
-	APIErrorCodeSessionRequired            APIErrorCode = "session_required"
-	APIErrorCodeStrategyExists             APIErrorCode = "strategy_exists"
-	APIErrorCodeStrategyNotFound           APIErrorCode = "strategy_not_found"
-	APIErrorCodeSymbolNotFound             APIErrorCode = "symbol_not_found"
-	APIErrorCodeUnauthenticated            APIErrorCode = "unauthenticated"
-	APIErrorCodeUnavailable                APIErrorCode = "unavailable"
-	APIErrorCodeUserNotFound               APIErrorCode = "user_not_found"
+	APIErrorCodeAccessDenied             APIErrorCode = "access_denied"
+	APIErrorCodeAdministratorProtected   APIErrorCode = "administrator_protected"
+	APIErrorCodeAdministratorRequired    APIErrorCode = "administrator_required"
+	APIErrorCodeAlertLimit               APIErrorCode = "alert_limit"
+	APIErrorCodeAlertNotFound            APIErrorCode = "alert_not_found"
+	APIErrorCodeApiTokenNotFound         APIErrorCode = "api_token_not_found"
+	APIErrorCodeBacktestBusy             APIErrorCode = "backtest_busy"
+	APIErrorCodeBacktestTooHeavy         APIErrorCode = "backtest_too_heavy"
+	APIErrorCodeDuplicateTarget          APIErrorCode = "duplicate_target"
+	APIErrorCodeFavoriteHasAlerts        APIErrorCode = "favorite_has_alerts"
+	APIErrorCodeFavoriteNotFound         APIErrorCode = "favorite_not_found"
+	APIErrorCodeHistoryLoadRunning       APIErrorCode = "history_load_running"
+	APIErrorCodeInsufficientData         APIErrorCode = "insufficient_data"
+	APIErrorCodeInternalError            APIErrorCode = "internal_error"
+	APIErrorCodeInvalidArgument          APIErrorCode = "invalid_argument"
+	APIErrorCodeMarketCapMissing         APIErrorCode = "market_cap_missing"
+	APIErrorCodeMarketDataUnavailable    APIErrorCode = "market_data_unavailable"
+	APIErrorCodeOriginMismatch           APIErrorCode = "origin_mismatch"
+	APIErrorCodeRateLimited              APIErrorCode = "rate_limited"
+	APIErrorCodeScannerIndicatorExists   APIErrorCode = "scanner_indicator_exists"
+	APIErrorCodeScannerIndicatorLimit    APIErrorCode = "scanner_indicator_limit"
+	APIErrorCodeScannerIndicatorNotFound APIErrorCode = "scanner_indicator_not_found"
+	APIErrorCodeSessionRequired          APIErrorCode = "session_required"
+	APIErrorCodeStrategyExists           APIErrorCode = "strategy_exists"
+	APIErrorCodeStrategyNotFound         APIErrorCode = "strategy_not_found"
+	APIErrorCodeSymbolNotFound           APIErrorCode = "symbol_not_found"
+	APIErrorCodeUnauthenticated          APIErrorCode = "unauthenticated"
+	APIErrorCodeUnavailable              APIErrorCode = "unavailable"
+	APIErrorCodeUserNotFound             APIErrorCode = "user_not_found"
 )
 
 // Valid indicates whether the value is a known member of the APIErrorCode enum.
@@ -89,15 +85,7 @@ func (e APIErrorCode) Valid() bool {
 		return true
 	case APIErrorCodeInvalidArgument:
 		return true
-	case APIErrorCodeMappingConflict:
-		return true
-	case APIErrorCodeMappingNotFound:
-		return true
-	case APIErrorCodeMappingProviderUnavailable:
-		return true
 	case APIErrorCodeMarketCapMissing:
-		return true
-	case APIErrorCodeMarketCapUnavailable:
 		return true
 	case APIErrorCodeMarketDataUnavailable:
 		return true
@@ -124,6 +112,24 @@ func (e APIErrorCode) Valid() bool {
 	case APIErrorCodeUnavailable:
 		return true
 	case APIErrorCodeUserNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AnalysisUnit.
+const (
+	Days  AnalysisUnit = "days"
+	Hours AnalysisUnit = "hours"
+)
+
+// Valid indicates whether the value is a known member of the AnalysisUnit enum.
+func (e AnalysisUnit) Valid() bool {
+	switch e {
+	case Days:
+		return true
+	case Hours:
 		return true
 	default:
 		return false
@@ -379,24 +385,6 @@ func (e IndicatorParameterKind) Valid() bool {
 	}
 }
 
-// Defines values for InsufficientDataInstrumentUnit.
-const (
-	Days  InsufficientDataInstrumentUnit = "days"
-	Hours InsufficientDataInstrumentUnit = "hours"
-)
-
-// Valid indicates whether the value is a known member of the InsufficientDataInstrumentUnit enum.
-func (e InsufficientDataInstrumentUnit) Valid() bool {
-	switch e {
-	case Days:
-		return true
-	case Hours:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for LivenessResponseStatus.
 const (
 	LivenessResponseStatusOk LivenessResponseStatus = "ok"
@@ -424,6 +412,21 @@ func (e Market) Valid() bool {
 	case MarketCoinmPerpetual:
 		return true
 	case MarketSpot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MarketCapCriterionRequestName.
+const (
+	MarketCap MarketCapCriterionRequestName = "market_cap"
+)
+
+// Valid indicates whether the value is a known member of the MarketCapCriterionRequestName enum.
+func (e MarketCapCriterionRequestName) Valid() bool {
+	switch e {
+	case MarketCap:
 		return true
 	default:
 		return false
@@ -741,22 +744,28 @@ func (e TableSortDirection) Valid() bool {
 
 // Defines values for UnresolvedInstrumentCode.
 const (
-	UnresolvedInstrumentCodeMappingConflict            UnresolvedInstrumentCode = "mapping_conflict"
-	UnresolvedInstrumentCodeMappingNotFound            UnresolvedInstrumentCode = "mapping_not_found"
-	UnresolvedInstrumentCodeMappingProviderUnavailable UnresolvedInstrumentCode = "mapping_provider_unavailable"
-	UnresolvedInstrumentCodeMarketCapMissing           UnresolvedInstrumentCode = "market_cap_missing"
+	UnresolvedInstrumentCodeMarketCapMissing UnresolvedInstrumentCode = "market_cap_missing"
 )
 
 // Valid indicates whether the value is a known member of the UnresolvedInstrumentCode enum.
 func (e UnresolvedInstrumentCode) Valid() bool {
 	switch e {
-	case UnresolvedInstrumentCodeMappingConflict:
-		return true
-	case UnresolvedInstrumentCodeMappingNotFound:
-		return true
-	case UnresolvedInstrumentCodeMappingProviderUnavailable:
-		return true
 	case UnresolvedInstrumentCodeMarketCapMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VolatilityCriterionRequestName.
+const (
+	Volatility VolatilityCriterionRequestName = "volatility"
+)
+
+// Valid indicates whether the value is a known member of the VolatilityCriterionRequestName enum.
+func (e VolatilityCriterionRequestName) Valid() bool {
+	switch e {
+	case Volatility:
 		return true
 	default:
 		return false
@@ -772,6 +781,9 @@ type APIError struct {
 
 // APIErrorCode defines model for APIError.Code.
 type APIErrorCode string
+
+// AnalysisUnit The candles a criterion reads.
+type AnalysisUnit string
 
 // BacktestBaselines References over the same evaluated period, net of the same fees; null for a signal and for a short strategy.
 type BacktestBaselines struct {
@@ -1310,12 +1322,16 @@ type CoinmGridLimits struct {
 	TickSize float64 `json:"tick_size"`
 }
 
-// CriterionRequest defines model for CriterionRequest.
+// CriterionKey defines model for CriterionKey.
+type CriterionKey = string
+
+// CriterionLabel defines model for CriterionLabel.
+type CriterionLabel = string
+
+// CriterionRequest One criterion of an analysis. `name` chooses what it checks, and `key`,
+// unique in the request, identifies its evaluations.
 type CriterionRequest struct {
-	Key        string                 `json:"key"`
-	Label      string                 `json:"label"`
-	Name       string                 `json:"name"`
-	Parameters map[string]interface{} `json:"parameters"`
+	union json.RawMessage
 }
 
 // CurrentUser defines model for CurrentUser.
@@ -1353,14 +1369,25 @@ type ErrorResponse struct {
 
 // Evaluation defines model for Evaluation.
 type Evaluation struct {
-	CandleCount int                `json:"candle_count"`
-	From        time.Time          `json:"from"`
-	Key         string             `json:"key"`
-	Label       string             `json:"label"`
-	Matched     bool               `json:"matched"`
-	Metrics     map[string]float64 `json:"metrics"`
-	Name        string             `json:"name"`
-	To          time.Time          `json:"to"`
+	CandleCount int       `json:"candle_count"`
+	From        time.Time `json:"from"`
+	Key         string    `json:"key"`
+	Label       string    `json:"label"`
+	Matched     bool      `json:"matched"`
+
+	// Metrics The value the criterion evaluated, under the name of its metric.
+	Metrics EvaluationMetrics `json:"metrics"`
+	Name    string            `json:"name"`
+	To      time.Time         `json:"to"`
+}
+
+// EvaluationMetrics The value the criterion evaluated, under the name of its metric.
+type EvaluationMetrics struct {
+	// MarketCapUsd The market capitalization of a `market_cap` criterion.
+	MarketCapUsd *float64 `json:"market_cap_usd,omitempty"`
+
+	// RangePercent The range of a `volatility` criterion.
+	RangePercent *float64 `json:"range_percent,omitempty"`
 }
 
 // Favorite defines model for Favorite.
@@ -1473,14 +1500,13 @@ type InstrumentListItem struct {
 
 // InsufficientDataInstrument An instrument skipped because a criterion lacked closed candle history.
 type InsufficientDataInstrument struct {
-	Available int                            `json:"available"`
-	Required  int                            `json:"required"`
-	Symbol    string                         `json:"symbol"`
-	Unit      InsufficientDataInstrumentUnit `json:"unit"`
-}
+	Available int    `json:"available"`
+	Required  int    `json:"required"`
+	Symbol    string `json:"symbol"`
 
-// InsufficientDataInstrumentUnit defines model for InsufficientDataInstrument.Unit.
-type InsufficientDataInstrumentUnit string
+	// Unit The candles a criterion reads.
+	Unit AnalysisUnit `json:"unit"`
+}
 
 // LivenessResponse defines model for LivenessResponse.
 type LivenessResponse struct {
@@ -1526,6 +1552,22 @@ type MarketAnalysisResponse struct {
 	// them by criterion and candle unit, independent of criterion keys.
 	Table      MarketTable            `json:"table"`
 	Unresolved []UnresolvedInstrument `json:"unresolved"`
+}
+
+// MarketCapCriterionRequest Matches instruments of a minimum market capitalization.
+type MarketCapCriterionRequest struct {
+	Key        CriterionKey                  `json:"key"`
+	Label      CriterionLabel                `json:"label"`
+	Name       MarketCapCriterionRequestName `json:"name"`
+	Parameters MarketCapParameters           `json:"parameters"`
+}
+
+// MarketCapCriterionRequestName defines model for MarketCapCriterionRequest.Name.
+type MarketCapCriterionRequestName string
+
+// MarketCapParameters defines model for MarketCapParameters.
+type MarketCapParameters struct {
+	MinMarketCapUsd float64 `json:"min_market_cap_usd"`
 }
 
 // MarketSort defines model for MarketSort.
@@ -1794,7 +1836,7 @@ type StrategyBacktest struct {
 	// From Open time of the first evaluated candle of the interval; null when none is evaluated.
 	From *time.Time `json:"from"`
 
-	// IndicatorColumns Current outputs of all local indicator dependencies; excludes candle fields, functions, and of reads.
+	// IndicatorColumns Current outputs of all local indicator dependencies; excludes candle fields, functions, and `Of` reads.
 	IndicatorColumns []BacktestIndicatorColumn `json:"indicator_columns"`
 	Interval         CandleInterval            `json:"interval"`
 
@@ -1878,7 +1920,7 @@ type StrategyCoins struct {
 	// Symbols The coins the enabled strategy or signal evaluates, among all coins,
 	// ascending, when `source` is `selected`, which needs at least
 	// one; none otherwise. Every coin must be active: a delisted coin,
-	// chosen or read through `of`, disables the strategy until it is
+	// chosen or read through `Of`, disables the strategy until it is
 	// replaced or removed.
 	Symbols []SymbolName `json:"symbols"`
 }
@@ -2175,6 +2217,32 @@ type UserList struct {
 // UserUpdate defines model for UserUpdate.
 type UserUpdate struct {
 	StrategyAlerts bool `json:"strategy_alerts"`
+}
+
+// VolatilityCriterionRequest Matches instruments whose candle range reaches a minimum often enough.
+type VolatilityCriterionRequest struct {
+	Key        CriterionKey                   `json:"key"`
+	Label      CriterionLabel                 `json:"label"`
+	Name       VolatilityCriterionRequestName `json:"name"`
+	Parameters VolatilityParameters           `json:"parameters"`
+}
+
+// VolatilityCriterionRequestName defines model for VolatilityCriterionRequest.Name.
+type VolatilityCriterionRequestName string
+
+// VolatilityParameters defines model for VolatilityParameters.
+type VolatilityParameters struct {
+	// MinimumRangePercent Smallest evaluated range that matches, in percent of the open.
+	MinimumRangePercent float64 `json:"minimum_range_percent"`
+
+	// Percentile Share of the candles, in percent, whose range is at least the evaluated one.
+	Percentile float64 `json:"percentile"`
+
+	// Period Latest closed candles of the unit to read.
+	Period int `json:"period"`
+
+	// Unit The candles a criterion reads.
+	Unit AnalysisUnit `json:"unit"`
 }
 
 // AlertID defines model for AlertID.
@@ -2605,6 +2673,107 @@ func (t *ChartShape) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsVolatilityCriterionRequest returns the union data inside the CriterionRequest as a VolatilityCriterionRequest
+func (t CriterionRequest) AsVolatilityCriterionRequest() (VolatilityCriterionRequest, error) {
+	var body VolatilityCriterionRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromVolatilityCriterionRequest overwrites any union data inside the CriterionRequest as the provided VolatilityCriterionRequest
+func (t *CriterionRequest) FromVolatilityCriterionRequest(v VolatilityCriterionRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"name":"volatility"}`))
+	t.union = b
+	return err
+}
+
+// MergeVolatilityCriterionRequest performs a merge with any union data inside the CriterionRequest, using the provided VolatilityCriterionRequest
+func (t *CriterionRequest) MergeVolatilityCriterionRequest(v VolatilityCriterionRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"name":"volatility"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMarketCapCriterionRequest returns the union data inside the CriterionRequest as a MarketCapCriterionRequest
+func (t CriterionRequest) AsMarketCapCriterionRequest() (MarketCapCriterionRequest, error) {
+	var body MarketCapCriterionRequest
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMarketCapCriterionRequest overwrites any union data inside the CriterionRequest as the provided MarketCapCriterionRequest
+func (t *CriterionRequest) FromMarketCapCriterionRequest(v MarketCapCriterionRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"name":"market_cap"}`))
+	t.union = b
+	return err
+}
+
+// MergeMarketCapCriterionRequest performs a merge with any union data inside the CriterionRequest, using the provided MarketCapCriterionRequest
+func (t *CriterionRequest) MergeMarketCapCriterionRequest(v MarketCapCriterionRequest) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"name":"market_cap"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CriterionRequest) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"name"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t CriterionRequest) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "market_cap":
+		return t.AsMarketCapCriterionRequest()
+	case "volatility":
+		return t.AsVolatilityCriterionRequest()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t CriterionRequest) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CriterionRequest) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -2812,7 +2981,7 @@ type ClientInterface interface {
 
 	// SetStrategyEnabledWithBody Turn a strategy on or off
 	//
-	// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+	// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2821,7 +2990,7 @@ type ClientInterface interface {
 
 	// SetStrategyEnabled Turn a strategy on or off
 	//
-	// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+	// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2853,8 +3022,8 @@ type ClientInterface interface {
 	// the close of every
 	// stored candle of the finest interval its rules read, and replays its
 	// trades exactly as live signals trade, starting without a trade. Any active coin can be
-	// backtested; coins read through `of` must be in the administrator's
-	// favorites, otherwise their values are unknown. Only the stored closed
+	// backtested; coins read through `Of` must be active, otherwise the
+	// request is rejected. Only the stored closed
 	// history is replayed (up to 20,000 candles; the administrator loads
 	// deeper history with `POST /api/v1/admin/candle-history-loads`,
 	// backtests never load it); when older candles may be missing, candles
@@ -2891,8 +3060,8 @@ type ClientInterface interface {
 	// the close of every
 	// stored candle of the finest interval its rules read, and replays its
 	// trades exactly as live signals trade, starting without a trade. Any active coin can be
-	// backtested; coins read through `of` must be in the administrator's
-	// favorites, otherwise their values are unknown. Only the stored closed
+	// backtested; coins read through `Of` must be active, otherwise the
+	// request is rejected. Only the stored closed
 	// history is replayed (up to 20,000 candles; the administrator loads
 	// deeper history with `POST /api/v1/admin/candle-history-loads`,
 	// backtests never load it); when older candles may be missing, candles
@@ -3434,7 +3603,7 @@ func (c *Client) GetStrategy(ctx context.Context, strategyId StrategyID, reqEdit
 
 // SetStrategyEnabledWithBody Turn a strategy on or off
 //
-// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3453,7 +3622,7 @@ func (c *Client) SetStrategyEnabledWithBody(ctx context.Context, strategyId Stra
 
 // SetStrategyEnabled Turn a strategy on or off
 //
-// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3515,8 +3684,8 @@ func (c *Client) UpdateStrategy(ctx context.Context, strategyId StrategyID, body
 // the close of every
 // stored candle of the finest interval its rules read, and replays its
 // trades exactly as live signals trade, starting without a trade. Any active coin can be
-// backtested; coins read through `of` must be in the administrator's
-// favorites, otherwise their values are unknown. Only the stored closed
+// backtested; coins read through `Of` must be active, otherwise the
+// request is rejected. Only the stored closed
 // history is replayed (up to 20,000 candles; the administrator loads
 // deeper history with `POST /api/v1/admin/candle-history-loads`,
 // backtests never load it); when older candles may be missing, candles
@@ -3563,8 +3732,8 @@ func (c *Client) BacktestStrategyWithBody(ctx context.Context, contentType strin
 // the close of every
 // stored candle of the finest interval its rules read, and replays its
 // trades exactly as live signals trade, starting without a trade. Any active coin can be
-// backtested; coins read through `of` must be in the administrator's
-// favorites, otherwise their values are unknown. Only the stored closed
+// backtested; coins read through `Of` must be active, otherwise the
+// request is rejected. Only the stored closed
 // history is replayed (up to 20,000 candles; the administrator loads
 // deeper history with `POST /api/v1/admin/candle-history-loads`,
 // backtests never load it); when older candles may be missing, candles
@@ -5854,7 +6023,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetStrategyEnabledWithBodyWithResponse Turn a strategy on or off
 	//
-	// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+	// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5863,7 +6032,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetStrategyEnabledWithResponse Turn a strategy on or off
 	//
-	// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+	// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5895,8 +6064,8 @@ type ClientWithResponsesInterface interface {
 	// the close of every
 	// stored candle of the finest interval its rules read, and replays its
 	// trades exactly as live signals trade, starting without a trade. Any active coin can be
-	// backtested; coins read through `of` must be in the administrator's
-	// favorites, otherwise their values are unknown. Only the stored closed
+	// backtested; coins read through `Of` must be active, otherwise the
+	// request is rejected. Only the stored closed
 	// history is replayed (up to 20,000 candles; the administrator loads
 	// deeper history with `POST /api/v1/admin/candle-history-loads`,
 	// backtests never load it); when older candles may be missing, candles
@@ -5933,8 +6102,8 @@ type ClientWithResponsesInterface interface {
 	// the close of every
 	// stored candle of the finest interval its rules read, and replays its
 	// trades exactly as live signals trade, starting without a trade. Any active coin can be
-	// backtested; coins read through `of` must be in the administrator's
-	// favorites, otherwise their values are unknown. Only the stored closed
+	// backtested; coins read through `Of` must be active, otherwise the
+	// request is rejected. Only the stored closed
 	// history is replayed (up to 20,000 candles; the administrator loads
 	// deeper history with `POST /api/v1/admin/candle-history-loads`,
 	// backtests never load it); when older candles may be missing, candles
@@ -6576,6 +6745,8 @@ func (r CreateScannerIndicatorResponse) ContentType() string {
 type DeleteScannerIndicatorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -6584,6 +6755,11 @@ type DeleteScannerIndicatorResponse struct {
 	JSON404 *ScannerIndicatorNotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteScannerIndicatorResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -6859,6 +7035,8 @@ func (r CreateStrategyResponse) ContentType() string {
 type DeleteStrategyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -6867,6 +7045,11 @@ type DeleteStrategyResponse struct {
 	JSON404 *StrategyNotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteStrategyResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -6923,6 +7106,8 @@ type GetStrategyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Strategy
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -6936,6 +7121,11 @@ type GetStrategyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetStrategyResponse) GetJSON200() *Strategy {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetStrategyResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -7432,6 +7622,8 @@ func (r ListUsersResponse) ContentType() string {
 type DeleteUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -7442,6 +7634,11 @@ type DeleteUserResponse struct {
 	JSON409 *AdministratorProtected
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteUserResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -7501,6 +7698,8 @@ func (r DeleteUserResponse) ContentType() string {
 type UpdateUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -7511,6 +7710,11 @@ type UpdateUserResponse struct {
 	JSON409 *AdministratorProtected
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateUserResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -7570,6 +7774,8 @@ func (r UpdateUserResponse) ContentType() string {
 type DeletePriceAlertResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -7578,6 +7784,11 @@ type DeletePriceAlertResponse struct {
 	JSON404 *AlertNotFound
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeletePriceAlertResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -7820,8 +8031,6 @@ type AnalyzeMarketResponse struct {
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *AccessDenied
-	// JSON422 the response for an HTTP 422 `application/json` response
-	JSON422 *UnprocessableAnalysis
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -7846,11 +8055,6 @@ func (r AnalyzeMarketResponse) GetJSON401() *Unauthenticated {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r AnalyzeMarketResponse) GetJSON403() *AccessDenied {
 	return r.JSON403
-}
-
-// GetJSON422 returns the response for an HTTP 422 `application/json` response
-func (r AnalyzeMarketResponse) GetJSON422() *UnprocessableAnalysis {
-	return r.JSON422
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -8025,8 +8229,15 @@ type FinishTelegramLoginResponse302Headers struct {
 type FinishTelegramLoginResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// Headers302 the parsed response headers for an HTTP 302 response
 	Headers302 *FinishTelegramLoginResponse302Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r FinishTelegramLoginResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetBody returns the raw response body bytes
@@ -8105,6 +8316,8 @@ type ListChartIndicatorsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ChartIndicatorCatalog
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -8116,6 +8329,11 @@ type ListChartIndicatorsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListChartIndicatorsResponse) GetJSON200() *ChartIndicatorCatalog {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListChartIndicatorsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -8227,6 +8445,8 @@ func (r ListFavoritesResponse) ContentType() string {
 type RemoveFavoriteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -8237,6 +8457,11 @@ type RemoveFavoriteResponse struct {
 	JSON409 *FavoriteConflict
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RemoveFavoriteResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -8298,6 +8523,8 @@ type AddFavoriteResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Favorite
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -8311,6 +8538,11 @@ type AddFavoriteResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r AddFavoriteResponse) GetJSON200() *Favorite {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddFavoriteResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -8367,6 +8599,8 @@ type ListInstrumentsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InstrumentList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -8378,6 +8612,11 @@ type ListInstrumentsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListInstrumentsResponse) GetJSON200() *InstrumentList {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListInstrumentsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -8429,6 +8668,8 @@ type ListPriceAlertsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PriceAlertsResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthenticated
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -8440,6 +8681,11 @@ type ListPriceAlertsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ListPriceAlertsResponse) GetJSON200() *PriceAlertsResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListPriceAlertsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -9116,7 +9362,7 @@ func (c *ClientWithResponses) GetStrategyWithResponse(ctx context.Context, strat
 
 // SetStrategyEnabledWithBodyWithResponse Turn a strategy on or off
 //
-// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -9131,7 +9377,7 @@ func (c *ClientWithResponses) SetStrategyEnabledWithBodyWithResponse(ctx context
 
 // SetStrategyEnabledWithResponse Turn a strategy on or off
 //
-// Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+// Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -9181,8 +9427,8 @@ func (c *ClientWithResponses) UpdateStrategyWithResponse(ctx context.Context, st
 // the close of every
 // stored candle of the finest interval its rules read, and replays its
 // trades exactly as live signals trade, starting without a trade. Any active coin can be
-// backtested; coins read through `of` must be in the administrator's
-// favorites, otherwise their values are unknown. Only the stored closed
+// backtested; coins read through `Of` must be active, otherwise the
+// request is rejected. Only the stored closed
 // history is replayed (up to 20,000 candles; the administrator loads
 // deeper history with `POST /api/v1/admin/candle-history-loads`,
 // backtests never load it); when older candles may be missing, candles
@@ -9225,8 +9471,8 @@ func (c *ClientWithResponses) BacktestStrategyWithBodyWithResponse(ctx context.C
 // the close of every
 // stored candle of the finest interval its rules read, and replays its
 // trades exactly as live signals trade, starting without a trade. Any active coin can be
-// backtested; coins read through `of` must be in the administrator's
-// favorites, otherwise their values are unknown. Only the stored closed
+// backtested; coins read through `Of` must be active, otherwise the
+// request is rejected. Only the stored closed
 // history is replayed (up to 20,000 candles; the administrator loads
 // deeper history with `POST /api/v1/admin/candle-history-loads`,
 // backtests never load it); when older candles may be missing, candles
@@ -10001,6 +10247,13 @@ func ParseDeleteScannerIndicatorResponse(rsp *http.Response) (*DeleteScannerIndi
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -10227,6 +10480,13 @@ func ParseDeleteStrategyResponse(rsp *http.Response) (*DeleteStrategyResponse, e
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -10280,6 +10540,13 @@ func ParseGetStrategyResponse(rsp *http.Response) (*GetStrategyResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
@@ -10683,6 +10950,13 @@ func ParseDeleteUserResponse(rsp *http.Response) (*DeleteUserResponse, error) {
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -10740,6 +11014,13 @@ func ParseUpdateUserResponse(rsp *http.Response) (*UpdateUserResponse, error) {
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -10796,6 +11077,13 @@ func ParseDeletePriceAlertResponse(rsp *http.Response) (*DeletePriceAlertRespons
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
@@ -11022,13 +11310,6 @@ func ParseAnalyzeMarketResponse(rsp *http.Response) (*AnalyzeMarketResponse, err
 		}
 		response.JSON403 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
-		var dest UnprocessableAnalysis
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON422 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -11166,6 +11447,19 @@ func ParseFinishTelegramLoginResponse(rsp *http.Response) (*FinishTelegramLoginR
 
 	switch {
 	case rsp.StatusCode == 302:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 302:
 		var headers FinishTelegramLoginResponse302Headers
 		if values := rsp.Header.Values("Location"); len(values) > 0 {
 			var value string
@@ -11243,6 +11537,13 @@ func ParseListChartIndicatorsResponse(rsp *http.Response) (*ListChartIndicatorsR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
@@ -11334,6 +11635,13 @@ func ParseRemoveFavoriteResponse(rsp *http.Response) (*RemoveFavoriteResponse, e
 	case rsp.StatusCode == 204:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -11395,6 +11703,13 @@ func ParseAddFavoriteResponse(rsp *http.Response) (*AddFavoriteResponse, error) 
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -11449,6 +11764,13 @@ func ParseListInstrumentsResponse(rsp *http.Response) (*ListInstrumentsResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -11495,6 +11817,13 @@ func ParseListPriceAlertsResponse(rsp *http.Response) (*ListPriceAlertsResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthenticated

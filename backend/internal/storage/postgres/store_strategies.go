@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"crypto-scanner/internal/outbox"
 	generated "crypto-scanner/internal/storage/postgres/sqlc"
 	"crypto-scanner/internal/strategy"
 
@@ -125,11 +126,15 @@ func (store *Store) SetStrategyEnabled(ctx context.Context, id uuid.UUID, enable
 }
 
 // DisableStrategyAtRevision disables the strategy like SetStrategyEnabled,
-// but only while it is enabled at revision, and returns the new revision;
-// otherwise disabled is false and nothing changes.
-func (store *Store) DisableStrategyAtRevision(ctx context.Context, id uuid.UUID, revision int64) (next int64, disabled bool, err error) {
+// but only while it is enabled at revision, stores messages with it, and
+// returns the new revision; otherwise disabled is false and nothing changes.
+func (store *Store) DisableStrategyAtRevision(ctx context.Context, id uuid.UUID, revision int64, messages []outbox.Message) (next int64, disabled bool, err error) {
 	next, err = store.setStrategyEnabled(ctx, id, false, func(queries *generated.Queries) (int64, error) {
-		return queries.DisableStrategyAtRevision(ctx, generated.DisableStrategyAtRevisionParams{ID: id, Revision: revision})
+		next, err := queries.DisableStrategyAtRevision(ctx, generated.DisableStrategyAtRevisionParams{ID: id, Revision: revision})
+		if err != nil {
+			return 0, err
+		}
+		return next, queueMessages(ctx, queries, messages)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil
@@ -198,9 +203,9 @@ func (store *Store) ListStrategyStates(ctx context.Context) (map[uuid.UUID]map[i
 }
 
 // ReplaceStrategyStates stores the baseline states of revision, which hold
-// no trades, and completes its pending baseline. It reports false, changing
-// nothing, when that revision no longer awaits a baseline.
-func (store *Store) ReplaceStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]strategy.TradeState) (bool, error) {
+// no trades, with messages, and completes its pending baseline. It reports
+// false, changing nothing, when that revision no longer awaits a baseline.
+func (store *Store) ReplaceStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]strategy.TradeState, messages []outbox.Message) (bool, error) {
 	params := generated.InsertStrategyStatesParams{StrategyID: strategyID}
 	for _, id := range slices.Sorted(maps.Keys(states)) {
 		params.InstrumentIds = append(params.InstrumentIds, id)
@@ -223,6 +228,9 @@ func (store *Store) ReplaceStrategyStates(ctx context.Context, strategyID uuid.U
 		if err := queries.InsertStrategyStates(ctx, params); err != nil {
 			return fmt.Errorf("insert strategy states: %w", err)
 		}
+		if err := queueMessages(ctx, queries, messages); err != nil {
+			return err
+		}
 		completed = true
 		return nil
 	})
@@ -233,9 +241,9 @@ func (store *Store) ReplaceStrategyStates(ctx context.Context, strategyID uuid.U
 }
 
 // SaveStrategyStates stores states of later candles than the stored ones
-// while revision is current and announced, and returns the instruments
-// stored.
-func (store *Store) SaveStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]strategy.TradeState) ([]int64, error) {
+// while revision is current and announced, with the messages about them that
+// messages builds, and returns the instruments stored.
+func (store *Store) SaveStrategyStates(ctx context.Context, strategyID uuid.UUID, revision int64, states map[int64]strategy.TradeState, messages func(stored []int64) []outbox.Message) ([]int64, error) {
 	params := generated.SaveStrategyStatesParams{StrategyID: strategyID, Revision: revision}
 	for _, id := range slices.Sorted(maps.Keys(states)) {
 		state := states[id]
@@ -249,9 +257,16 @@ func (store *Store) SaveStrategyStates(ctx context.Context, strategyID uuid.UUID
 		params.TakeProfits = append(params.TakeProfits, state.TakeProfit)
 		params.StopLosses = append(params.StopLosses, state.StopLoss)
 	}
-	saved, err := store.queries.SaveStrategyStates(ctx, params)
+	var saved []int64
+	err := store.inTx(ctx, "strategy states", func(queries *generated.Queries) error {
+		var err error
+		if saved, err = queries.SaveStrategyStates(ctx, params); err != nil {
+			return fmt.Errorf("save strategy states: %w", err)
+		}
+		return queueMessages(ctx, queries, messages(saved))
+	})
 	if err != nil {
-		return nil, fmt.Errorf("save strategy states: %w", err)
+		return nil, err
 	}
 	return saved, nil
 }

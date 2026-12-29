@@ -22,12 +22,12 @@ func (client *liveSocketClient) Deliver(key kline.Key, output chart.Output) bool
 	case output.Message != nil:
 		return client.enqueueWire(liveWireMessage(*output.Message))
 	case output.Err != nil:
-		return client.enqueueWire(keyErrorMessage(key, "unavailable", "Chart history is unavailable"))
+		return client.enqueueWire(keyErrorMessage(key, LiveCandleServerMessageCodeUnavailable, "Chart history is unavailable"))
 	}
 	page, err := chartWirePage(output.Frame.Page, key.Interval)
 	if err != nil {
-		client.logger.Error("serialize chart frame failed", "module", "httpapi", "symbol", key.Symbol, "interval", key.Interval, "error", err)
-		return client.enqueueWire(keyErrorMessage(key, "unavailable", "Chart history is unavailable"))
+		client.logger.Error("serialize chart frame failed", "module", "httpapi", "symbol", key.Symbol, "interval", string(key.Interval), "error", err)
+		return client.enqueueWire(keyErrorMessage(key, LiveCandleServerMessageCodeUnavailable, "Chart history is unavailable"))
 	}
 	wire := liveWireMessage(marketlive.Message{Key: key, Freshness: output.Freshness})
 	wire.Type = Update

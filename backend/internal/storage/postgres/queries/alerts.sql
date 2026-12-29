@@ -34,8 +34,5 @@ FOR UPDATE OF a;
 -- name: DeletePriceAlert :execrows
 DELETE FROM app.price_alerts WHERE id = $1 AND user_id = $2;
 
--- name: FirePriceAlert :one
-DELETE FROM app.price_alerts a
-USING app.users u
-WHERE a.id = $1 AND a.version = $2 AND a.user_id = u.id
-RETURNING a.id, a.user_id, a.instrument_id, a.target::text AS target;
+-- name: FirePriceAlert :execrows
+DELETE FROM app.price_alerts WHERE id = $1 AND version = $2;

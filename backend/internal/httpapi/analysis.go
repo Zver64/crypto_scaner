@@ -2,29 +2,58 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"crypto-scanner/internal/analysis"
+	marketcapcriterion "crypto-scanner/internal/analysis/criteria/marketcap"
+	"crypto-scanner/internal/analysis/criteria/volatility"
 	"crypto-scanner/internal/markettable"
 )
 
-func marketSearchRequest(request MarketAnalysisRequest) analysis.SearchRequest {
-	result := analysis.SearchRequest{Criteria: criterionConfigs(request.Criteria)}
+func marketSearchRequest(request MarketAnalysisRequest) (analysis.SearchRequest, error) {
+	criteria, err := criterionInstances(request.Criteria)
+	if err != nil {
+		return analysis.SearchRequest{}, err
+	}
+	result := analysis.SearchRequest{Criteria: criteria}
 	if request.Limit != nil {
 		result.Limit = *request.Limit
 	}
 	if request.Sort != nil {
 		result.Sort = &analysis.SearchSort{Field: string(request.Sort.Field), Direction: string(request.Sort.Direction)}
 	}
-	return result
+	return result, nil
 }
 
-func criterionConfigs(criteria []CriterionRequest) []analysis.CriterionConfig {
-	configs := make([]analysis.CriterionConfig, len(criteria))
-	for i, criterion := range criteria {
-		configs[i] = analysis.CriterionConfig{Key: criterion.Key, Name: criterion.Name, Label: criterion.Label, Parameters: criterion.Parameters}
+// criterionInstances builds the criteria of a request. It fails with a
+// bodyFieldError for a criterion that cannot be decoded and with
+// analysis.ErrInvalidArgument for parameters that the criterion refuses.
+func criterionInstances(requests []CriterionRequest) ([]analysis.CriterionInstance, error) {
+	instances := make([]analysis.CriterionInstance, len(requests))
+	for i, request := range requests {
+		value, err := request.ValueByDiscriminator()
+		if err != nil {
+			return nil, &bodyFieldError{field: fmt.Sprintf("criteria/%d", i), err: err}
+		}
+		switch criterion := value.(type) {
+		case VolatilityCriterionRequest:
+			instances[i].Key, instances[i].Label = criterion.Key, criterion.Label
+			instances[i].Criterion, err = volatility.New(volatility.Parameters{
+				Unit: analysis.Unit(criterion.Parameters.Unit), Period: criterion.Parameters.Period,
+				Percentile: criterion.Parameters.Percentile, MinimumRangePercent: criterion.Parameters.MinimumRangePercent,
+			})
+		case MarketCapCriterionRequest:
+			instances[i].Key, instances[i].Label = criterion.Key, criterion.Label
+			instances[i].Criterion, err = marketcapcriterion.New(criterion.Parameters.MinMarketCapUsd)
+		default:
+			err = fmt.Errorf("criterion %T is not supported", criterion)
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
-	return configs
+	return instances, nil
 }
 
 func (api *api) AnalyzeInstrument(ctx context.Context, request AnalyzeInstrumentRequestObject) (AnalyzeInstrumentResponseObject, error) {
@@ -32,7 +61,11 @@ func (api *api) AnalyzeInstrument(ctx context.Context, request AnalyzeInstrument
 	if request.Body != nil {
 		body = *request.Body
 	}
-	result, err := api.Analysis.AnalyzeSymbol(ctx, analysis.SymbolRequest{Symbol: request.Symbol, Criteria: criterionConfigs(body.Criteria)})
+	criteria, err := criterionInstances(body.Criteria)
+	if err != nil {
+		return api.analyzeInstrumentError(ctx, err, request.Symbol), nil
+	}
+	result, err := api.Analysis.AnalyzeSymbol(ctx, analysis.SymbolRequest{Symbol: request.Symbol, Criteria: criteria})
 	if err != nil {
 		return api.analyzeInstrumentError(ctx, err, request.Symbol), nil
 	}
@@ -51,7 +84,11 @@ func (api *api) AnalyzeMarket(ctx context.Context, request AnalyzeMarketRequestO
 	if body.Universe != nil {
 		universe = markettable.Universe(*body.Universe)
 	}
-	result, err := api.MarketTables.Analyze(ctx, currentUserID(ctx), universe, marketSearchRequest(body))
+	search, err := marketSearchRequest(body)
+	if err != nil {
+		return api.analyzeMarketError(ctx, err), nil
+	}
+	result, err := api.MarketTables.Analyze(ctx, currentUserID(ctx), universe, search)
 	if err != nil {
 		return api.analyzeMarketError(ctx, err), nil
 	}
@@ -70,7 +107,7 @@ func marketAnalysisResponse(analyzed markettable.Result) MarketAnalysisResponse 
 	}
 	insufficient := make([]InsufficientDataInstrument, len(result.InsufficientData))
 	for i, item := range result.InsufficientData {
-		insufficient[i] = InsufficientDataInstrument{Symbol: item.Symbol, Unit: InsufficientDataInstrumentUnit(item.Unit), Required: item.Required, Available: item.Available}
+		insufficient[i] = InsufficientDataInstrument{Symbol: item.Symbol, Unit: AnalysisUnit(item.Unit), Required: item.Required, Available: item.Available}
 	}
 	return MarketAnalysisResponse{
 		MatchedCount: result.MatchedCount, AnalyzedCount: result.AnalyzedCount, InsufficientDataCount: result.InsufficientDataCount,
@@ -137,8 +174,6 @@ func (api *api) analyzeMarketError(ctx context.Context, err error) AnalyzeMarket
 		return AnalyzeMarket500JSONResponse{api.internalError(ctx, "analyze_market", err)}
 	case mapped.status == http.StatusBadRequest:
 		return AnalyzeMarket400JSONResponse{mapped.badRequest()}
-	case mapped.status == http.StatusUnprocessableEntity:
-		return AnalyzeMarket422JSONResponse{mapped.unprocessable()}
 	case mapped.status == http.StatusServiceUnavailable:
 		return AnalyzeMarket503JSONResponse{mapped.unavailable()}
 	default:
@@ -149,11 +184,18 @@ func (api *api) analyzeMarketError(ctx context.Context, err error) AnalyzeMarket
 func responseEvaluations(evaluations []analysis.Evaluation) []Evaluation {
 	items := make([]Evaluation, len(evaluations))
 	for i, evaluation := range evaluations {
-		metrics := make(map[string]float64, len(evaluation.Metrics))
-		for name, value := range evaluation.Metrics {
-			metrics[name] = value
-		}
-		items[i] = Evaluation{Key: evaluation.Key, Name: evaluation.Name, Label: evaluation.Label, Matched: evaluation.Matched, Metrics: metrics, CandleCount: evaluation.CandleCount, From: evaluation.From.UTC(), To: evaluation.To.UTC()}
+		items[i] = Evaluation{Key: evaluation.Key, Name: evaluation.Name, Label: evaluation.Label, Matched: evaluation.Matched, Metrics: responseMetrics(evaluation.Metrics), CandleCount: evaluation.CandleCount, From: evaluation.From.UTC(), To: evaluation.To.UTC()}
 	}
 	return items
+}
+
+func responseMetrics(metrics map[string]float64) EvaluationMetrics {
+	var response EvaluationMetrics
+	if value, ok := metrics[volatility.RangePercentMetric]; ok {
+		response.RangePercent = &value
+	}
+	if value, ok := metrics[marketcapcriterion.USDMetric]; ok {
+		response.MarketCapUsd = &value
+	}
+	return response
 }

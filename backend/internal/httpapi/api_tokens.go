@@ -50,7 +50,7 @@ func (api *api) DeleteApiToken(ctx context.Context, request DeleteApiTokenReques
 	case err == nil:
 		return DeleteApiToken204Response{}, nil
 	case errors.Is(err, auth.ErrAPITokenNotFound):
-		return DeleteApiToken404JSONResponse{ApiTokenNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, "api_token_not_found", "API token does not exist", nil).body)}, nil
+		return DeleteApiToken404JSONResponse{ApiTokenNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, APIErrorCodeApiTokenNotFound, "API token does not exist", nil).body)}, nil
 	default:
 		return DeleteApiToken500JSONResponse{api.internalError(ctx, "delete_api_token", err)}, nil
 	}

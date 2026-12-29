@@ -34,9 +34,9 @@ func (api *api) DeleteUser(ctx context.Context, request DeleteUserRequestObject)
 	case err == nil:
 		return DeleteUser204Response{}, nil
 	case errors.Is(err, auth.ErrUserNotFound):
-		return DeleteUser404JSONResponse{UserNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, "user_not_found", "User does not exist", nil).body)}, nil
+		return DeleteUser404JSONResponse{UserNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, APIErrorCodeUserNotFound, "User does not exist", nil).body)}, nil
 	case errors.Is(err, users.ErrAdministratorProtected):
-		return DeleteUser409JSONResponse{AdministratorProtectedJSONResponse(newAPIError(ctx, http.StatusConflict, "administrator_protected", "The administrator cannot be deleted", nil).body)}, nil
+		return DeleteUser409JSONResponse{AdministratorProtectedJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeAdministratorProtected, "The administrator cannot be deleted", nil).body)}, nil
 	default:
 		return DeleteUser500JSONResponse{api.internalError(ctx, "delete_user", err)}, nil
 	}
@@ -48,9 +48,9 @@ func (api *api) UpdateUser(ctx context.Context, request UpdateUserRequestObject)
 	case err == nil:
 		return UpdateUser204Response{}, nil
 	case errors.Is(err, auth.ErrUserNotFound):
-		return UpdateUser404JSONResponse{UserNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, "user_not_found", "User does not exist", nil).body)}, nil
+		return UpdateUser404JSONResponse{UserNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, APIErrorCodeUserNotFound, "User does not exist", nil).body)}, nil
 	case errors.Is(err, users.ErrAdministratorProtected):
-		return UpdateUser409JSONResponse{AdministratorProtectedJSONResponse(newAPIError(ctx, http.StatusConflict, "administrator_protected", "The administrator always receives strategy alerts", nil).body)}, nil
+		return UpdateUser409JSONResponse{AdministratorProtectedJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeAdministratorProtected, "The administrator always receives strategy alerts", nil).body)}, nil
 	default:
 		return UpdateUser500JSONResponse{api.internalError(ctx, "update_user", err)}, nil
 	}

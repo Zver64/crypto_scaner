@@ -1,10 +1,10 @@
-import type { CriterionRequest, Evaluation } from "@/api/generated/models";
+import type {
+	CriterionRequest,
+	Evaluation,
+	VolatilityCriterionRequest,
+} from "@/api/generated/models";
 import type { AnalysisCriteria } from "@/features/analysis/criteria";
-import {
-	criterionKeys,
-	criterionNames,
-	evaluationMetricKeys,
-} from "@/features/analysis/identifiers";
+import { criterionKeys } from "@/features/analysis/identifiers";
 import { usdPerMillion } from "@/utils/market-cap";
 
 export interface MarketScanCriteria extends AnalysisCriteria {
@@ -19,11 +19,11 @@ export const marketScanCriteriaConstraints = {
 
 export function volatilityCriterionSelection(
 	criteria: MarketScanCriteria,
-): CriterionRequest {
+): VolatilityCriterionRequest {
 	return {
 		key: criterionKeys.volatility,
 		label: "Volatility",
-		name: criterionNames.volatility,
+		name: "volatility",
 		parameters: {
 			minimum_range_percent: criteria.minimumRangePercent,
 			percentile: criteria.percentile,
@@ -41,7 +41,7 @@ export function criterionSelections(
 		{
 			key: criterionKeys.marketCap,
 			label: "Market Cap",
-			name: criterionNames.marketCap,
+			name: "market_cap",
 			parameters: {
 				min_market_cap_usd: criteria.minimumMarketCapMillions * usdPerMillion,
 			},
@@ -62,8 +62,8 @@ export function volatilityEvaluation(
 	instanceKey: string = criterionKeys.volatility,
 ): VolatilityEvaluation | undefined {
 	const evaluation = evaluations.find(({ key }) => key === instanceKey);
-	const rangePercent = evaluation?.metrics[evaluationMetricKeys.rangePercent];
-	if (!evaluation || typeof rangePercent !== "number") {
+	const rangePercent = evaluation?.metrics.range_percent;
+	if (!evaluation || rangePercent === undefined) {
 		return undefined;
 	}
 

@@ -212,7 +212,7 @@ func (c *cli) loginCommand() *cobra.Command {
 				return err
 			}
 			if !user.JSON200.Administrator {
-				return failure("administrator_required", "the token does not belong to the scanner administrator")
+				return failure(apiclient.APIErrorCodeAdministratorRequired, "the token does not belong to the scanner administrator")
 			}
 			path, loaded, err := readConfig()
 			if err != nil {

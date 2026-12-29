@@ -235,7 +235,7 @@ func TestAccessAdministrationIsPrivateAndAdministratorOnly(t *testing.T) {
 // A notification Telegram rejects with 429 is sent again after retry_after.
 func TestNotificationIsRetriedAfterTooManyRequests(t *testing.T) {
 	transport := newTelegramTransport(t)
-	store := &synchronizedAccessStore{user: auth.User{ID: 1, TelegramID: 200}}
+	store := &accessStore{users: map[int64]auth.User{200: {ID: 1, TelegramID: 200}}}
 	service, err := telegrambot.New("123456:test-token", 100, store, store, slog.New(slog.DiscardHandler), telegrambot.Options{ServerURL: transport.URL})
 	if err != nil {
 		t.Fatal(err)
@@ -268,29 +268,6 @@ func TestNotificationIsRetriedAfterTooManyRequests(t *testing.T) {
 type httpClientFunc func(*http.Request) (*http.Response, error)
 
 func (do httpClientFunc) Do(request *http.Request) (*http.Response, error) { return do(request) }
-
-type synchronizedAccessStore struct {
-	mu      sync.Mutex
-	user    auth.User
-	deleted bool
-}
-
-func (store *synchronizedAccessStore) FindByTelegramID(_ context.Context, telegramID int64) (auth.User, error) {
-	store.mu.Lock()
-	defer store.mu.Unlock()
-	if store.deleted || store.user.TelegramID != telegramID {
-		return auth.User{}, auth.ErrUserNotFound
-	}
-	return store.user, nil
-}
-func (store *synchronizedAccessStore) Grant(context.Context, int64, string, string) (bool, error) {
-	return false, nil
-}
-func (store *synchronizedAccessStore) delete() {
-	store.mu.Lock()
-	store.deleted = true
-	store.mu.Unlock()
-}
 
 type accessStore struct {
 	users    map[int64]auth.User

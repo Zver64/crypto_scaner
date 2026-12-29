@@ -45,14 +45,14 @@ func (k kind) other() kind {
 func (c *cli) saved(command *cobra.Command, client *apiclient.ClientWithResponses, k kind, id uuid.UUID) (*apiclient.Strategy, error) {
 	found, err := client.GetStrategyWithResponse(command.Context(), id)
 	if err == nil {
-		err = c.check(found, found.JSON200 != nil, found.JSON404)
+		err = c.check(found, found.JSON200 != nil, found.JSON400, found.JSON404)
 	}
 	if err != nil {
 		return nil, err
 	}
 	if !k.holds(*found.JSON200) {
 		other := k.other()
-		return nil, failure("not_a_"+k.noun, "%s is a %s; use scanner %s", id, other.noun, other.plural)
+		return nil, failure(apiclient.APIErrorCode("not_a_"+k.noun), "%s is a %s; use scanner %s", id, other.noun, other.plural)
 	}
 	return found.JSON200, nil
 }

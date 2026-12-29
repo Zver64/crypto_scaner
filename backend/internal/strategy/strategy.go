@@ -21,6 +21,7 @@ import (
 	"crypto-scanner/internal/closedindicator"
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
+	"crypto-scanner/internal/outbox"
 	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/platform/numeric"
 	"crypto-scanner/internal/scannerindicator"
@@ -207,10 +208,10 @@ type Entry struct {
 	// Interval is the finest interval the expressions read, whose candles
 	// the strategy trades on.
 	Interval market.CandleInterval
-	// Problem explains why a stored source no longer compiles.
-	Problem string
+	// Problem is why a stored source no longer compiles, nil otherwise.
+	Problem error
 	// reads lists what the expressions read, each read once, and symbols
-	// the other instruments they read through of, ascending.
+	// the other instruments they read through Of, ascending.
 	reads   []language.Read
 	symbols []string
 	// favorites are the symbols of the administrator's favorites,
@@ -258,9 +259,10 @@ type Store interface {
 	// forgets them.
 	SetStrategyEnabled(context.Context, uuid.UUID, bool) (int64, error)
 	// DisableStrategyAtRevision disables the strategy like
-	// SetStrategyEnabled only while it is enabled at revision and returns
-	// the new revision; otherwise disabled is false and nothing changes.
-	DisableStrategyAtRevision(ctx context.Context, id uuid.UUID, revision int64) (next int64, disabled bool, err error)
+	// SetStrategyEnabled only while it is enabled at revision, stores
+	// messages with it, and returns the new revision; otherwise disabled is
+	// false and nothing changes.
+	DisableStrategyAtRevision(ctx context.Context, id uuid.UUID, revision int64, messages []outbox.Message) (next int64, disabled bool, err error)
 	DeleteStrategy(context.Context, uuid.UUID) error
 	// ListStrategyInstruments returns the active instruments.
 	ListStrategyInstruments(context.Context) ([]Instrument, error)
@@ -315,10 +317,16 @@ type Service struct {
 	// read, ascending.
 	favorites []string
 	// favoritesStale reports that favorites may miss a committed change, so
-	// ReloadFavorites rereads them.
+	// Reload rereads them.
 	favoritesStale atomic.Bool
 	// favoritesFailure logs the recovery of reads of favorites after a failure.
 	favoritesFailure *logging.Failure
+	// strategiesStale reports that entries may miss a committed change, so
+	// Reload rereads them.
+	strategiesStale atomic.Bool
+	// strategiesFailure logs the recovery of reads of strategies after a
+	// failure.
+	strategiesFailure *logging.Failure
 	// backtests holds a slot per running backtest.
 	backtests chan struct{}
 }
@@ -349,7 +357,7 @@ func NewService(store Store, indicators Indicators, registry *indicator.Registry
 		return nil, fmt.Errorf("signal ATR: %w", err)
 	}
 	logger = logger.With("module", "strategy")
-	return &Service{store: store, indicators: indicators, registry: registry, charts: charts, tracker: tracker, logger: logger, administratorUserID: administratorUserID, favoritesFailure: logging.NewFailure(logger), backtests: make(chan struct{}, maxBacktests)}, nil
+	return &Service{store: store, indicators: indicators, registry: registry, charts: charts, tracker: tracker, logger: logger, administratorUserID: administratorUserID, favoritesFailure: logging.NewFailure(logger), strategiesFailure: logging.NewFailure(logger), backtests: make(chan struct{}, maxBacktests)}, nil
 }
 
 // Listen sets the consumer of changes, replacing any earlier one. It
@@ -602,11 +610,12 @@ func mergeReads(compiled *language.Expression, others ...*language.Expression) [
 
 // Load replaces the strategies, the active instruments, and the
 // administrator's favorites with the stored ones. A strategy that no longer
-// compiles is kept but not evaluated.
+// compiles is kept but not evaluated, and the monitor disables an enabled
+// one.
 func (service *Service) Load(ctx context.Context) error {
-	stored, err := service.store.ListStrategies(ctx)
+	entries, err := service.storedEntries(ctx)
 	if err != nil {
-		return fmt.Errorf("load strategies: %w", err)
+		return err
 	}
 	instruments, err := service.store.ListStrategyInstruments(ctx)
 	if err != nil {
@@ -620,15 +629,6 @@ func (service *Service) Load(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("load favorites: %w", err)
 	}
-	entries := make([]Entry, len(stored))
-	for i, item := range stored {
-		entry, err := service.compileEntry(item)
-		if err != nil {
-			service.logger.WarnContext(ctx, "skip invalid strategy", "strategy_id", item.ID, "error", err)
-			entry.Problem = err.Error()
-		}
-		entries[i] = entry
-	}
 	service.writes.Lock()
 	defer service.writes.Unlock()
 	service.mu.Lock()
@@ -636,6 +636,24 @@ func (service *Service) Load(ctx context.Context) error {
 	service.mu.Unlock()
 	service.replace(entries, nil)
 	return nil
+}
+
+// storedEntries reads and compiles the stored strategies.
+func (service *Service) storedEntries(ctx context.Context) ([]Entry, error) {
+	stored, err := service.store.ListStrategies(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("load strategies: %w", err)
+	}
+	entries := make([]Entry, len(stored))
+	for i, item := range stored {
+		entry, err := service.compileEntry(item)
+		if err != nil {
+			service.logger.WarnContext(ctx, "skip invalid strategy", "strategy_id", item.ID.String(), "error", err)
+			entry.Problem = err
+		}
+		entries[i] = entry
+	}
+	return entries, nil
 }
 
 // FavoritesChanged marks the administrator's favorites stale after the
@@ -646,6 +664,10 @@ func (service *Service) FavoritesChanged(userID int64) {
 		return
 	}
 	service.favoritesStale.Store(true)
+	service.wakeMonitor()
+}
+
+func (service *Service) wakeMonitor() {
 	service.mu.RLock()
 	listener := service.listener
 	service.mu.RUnlock()
@@ -654,11 +676,50 @@ func (service *Service) FavoritesChanged(userID int64) {
 	}
 }
 
-// ReloadFavorites rereads the administrator's favorites after a change, so
-// signals of CoinsFavorites evaluate them from now on, and does nothing
-// otherwise. A failed read is logged here and leaves them stale for the next
-// call. Only the monitor calls it, one call at a time.
-func (service *Service) ReloadFavorites(ctx context.Context) error {
+// MarkStale makes the next Reload reread the strategies and wakes the monitor,
+// which calls it, after a change that failed but may have committed, or when
+// the store holds another state than expected. It never blocks.
+func (service *Service) MarkStale() {
+	service.strategiesStale.Store(true)
+	service.wakeMonitor()
+}
+
+// Reload rereads the strategies after MarkStale, and reports whether it did,
+// and the administrator's favorites after a change. A failed read is logged
+// here and repeated by the next call. Only the monitor calls it, one call at
+// a time.
+func (service *Service) Reload(ctx context.Context) (bool, error) {
+	reread, err := service.reloadStrategies(ctx)
+	return reread, errors.Join(err, service.reloadFavorites(ctx))
+}
+
+func (service *Service) reloadStrategies(ctx context.Context) (bool, error) {
+	// Cleared before the read, so a mark during it is not lost.
+	if !service.strategiesStale.Swap(false) {
+		return false, nil
+	}
+	service.writes.Lock()
+	defer service.writes.Unlock()
+	entries, err := service.storedEntries(ctx)
+	if err != nil {
+		service.strategiesStale.Store(true)
+		service.strategiesFailure.Error(ctx, "reload strategies failed", "error", err)
+		return false, err
+	}
+	service.strategiesFailure.Recover(ctx, "reload strategies recovered")
+	var baselines []uuid.UUID
+	for _, entry := range entries {
+		if entry.Enabled && entry.BaselinePending {
+			baselines = append(baselines, entry.ID)
+		}
+	}
+	service.replace(entries, baselines)
+	return true, nil
+}
+
+// reloadFavorites lets signals of CoinsFavorites evaluate the changed
+// favorites from now on.
+func (service *Service) reloadFavorites(ctx context.Context) error {
 	// Cleared before the read, so a change during it is read again.
 	if !service.favoritesStale.Swap(false) {
 		return nil
@@ -723,9 +784,11 @@ func (service *Service) Get(id uuid.UUID) (Entry, error) {
 
 // Plan is what the enabled strategies and signals read, as the tracker is
 // subscribed to it: the strategies evaluated, the active instruments they
-// evaluate theirs among, and the reads of both.
+// evaluate theirs among, and the reads of both. It also names the enabled
+// strategies that no longer compile, which the monitor disables.
 type Plan struct {
 	entries     []Entry
+	broken      []Entry
 	instruments []Instrument
 	reads       reads
 }
@@ -740,16 +803,19 @@ func (service *Service) Plan() Plan {
 
 // subscribe plans and subscribes the tracker to the values the enabled
 // strategies and signals read: each value of the evaluated instrument on
-// every instrument they evaluate, and each value read through of only on the
+// every instrument they evaluate, and each value read through Of only on the
 // instrument it names. It must be called with mu held.
 func (service *Service) subscribe() {
-	var evaluated []Entry
+	var evaluated, broken []Entry
 	for _, entry := range service.entries {
-		if entry.evaluated() {
+		switch {
+		case entry.evaluated():
 			evaluated = append(evaluated, entry)
+		case entry.Enabled:
+			broken = append(broken, entry)
 		}
 	}
-	service.plan = Plan{entries: evaluated, instruments: service.active, reads: readsOf(evaluated, Entry.instruments, service.active)}
+	service.plan = Plan{entries: evaluated, broken: broken, instruments: service.active, reads: readsOf(evaluated, Entry.instruments, service.active)}
 	service.tracker.Subscribe(trackerSubscriber, service.plan.reads.subscriptions)
 }
 
@@ -766,6 +832,7 @@ func (service *Service) Create(ctx context.Context, item Strategy) (Entry, error
 	defer service.writes.Unlock()
 	entry.ID, err = service.store.CreateStrategy(ctx, entry.Strategy)
 	if err != nil {
+		service.MarkStale()
 		return Entry{}, err
 	}
 	entry.Revision = 1
@@ -808,6 +875,7 @@ func (service *Service) Update(ctx context.Context, item Strategy) (Entry, error
 	}
 	entry.Revision, err = service.store.UpdateStrategy(ctx, entry.Strategy, retrade, len(baselines) > 0)
 	if err != nil {
+		service.MarkStale()
 		return Entry{}, err
 	}
 	current[index] = entry
@@ -816,8 +884,8 @@ func (service *Service) Update(ctx context.Context, item Strategy) (Entry, error
 }
 
 // SetEnabled turns evaluation on or off. Enabling starts the trading states
-// afresh and fails with ErrInvalidArgument without coins chosen or while a
-// coin is not active.
+// afresh and fails with ErrInvalidArgument without coins chosen, while a rule
+// does not compile, or while a coin is not active.
 func (service *Service) SetEnabled(ctx context.Context, id uuid.UUID, enabled bool) (Entry, error) {
 	service.writes.Lock()
 	defer service.writes.Unlock()
@@ -833,12 +901,16 @@ func (service *Service) SetEnabled(ctx context.Context, id uuid.UUID, enabled bo
 		if current[index].CoinSource == CoinsSelected && len(current[index].Coins) == 0 {
 			return Entry{}, invalid("choose at least one coin before enabling it")
 		}
+		if err := current[index].Problem; err != nil {
+			return Entry{}, err
+		}
 		if err := service.checkCoins(current[index]); err != nil {
 			return Entry{}, err
 		}
 	}
 	revision, err := service.store.SetStrategyEnabled(ctx, id, enabled)
 	if err != nil {
+		service.MarkStale()
 		return Entry{}, err
 	}
 	current[index].Revision = revision
@@ -853,8 +925,9 @@ func (service *Service) SetEnabled(ctx context.Context, id uuid.UUID, enabled bo
 
 // DisableAtRevision disables the strategy only while it is enabled at
 // revision, which the writes lock and the store both check, so a strategy
-// changed meanwhile stays as it is. It reports whether it disabled it.
-func (service *Service) DisableAtRevision(ctx context.Context, id uuid.UUID, revision int64) (bool, error) {
+// changed meanwhile stays as it is. It reports whether it disabled it, and
+// messages are stored only then.
+func (service *Service) DisableAtRevision(ctx context.Context, id uuid.UUID, revision int64, messages []outbox.Message) (bool, error) {
 	service.writes.Lock()
 	defer service.writes.Unlock()
 	current := service.List()
@@ -862,8 +935,9 @@ func (service *Service) DisableAtRevision(ctx context.Context, id uuid.UUID, rev
 	if index < 0 || !current[index].Enabled || current[index].Revision != revision {
 		return false, nil
 	}
-	next, disabled, err := service.store.DisableStrategyAtRevision(ctx, id, revision)
+	next, disabled, err := service.store.DisableStrategyAtRevision(ctx, id, revision, messages)
 	if err != nil || !disabled {
+		service.MarkStale()
 		return false, err
 	}
 	current[index].Revision, current[index].Enabled = next, false
@@ -881,6 +955,7 @@ func (service *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		return ErrNotFound
 	}
 	if err := service.store.DeleteStrategy(ctx, id); err != nil {
+		service.MarkStale()
 		return err
 	}
 	service.replace(slices.Delete(current, index, index+1), nil)
@@ -943,7 +1018,7 @@ func (service *Service) entry(item Strategy) (Entry, error) {
 	return service.trading(item)
 }
 
-// checkCoins rejects entry while a coin it evaluates or reads through of is
+// checkCoins rejects entry while a coin it evaluates or reads through Of is
 // not active, such as a delisted one; the monitor disables it then.
 func (service *Service) checkCoins(entry Entry) error {
 	if absent := entry.inactive(service.activeInstruments()); len(absent) > 0 {
@@ -952,7 +1027,7 @@ func (service *Service) checkCoins(entry Entry) error {
 	return nil
 }
 
-// inactive lists the coins entry evaluates or reads through of that are not
+// inactive lists the coins entry evaluates or reads through Of that are not
 // among active, ascending.
 func (entry Entry) inactive(active []Instrument) []string {
 	return inactive(active, append(slices.Clone(entry.Coins), entry.symbols...))

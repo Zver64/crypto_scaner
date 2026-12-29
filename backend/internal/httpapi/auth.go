@@ -68,11 +68,11 @@ func requireSession(authenticator Authenticator, logger *slog.Logger) func(http.
 		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 			presented, ok := sessionCredential(request)
 			if !ok {
-				writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
+				writeAPIError(response, http.StatusUnauthorized, APIErrorCodeUnauthenticated, authenticationRequiredMessage, nil)
 				return
 			}
 			if presented.cookie && !safeMethod(request.Method) && !sameOrigin(request) {
-				writeAPIError(response, http.StatusForbidden, "origin_mismatch", "The request must come from the origin of this service", nil)
+				writeAPIError(response, http.StatusForbidden, APIErrorCodeOriginMismatch, "The request must come from the origin of this service", nil)
 				return
 			}
 			user, err := authenticator.Authenticate(request.Context(), presented.value)
@@ -129,7 +129,7 @@ func sameOrigin(request *http.Request) bool {
 // logged.
 func writeAuthenticationError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
 	if errors.Is(err, auth.ErrUnauthenticated) {
-		writeAPIError(response, http.StatusUnauthorized, "unauthenticated", sessionInvalidMessage, nil)
+		writeAPIError(response, http.StatusUnauthorized, APIErrorCodeUnauthenticated, sessionInvalidMessage, nil)
 		return
 	}
 	attributes := append([]any{"module", "httpapi", "operation", "authenticate"}, requestAttributes(request.Context())...)
@@ -139,7 +139,7 @@ func writeAuthenticationError(response http.ResponseWriter, request *http.Reques
 	} else {
 		logger.ErrorContext(request.Context(), "session authentication failed", attributes...)
 	}
-	writeAPIError(response, http.StatusInternalServerError, "internal_error", "Internal server error", nil)
+	writeAPIError(response, http.StatusInternalServerError, APIErrorCodeInternalError, "Internal server error", nil)
 }
 
 // requireInitData passes "Authorization: tma <init data>" to the session
@@ -148,7 +148,7 @@ func requireInitData(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		initData, ok := authorizationCredential(request.Header.Get("Authorization"), "tma")
 		if !ok {
-			writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
+			writeAPIError(response, http.StatusUnauthorized, APIErrorCodeUnauthenticated, authenticationRequiredMessage, nil)
 			return
 		}
 		next.ServeHTTP(response, request.WithContext(context.WithValue(request.Context(), credentialContextKey{}, credential{value: initData})))
@@ -160,7 +160,7 @@ func requireInitData(next http.Handler) http.Handler {
 func requireAdministrator(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if user, ok := UserFromContext(request.Context()); !ok || !user.Administrator {
-			writeAPIError(response, http.StatusForbidden, "administrator_required", "Only the scanner administrator can change scanner settings", nil)
+			writeAPIError(response, http.StatusForbidden, APIErrorCodeAdministratorRequired, "Only the scanner administrator can change scanner settings", nil)
 			return
 		}
 		next.ServeHTTP(response, request)
@@ -174,7 +174,7 @@ func refuseAPITokens(message string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 			if user, _ := UserFromContext(request.Context()); user.APIToken {
-				writeAPIError(response, http.StatusForbidden, "session_required", message, nil)
+				writeAPIError(response, http.StatusForbidden, APIErrorCodeSessionRequired, message, nil)
 				return
 			}
 			next.ServeHTTP(response, request)
@@ -195,10 +195,10 @@ func (api *api) CreateSession(ctx context.Context, _ CreateSessionRequestObject)
 	case err == nil:
 		return CreateSession201JSONResponse{Token: issued.Token, ExpiresAt: issued.ExpiresAt}, nil
 	case errors.Is(err, auth.ErrUnauthenticated):
-		body := newAPIError(ctx, http.StatusUnauthorized, "unauthenticated", initDataInvalidMessage, nil).body
+		body := newAPIError(ctx, http.StatusUnauthorized, APIErrorCodeUnauthenticated, initDataInvalidMessage, nil).body
 		return CreateSession401JSONResponse{UnauthenticatedJSONResponse(body)}, nil
 	case errors.Is(err, auth.ErrAccessDenied):
-		body := newAPIError(ctx, http.StatusForbidden, "access_denied", auth.ErrAccessDenied.Error(), nil).body
+		body := newAPIError(ctx, http.StatusForbidden, APIErrorCodeAccessDenied, auth.ErrAccessDenied.Error(), nil).body
 		return CreateSession403JSONResponse{AccessDeniedJSONResponse(body)}, nil
 	default:
 		return CreateSession500JSONResponse{api.internalError(ctx, "create_session", err)}, nil

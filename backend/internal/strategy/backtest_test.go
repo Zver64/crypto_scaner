@@ -66,7 +66,7 @@ func TestBacktestSkipsCandlesBeforeTheWarmUpOfAPrunedHistory(t *testing.T) {
 	assertReplay(t, service, testID(1), market.IntervalHour, Backtest{From: first, To: hour(len(hourly) - 1), Alerts: []time.Time{first}})
 }
 
-// ETHUSDT has history but is not active, so the values read through of
+// ETHUSDT has history but is not active, so the values read through Of
 // would stay unknown and nothing would alert; the backtest refuses instead.
 func TestBacktestRefusesInactiveCoinsReadThroughOf(t *testing.T) {
 	var hourly, other []market.Candle
@@ -525,7 +525,7 @@ func TestTrackedValuesOfEachStrategyMatchItsBacktest(t *testing.T) {
 	}
 }
 
-// A value read through of on a coin the strategy also evaluates keeps the
+// A value read through Of on a coin the strategy also evaluates keeps the
 // depth of the backtest of each coin, however deep that coin reads its own.
 func TestTrackedValuesReadThroughOfMatchTheBacktestOfEachCoin(t *testing.T) {
 	registry := testRegistry(t)

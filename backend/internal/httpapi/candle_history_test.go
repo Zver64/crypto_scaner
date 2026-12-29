@@ -56,10 +56,12 @@ func TestCandleHistoryValidationNamesTheParameter(t *testing.T) {
 	}{
 		{target: "/api/v1/instruments/BTCUSDT/candles?interval=4h", message: `Invalid query parameter "interval": value must be one of '1h', '1d', '1w', '1M'`},
 		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1d&limit=501", message: `Invalid query parameter "limit": maximum: got 501, want 500`},
-		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=yesterday", message: `Invalid parameter "before": invalid format`},
+		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=yesterday", message: `Invalid query parameter "before": invalid format`},
+		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=abc%5C", message: `Invalid query parameter "before": invalid format`},
+		{target: "/api/v1/instruments/BTCUSDT/candles?interval=1M&before=2026-02-30T00:00:00Z", message: `Invalid parameter "before": invalid format`},
 		{target: "/api/v1/instruments/%20/candles?interval=1h", message: "Symbol is required"},
 	} {
-		t.Run(test.message, func(t *testing.T) {
+		t.Run(test.target, func(t *testing.T) {
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, test.target, nil))
 			if response.Code != http.StatusBadRequest {

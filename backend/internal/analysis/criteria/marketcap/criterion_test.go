@@ -10,21 +10,24 @@ import (
 )
 
 func TestValidationAndPersistedInclusiveBoundary(t *testing.T) {
-	factory := New()
-	if _, err := factory.Build(map[string]any{"min_market_cap_usd": float64(-1)}); !errors.Is(err, analysis.ErrInvalidArgument) {
+	if _, err := New(-1); !errors.Is(err, analysis.ErrInvalidArgument) {
 		t.Fatalf("err=%v", err)
 	}
 	value := 100.0
 	store := &storeStub{instrument: market.Instrument{ID: 1, Symbol: "BTCUSDT", BaseAsset: "BTC", QuoteAsset: "USDT", MarketCapUSD: &value}}
-	service, _ := analysis.NewService(store, factory)
-	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "BTCUSDT", Criteria: []analysis.CriterionConfig{{Key: "market_cap", Name: "market_cap", Label: "Market Cap", Parameters: map[string]any{"min_market_cap_usd": float64(100)}}}})
+	criterion, err := New(100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, _ := analysis.NewService(store)
+	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "BTCUSDT", Criteria: []analysis.CriterionInstance{{Key: "market_cap", Label: "Market Cap", Criterion: criterion}}})
 	if err != nil || !result.Matched || result.Evaluations[0].Metrics["market_cap_usd"] != 100 {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }
 
 func TestMissingPersistedCapIsUnresolved(t *testing.T) {
-	criterion, err := New().Build(map[string]any{"min_market_cap_usd": float64(0)})
+	criterion, err := New(0)
 	if err != nil {
 		t.Fatal(err)
 	}

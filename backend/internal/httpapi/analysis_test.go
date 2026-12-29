@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"crypto-scanner/internal/analysis"
-	"crypto-scanner/internal/analysis/criteria/volatility"
 	"crypto-scanner/internal/auth"
 	"crypto-scanner/internal/closedindicator"
 	"crypto-scanner/internal/favorites"
@@ -142,16 +141,18 @@ func TestAuthenticatedUserCanSearchMarket(t *testing.T) {
 		t.Fatalf("evaluations = %+v", body.Items)
 	}
 }
+
+// Whole numbers written with a fraction or an exponent are integers.
 func TestAuthenticatedUserCanRequestSortedLimitedMarketScan(t *testing.T) {
 	start := time.Date(2026, time.August, 1, 0, 0, 0, 0, time.UTC)
 	selected := analysis.Selection{}
 	store := &httpStore{
-		rankedInstruments: []market.Instrument{{ID: 1, Symbol: "BTCUSDT"}},
+		rankedInstruments: []market.Instrument{{ID: 1, Symbol: "BTCUSDT", MarketCapUSD: new(1.0)}},
 		candles:           map[int64][]market.Candle{1: {httpCandle(start, 2)}},
 		selected:          &selected,
 	}
-	body := `{"criteria":[{"key":"daily_volatility","name":"volatility","label":"Daily Volatility","parameters":{"unit":"days","period":1,"percentile":50,"minimum_range_percent":0}},{"key":"market_cap","name":"market_cap","label":"Market Cap","parameters":{}}],"limit":10,"sort":{"field":"market_cap_usd","direction":"desc"}}`
-	response := analysisRequestTo(t, newAnalysisHTTPHandler(store, httpMarketCapFactory{}), "/api/v1/analysis/market", body)
+	body := `{"criteria":[{"key":"daily_volatility","name":"volatility","label":"Daily Volatility","parameters":{"unit":"days","period":1.0,"percentile":50,"minimum_range_percent":0}},{"key":"market_cap","name":"market_cap","label":"Market Cap","parameters":{"min_market_cap_usd":0}}],"limit":1e1,"sort":{"field":"market_cap_usd","direction":"desc"}}`
+	response := analysisRequestTo(t, newAnalysisHTTPHandler(store), "/api/v1/analysis/market", body)
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d; body = %s", response.Code, response.Body.String())
 	}
@@ -165,7 +166,7 @@ func TestAuthenticatedUserCanRequestSortedLimitedMarketScan(t *testing.T) {
 }
 
 func TestAnalysisRejectsMalformedAndUnknownJSON(t *testing.T) {
-	for _, body := range []string{"{", `{"criteria":[],"extra":true}`, `{"criteria":[],"exclude_stablecoins":false}`, `{"criteria":[{"key":"volatility","name":"volatility","label":"Volatility","parameters":{},"extra":true}]}`, `{"criteria":[],"sort":{"field":"market_cap_usd","direction":"desc","extra":true}}`} {
+	for _, body := range []string{"{", `{"criteria":[],"extra":true}`, `{"criteria":[],"exclude_stablecoins":false}`, `{"criteria":[{"key":"volatility","name":"volatility","label":"Volatility","parameters":{"unit":"days","period":2,"percentile":50,"minimum_range_percent":0},"extra":true}]}`, `{"criteria":[],"sort":{"field":"market_cap_usd","direction":"desc","extra":true}}`} {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/analysis/market", bytes.NewBufferString(body))
 		req.Header.Set("Authorization", "Bearer "+analysisSessionToken)
 		res := httptest.NewRecorder()
@@ -188,7 +189,7 @@ func TestAnalysisRejectsMalformedAndUnknownJSON(t *testing.T) {
 }
 
 func TestAnalysisSchemaValidationRejectsRequestsBeforeService(t *testing.T) {
-	validCriteria := `[{"key":"volatility","name":"volatility","label":"Volatility","parameters":{}}]`
+	validCriteria := `[{"key":"volatility","name":"volatility","label":"Volatility","parameters":{"unit":"days","period":2,"percentile":50,"minimum_range_percent":0}}]`
 	for _, test := range []struct {
 		name string
 		path string
@@ -229,7 +230,7 @@ func TestAnalysisSchemaValidationRejectsRequestsBeforeService(t *testing.T) {
 }
 
 func TestMarketAnalysisPreservesOmittedAndZeroLimitWithOptionalSort(t *testing.T) {
-	criteria := `[{"key":"market_cap","name":"market_cap","label":"Market Cap","parameters":{}}]`
+	criteria := `[{"key":"market_cap","name":"market_cap","label":"Market Cap","parameters":{"min_market_cap_usd":0}}]`
 	for _, test := range []struct {
 		name      string
 		body      string
@@ -453,9 +454,8 @@ type analysisHTTPStore interface {
 	markettable.Prices
 }
 
-func newAnalysisHTTPHandler(store analysisHTTPStore, additionalFactories ...analysis.Factory) http.Handler {
-	factories := append([]analysis.Factory{volatility.New()}, additionalFactories...)
-	service, _ := analysis.NewService(store, factories...)
+func newAnalysisHTTPHandler(store analysisHTTPStore) http.Handler {
+	service, _ := analysis.NewService(store)
 	table, err := markettable.NewCatalog(noConfiguredColumns{}, markettable.Sort{Column: "market_cap_usd", Direction: markettable.Descending},
 		markettable.Column{ID: "symbol", Title: "Symbol", Kind: markettable.KindText, Source: markettable.Symbol{}},
 		markettable.Column{ID: "market_cap_usd", Title: "MCap", Kind: markettable.KindUSDCompact, Sortable: true, Source: markettable.CriterionMetric{Criterion: "market_cap", Metric: "market_cap_usd"}},
@@ -516,24 +516,6 @@ func (s httpStore) ListLatestCandles(_ context.Context, instrumentIDs []int64, i
 		}
 	}
 	return result, nil
-}
-
-type httpMarketCapFactory struct{}
-
-func (httpMarketCapFactory) Name() string { return "market_cap" }
-func (httpMarketCapFactory) Build(map[string]any) (analysis.Criterion, error) {
-	return httpMarketCapCriterion{}, nil
-}
-
-type httpMarketCapCriterion struct{}
-
-func (httpMarketCapCriterion) Name() string                               { return "market_cap" }
-func (httpMarketCapCriterion) Requirements() []analysis.CandleRequirement { return nil }
-func (httpMarketCapCriterion) Constrain(selection *analysis.Selection) {
-	selection.ConstrainAtLeast(analysis.SelectionFactMarketCapUSD, 0)
-}
-func (httpMarketCapCriterion) Evaluate(context.Context, analysis.Input) (analysis.Evaluation, error) {
-	return analysis.Evaluation{Matched: true, Metrics: map[string]float64{"market_cap_usd": 1}}, nil
 }
 
 func httpCandles(end time.Time, count int, step time.Duration, rangePercent float64) []market.Candle {

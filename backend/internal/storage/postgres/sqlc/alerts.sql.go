@@ -26,11 +26,8 @@ func (q *Queries) DeletePriceAlert(ctx context.Context, arg DeletePriceAlertPara
 	return result.RowsAffected(), nil
 }
 
-const firePriceAlert = `-- name: FirePriceAlert :one
-DELETE FROM app.price_alerts a
-USING app.users u
-WHERE a.id = $1 AND a.version = $2 AND a.user_id = u.id
-RETURNING a.id, a.user_id, a.instrument_id, a.target::text AS target
+const firePriceAlert = `-- name: FirePriceAlert :execrows
+DELETE FROM app.price_alerts WHERE id = $1 AND version = $2
 `
 
 type FirePriceAlertParams struct {
@@ -38,23 +35,12 @@ type FirePriceAlertParams struct {
 	Version int64
 }
 
-type FirePriceAlertRow struct {
-	ID           int64
-	UserID       int64
-	InstrumentID int64
-	Target       string
-}
-
-func (q *Queries) FirePriceAlert(ctx context.Context, arg FirePriceAlertParams) (FirePriceAlertRow, error) {
-	row := q.db.QueryRow(ctx, firePriceAlert, arg.ID, arg.Version)
-	var i FirePriceAlertRow
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.InstrumentID,
-		&i.Target,
-	)
-	return i, err
+func (q *Queries) FirePriceAlert(ctx context.Context, arg FirePriceAlertParams) (int64, error) {
+	result, err := q.db.Exec(ctx, firePriceAlert, arg.ID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertPriceAlert = `-- name: InsertPriceAlert :one

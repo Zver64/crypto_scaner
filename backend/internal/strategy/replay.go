@@ -35,7 +35,7 @@ type replay struct {
 }
 
 // newReplay reads entry, its candles included, on instrument and on the
-// active instruments it reads through of; histories, holding the subscribed pairs, is
+// active instruments it reads through Of; histories, holding the subscribed pairs, is
 // set before at is called.
 func newReplay(registry *indicator.Registry, entry Entry, instrument Instrument, active []Instrument) (*replay, error) {
 	reads := readsOf([]Entry{entry}, func(Entry, []Instrument) []Instrument { return []Instrument{instrument} }, active)

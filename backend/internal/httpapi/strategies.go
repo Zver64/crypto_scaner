@@ -165,7 +165,9 @@ func (api *api) BacktestStrategy(ctx context.Context, request BacktestStrategyRe
 	body := request.Body
 	backtested, err := body.Strategy.ValueByDiscriminator()
 	if err != nil {
-		return BacktestStrategy500JSONResponse{api.internalError(ctx, "backtest_strategy", err)}, nil
+		return BacktestStrategy400JSONResponse{StrategyInvalidJSONResponse{Error: StrategyInvalidError{
+			Code: StrategyInvalidErrorCodeInvalidArgument, Message: requestErrorMessage(&bodyFieldError{field: "strategy", err: err}),
+		}, RequestId: RequestIdentifier(ctx)}}, nil
 	}
 	timed, cancel := context.WithTimeout(ctx, backtestTimeout)
 	defer cancel()
@@ -336,19 +338,19 @@ func backtestExpired(timed context.Context, err error) bool {
 }
 
 func backtestTooHeavy(ctx context.Context) BacktestTooHeavyJSONResponse {
-	return BacktestTooHeavyJSONResponse(newAPIError(ctx, http.StatusServiceUnavailable, "backtest_too_heavy", "The backtest did not finish within its time limit", nil).body)
+	return BacktestTooHeavyJSONResponse(newAPIError(ctx, http.StatusServiceUnavailable, APIErrorCodeBacktestTooHeavy, "The backtest did not finish within its time limit", nil).body)
 }
 
 func backtestBusy(ctx context.Context) BacktestBusyJSONResponse {
-	return BacktestBusyJSONResponse(newAPIError(ctx, http.StatusTooManyRequests, "backtest_busy", "Two backtests already run; retry once one ends", nil).body)
+	return BacktestBusyJSONResponse(newAPIError(ctx, http.StatusTooManyRequests, APIErrorCodeBacktestBusy, "Two backtests already run; retry once one ends", nil).body)
 }
 
 func strategyNotFound(ctx context.Context) StrategyNotFoundJSONResponse {
-	return StrategyNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, "strategy_not_found", "Strategy does not exist", nil).body)
+	return StrategyNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, APIErrorCodeStrategyNotFound, "Strategy does not exist", nil).body)
 }
 
 func strategyConflict(ctx context.Context) StrategyConflictJSONResponse {
-	return StrategyConflictJSONResponse(newAPIError(ctx, http.StatusConflict, "strategy_exists", "Another strategy has this name", nil).body)
+	return StrategyConflictJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeStrategyExists, "Another strategy has this name", nil).body)
 }
 
 // strategyInvalid reports err, an invalid strategy, with its problems.
@@ -389,8 +391,8 @@ func strategyDTO(entry strategy.Entry) Strategy {
 		},
 		Message: entry.Message, Enabled: entry.Enabled, Valid: entry.Compiled != nil,
 	}
-	if entry.Problem != "" {
-		dto.Problem = &entry.Problem
+	if entry.Problem != nil {
+		dto.Problem = new(entry.Problem.Error())
 	}
 	return dto
 }

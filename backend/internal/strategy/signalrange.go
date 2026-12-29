@@ -59,7 +59,7 @@ func (monitor *Monitor) signalRanges(ctx context.Context, entry Entry, now time.
 	slices.Sort(ids)
 	histories, err := monitor.candles.ListLatestCandles(ctx, slices.Compact(ids), market.IntervalHour, signalRangeHours)
 	if err != nil {
-		// A stopping monitor sends without ranges and warns about nothing.
+		// A stopping monitor stores no message and warns about nothing.
 		if ctx.Err() == nil {
 			monitor.failures.Error(ctx, signalRangesFailure, "load signal ranges failed", "error", err)
 		}

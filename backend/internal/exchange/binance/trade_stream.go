@@ -63,7 +63,7 @@ func (stream *TradeStream) DrainStatuses() []markettrade.Status {
 	updates := stream.statuses.drain()
 	statuses := make([]markettrade.Status, len(updates))
 	for index, update := range updates {
-		statuses[index] = markettrade.Status{Symbols: update.keys, Connected: update.connected, Err: update.err}
+		statuses[index] = markettrade.Status{Symbols: update.keys, Connected: update.connected, Epoch: update.epoch, Err: update.err}
 	}
 	return statuses
 }

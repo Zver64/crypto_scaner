@@ -6,10 +6,6 @@ import type {
 	MarketTable,
 	PriceHistoryWindow,
 } from "@/api/generated/models";
-import {
-	criterionNames,
-	evaluationMetricKeys,
-} from "@/features/analysis/identifiers";
 
 export function hasExpectedInstrumentAnalysisEvaluations(
 	evaluations: readonly Evaluation[],
@@ -109,15 +105,10 @@ function hasExpectedMetrics(
 	evaluation: Evaluation,
 	criterion: CriterionRequest,
 ): boolean {
-	if (criterion.name === criterionNames.volatility) {
-		return Number.isFinite(
-			evaluation.metrics[evaluationMetricKeys.rangePercent],
-		);
+	switch (criterion.name) {
+		case "volatility":
+			return Number.isFinite(evaluation.metrics.range_percent);
+		case "market_cap":
+			return Number.isFinite(evaluation.metrics.market_cap_usd);
 	}
-	if (criterion.name === criterionNames.marketCap) {
-		return Number.isFinite(
-			evaluation.metrics[evaluationMetricKeys.marketCapUsd],
-		);
-	}
-	return true;
 }

@@ -18,7 +18,10 @@ type Event struct {
 type Status struct {
 	Symbols   []string
 	Connected bool
-	Err       error
+	// Epoch identifies the connection attempt the status is about; a later
+	// attempt has a larger epoch.
+	Epoch int64
+	Err   error
 }
 
 type Feed interface {

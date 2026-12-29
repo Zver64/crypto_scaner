@@ -8,7 +8,7 @@ This file holds boundaries and invariants; how a mechanism works is described in
 
 Packages and dependency direction (domain never imports adapters):
 
-- Domain: `market` (instruments, candles, intervals), `market/kline`, `market/trade`, `market/live`, `market/gridlimits`, `market/marketsync` (history sync), `market/perpetuals` (Binance COIN-M perpetual list), `market/retention` (deletes old candles), `indicator` (registry of self-describing modules), `chart`, `closedindicator` (background indicators on closed candles), `analysis`, `markettable`, `scannerindicator`, `strategy` (trading, backtests, monitor), `strategy/language` (compiler of strategy expressions), `users`, `favorites`, `alerts`, `marketcap`, `auth`.
+- Domain: `market` (instruments, candles, intervals), `market/kline`, `market/trade`, `market/live`, `market/gridlimits`, `market/marketsync` (history sync), `market/perpetuals` (Binance COIN-M perpetual list), `market/retention` (deletes old candles), `indicator` (registry of self-describing modules), `chart`, `closedindicator` (background indicators on closed candles), `analysis`, `markettable`, `scannerindicator`, `strategy` (trading, backtests, monitor), `strategy/language` (compiler of strategy expressions), `users`, `favorites`, `alerts`, `outbox` (delivery of stored Telegram messages), `marketcap`, `auth`.
 - Adapters: `indicator/talib`, `indicator/pivot`, `indicator/candle`, `exchange/binance`, `coingecko`, `storage/postgres` (one `Store`, split into `store_*.go` by aggregate), `httpapi` (transport only), `telegrambot` (the administrator's Add user dialog and the `Notifier` that sends Telegram HTML), `opsnotify` (ERROR records to the administrator), `auth/telegram`.
 - Shared helpers: `platform/*` and `telegramhtml` (parts of Telegram HTML notifications).
 
@@ -23,7 +23,7 @@ Packages and dependency direction (domain never imports adapters):
 - Candles are written only by the one loader that `marketsync.Synchronizer` and `marketsync.Extender` share, through the one `marketsync.ObservableStore`. Every write of the latest `market.SyncDepth` candles must notify `OnCandlesChanged`: the in-memory windows of `closedindicator` rely on it.
 - Changes travel from their source to subscribers as events; do not poll.
 - `market.SyncDepth` (2,000) bounds synchronization and everything live (the OpenAPI chart `limit` and frontend limits mirror it; change them together); `market.RetentionDepth` (20,000) bounds what is kept and what backtests read. Deeper history comes only from administrator-started history loads. Only `market/retention` and the removal of delisted instruments delete candles.
-- Synchronization processes instruments by descending market cap, those without one last.
+- Synchronization processes instruments by descending market cap, those without one last. It loads only new candles and gaps; older history up to `market.SyncDepth` is loaded by `marketsync.Synchronizer.Backfill`, one exchange request at a time and only while no synchronization of any interval waits.
 
 ### Indicators and charts
 
@@ -34,6 +34,10 @@ Packages and dependency direction (domain never imports adapters):
 - Charts are streamed only over WebSocket; chart logic belongs in `chart`, `httpapi` only serializes.
 - Charts reach clients as drawn shapes (lines, areas, markers, segments), never as raw indicator series. `draw.Default` draws every indicator from its descriptor; one that needs more gets a `chart.Drawer` of its own in `chart/draw`, one file per indicator, registered in `cmd/crypto-scanner/indicators.go`. That is the only place for code about one indicator's drawing: descriptors carry no drawing settings, and `scannerindicator`, `httpapi`, and the frontend never branch on an indicator.
 - A drawer returns the same shapes whatever the values, and every point, marker, and segment names the candle that calculated it, so tail updates replace them by that candle. Live and backtest charts draw through the same `Drawers.Draw`; only backtests add `chart.Connectors`.
+
+### Notifications
+
+Messages to users go only through `outbox`: `storage/postgres` stores them in the transaction of the event they announce (`queueMessages`), and the monitors then wake `outbox.Service`. Never call `Notifier.Send` elsewhere. `opsnotify` sends its records itself.
 
 ### Strategies
 
@@ -55,7 +59,7 @@ Packages and dependency direction (domain never imports adapters):
 - Latest-candle reads return chronological order (oldest first) through the batch `ListLatestCandles`. Keep that contract in stores and in test fakes.
 - `encoding/json` matches keys case-insensitively. When decoding external payloads with keys that differ only in case (Binance sends `e`/`E`, `t`/`T`, `v`/`V`, `q`/`Q`), declare a field for every such key, even an unused one, or one value silently overwrites another.
 - Logging: attach the module once with `logger.With("module", …)` or pass a consistent `"module"` value, use the `*Context` variants when a context exists, and log errors as `"error", err`.
-- Log at ERROR only failures that break what the administrator relies on (price alerts, strategy signals, market data): recurring ones reach them through Telegram (`opsnotify`). Log other failures at WARN. Log every failure of a retried operation, so its recurrence counts, and its recovery through `logging.Failures` (keyed) or `logging.Failure`, never through a hand-rolled flag or set. A condition that every message or listing repeats is logged once through `Failures.Mark`.
+- Log at ERROR only failures that break what the administrator relies on (price alerts, strategy signals, market data): recurring ones reach them through Telegram (`opsnotify`), and one marked `logging.Urgent` at its first record. Log other failures at WARN. Log every failure of a retried operation, so its recurrence counts, and its recovery through `logging.Failures` (keyed) or `logging.Failure`, never through a hand-rolled flag or set. A condition that every message or listing repeats is logged once through `Failures.Mark`.
 - Wrap errors with `%w`. Reuse sentinel errors such as `market.ErrInstrumentNotFound` instead of defining parallel ones.
 - Use builtin `min`/`max`, the `slices` and `maps` packages, and Go 1.23+ timer semantics; `crypto/rand.Read` does not fail.
 
@@ -84,7 +88,7 @@ Packages and dependency direction (domain never imports adapters):
 
 - `internal/httpapi/openapi/openapi.yaml` is the authoritative HTTP API contract shared by the backend and frontend.
 - `internal/httpapi/openapi.gen.go` is generated by `oapi-codegen`. Never edit it manually.
-- Generator configuration lives in `internal/httpapi/openapi/oapi-codegen.yaml` (server) and `oapi-codegen-client.yaml` (the CLI client in `internal/apiclient`); the pinned tool declaration lives in `tools.go`.
+- Generator configuration lives in `internal/httpapi/openapi/oapi-codegen.yaml` (server) and `oapi-codegen-client.yaml` (the CLI client in `internal/apiclient`); the generators are pinned in the `tool` block of `go.mod`.
 - After changing the contract or generator configuration, run `make generate-backend` from the repository root.
 - When a contract change affects frontend consumers, run `make generate` so both backend bindings and the frontend client are regenerated from the same contract.
 - After changing sqlc queries or configuration, run `make generate-sqlc` from the repository root. SQL bindings are committed and must not be edited manually.

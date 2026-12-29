@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"crypto-scanner/internal/indicator"
+	"crypto-scanner/internal/outbox"
 
 	"github.com/google/uuid"
 )
@@ -61,10 +62,10 @@ func (monitor *Monitor) check(ctx context.Context, state map[uuid.UUID]map[int64
 	if len(left) > 0 {
 		forgetFailure := failureKey{operation: "forget states", strategy: entry.ID}
 		if err := monitor.store.DeleteStrategyStates(ctx, entry.ID, left); err != nil {
-			monitor.failures.Error(ctx, forgetFailure, "forget strategy states failed", "strategy_id", entry.ID, "error", err)
+			monitor.failures.Error(ctx, forgetFailure, "forget strategy states failed", "strategy_id", entry.ID.String(), "error", err)
 			monitor.storeFailed()
 		} else {
-			monitor.failures.Recover(ctx, forgetFailure, "forget strategy states recovered", "strategy_id", entry.ID)
+			monitor.failures.Recover(ctx, forgetFailure, "forget strategy states recovered", "strategy_id", entry.ID.String())
 			for _, id := range left {
 				delete(states, id)
 			}
@@ -85,7 +86,7 @@ func (monitor *Monitor) check(ctx context.Context, state map[uuid.UUID]map[int64
 		return
 	}
 
-	// A change of an instrument it reads through of changes its results
+	// A change of an instrument it reads through Of changes its results
 	// for every instrument.
 	candidates := evaluated
 	if !work.full && !slices.ContainsFunc(work.changed, func(instrument Instrument) bool { return slices.Contains(entry.symbols, instrument.Symbol) }) {
@@ -169,43 +170,60 @@ func (monitor *Monitor) check(ctx context.Context, state map[uuid.UUID]map[int64
 	if len(changes) == 0 {
 		return
 	}
+	// alertsOf lists the alerts of the instruments among ids.
+	alertsOf := func(ids []int64) []alert {
+		var alerts []alert
+		for _, instrument := range evaluated {
+			if !slices.Contains(ids, instrument.ID) {
+				continue
+			}
+			for _, item := range signals[instrument.ID] {
+				if item.event.Kind != TradeSkip {
+					alerts = append(alerts, item)
+				}
+			}
+		}
+		return alerts
+	}
+	// The ranges are loaded before the transaction that stores the messages.
+	pending := alertsOf(slices.Collect(maps.Keys(changes)))
+	ranges := monitor.signalRanges(ctx, entry, work.current.now, func(yield func(Instrument) bool) {
+		for _, item := range pending {
+			if !yield(item.instrument) {
+				return
+			}
+		}
+	})
 	// Only states stored for a later candle alert, so a strategy changed
 	// meanwhile, or a repeated evaluation, never alerts.
-	stored, err := monitor.store.SaveStrategyStates(ctx, entry.ID, entry.Revision, changes)
+	stored, err := monitor.store.SaveStrategyStates(ctx, entry.ID, entry.Revision, changes, func(stored []int64) []outbox.Message {
+		alerts := alertsOf(stored)
+		if len(alerts) == 0 {
+			return nil
+		}
+		return messagesTo(work.recipients, func(favorite func(string) bool) []string {
+			return alertText(entry, alerts, ranges, monitor.coins, favorite)
+		})
+	})
+	if len(pending) > 0 {
+		// Even after a failure, since the transaction may have committed.
+		monitor.messagesQueued()
+	}
 	if err != nil {
-		monitor.failures.Error(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID, "error", err)
+		monitor.failures.Error(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID.String(), "error", err)
 		monitor.storeFailed()
 		return
 	}
-	monitor.failures.Recover(ctx, storeFailure(entry), "store strategy states recovered", "strategy_id", entry.ID)
+	monitor.failures.Recover(ctx, storeFailure(entry), "store strategy states recovered", "strategy_id", entry.ID.String())
 	// States not stored, or a rejected stale revision, mean the local
-	// state differs from the store.
+	// state differs from the store; so may the strategy, when a change of it
+	// failed but was committed.
 	if len(stored) < len(changes) {
+		monitor.strategies.MarkStale()
 		monitor.desync()
 	}
-	var alerts []alert
-	for _, instrument := range evaluated {
-		if !slices.Contains(stored, instrument.ID) {
-			continue
-		}
-		states[instrument.ID] = changes[instrument.ID]
-		for _, item := range signals[instrument.ID] {
-			if item.event.Kind != TradeSkip {
-				alerts = append(alerts, item)
-			}
-		}
-	}
-	if len(alerts) > 0 {
-		ranges := monitor.signalRanges(ctx, entry, work.current.now, func(yield func(Instrument) bool) {
-			for _, item := range alerts {
-				if !yield(item.instrument) {
-					return
-				}
-			}
-		})
-		monitor.send(ctx, work.recipients, func(favorite func(string) bool) []string {
-			return alertText(entry, alerts, ranges, monitor.coins, favorite)
-		})
+	for _, id := range stored {
+		states[id] = changes[id]
 	}
 }
 
@@ -231,16 +249,21 @@ func (monitor *Monitor) baseline(ctx context.Context, state map[uuid.UUID]map[in
 			matching = append(matching, instrument)
 		}
 	}
-	replaced, err := monitor.store.ReplaceStrategyStates(ctx, entry.ID, entry.Revision, states)
+	ranges := monitor.signalRanges(ctx, entry, current.now, slices.Values(matching))
+	replaced, err := monitor.store.ReplaceStrategyStates(ctx, entry.ID, entry.Revision, states, messagesTo(recipients, func(favorite func(string) bool) []string {
+		return summaryText(entry, matching, current, ranges, monitor.coins, favorite)
+	}))
+	// Even after a failure, since the transaction may have committed.
+	monitor.messagesQueued()
 	if err != nil {
 		// The transaction may have committed; the stored flag decides
 		// whether the retry is still needed.
-		monitor.failures.Error(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID, "error", err)
+		monitor.failures.Error(ctx, storeFailure(entry), "store strategy states failed", "strategy_id", entry.ID.String(), "error", err)
 		monitor.StrategiesChanged([]uuid.UUID{entry.ID})
 		monitor.storeFailed()
 		return
 	}
-	monitor.failures.Recover(ctx, storeFailure(entry), "store strategy states recovered", "strategy_id", entry.ID)
+	monitor.failures.Recover(ctx, storeFailure(entry), "store strategy states recovered", "strategy_id", entry.ID.String())
 	if !replaced {
 		// A newer change requested its own baseline, or an earlier attempt of
 		// this one committed; either way the stored states are current.
@@ -248,29 +271,28 @@ func (monitor *Monitor) baseline(ctx context.Context, state map[uuid.UUID]map[in
 		return
 	}
 	state[entry.ID] = states
-	ranges := monitor.signalRanges(ctx, entry, current.now, slices.Values(matching))
-	monitor.send(ctx, recipients, func(favorite func(string) bool) []string {
-		return summaryText(entry, matching, current, ranges, monitor.coins, favorite)
-	})
 }
 
-// halt disables entry after err, a rule error or a coin that is no longer
-// active, and tells the administrator.
+// halt disables entry after err, a rule error, a coin that is no longer
+// active, or rules that no longer compile, and tells the administrator.
 // A disabled strategy is no longer evaluated, so the message goes once; a
-// failed disable is retried by the next round, which meets the error again.
+// failed disable is retried by a later round, which meets the error again.
 // A strategy changed since entry was listed stays enabled and is evaluated
 // afresh. Its trading states go as a manual disable removes them.
 func (monitor *Monitor) halt(ctx context.Context, entry Entry, err error) {
-	disabled, disableErr := monitor.strategies.DisableAtRevision(ctx, entry.ID, entry.Revision)
+	administrator := []Recipient{{TelegramID: monitor.administratorID}}
+	disabled, disableErr := monitor.strategies.DisableAtRevision(ctx, entry.ID, entry.Revision, messagesTo(administrator, func(func(string) bool) []string { return haltText(entry, err) }))
+	// Even after a failure, since the transaction may have committed.
+	monitor.messagesQueued()
 	if disableErr != nil {
-		monitor.logger.ErrorContext(ctx, "disable halted strategy failed", "strategy_id", entry.ID, "reason", err, "error", disableErr)
+		monitor.logger.ErrorContext(ctx, "disable halted strategy failed", "strategy_id", entry.ID.String(), "reason", err, "error", disableErr)
+		monitor.failed = true
 		return
 	}
 	if !disabled {
 		return
 	}
-	monitor.logger.InfoContext(ctx, "strategy halted", "strategy_id", entry.ID, "error", err)
-	monitor.send(ctx, []Recipient{{TelegramID: monitor.administratorID}}, func(func(string) bool) []string { return haltText(entry, err) })
+	monitor.logger.InfoContext(ctx, "strategy halted", "strategy_id", entry.ID.String(), "error", err)
 }
 
 // ruleError names the rule and the candle, opening at at, of the rule error

@@ -76,7 +76,7 @@ func lagging(entry Entry, candidates []Instrument, states map[int64]TradeState, 
 
 // replays prepares a replay of entry for each of instruments that catches up
 // the candles of its interval opening from from through latest; active are
-// the instruments read through of. Each history is loaded as deep as the
+// the instruments read through Of. Each history is loaded as deep as the
 // values of those candles need: the deepest window read on its interval and
 // the candles of that interval the span covers.
 func (monitor *Monitor) replays(ctx context.Context, entry Entry, instruments, active []Instrument, from, latest time.Time) (map[int64]*replay, error) {
@@ -173,7 +173,7 @@ func (monitor *Monitor) catchUp(ctx context.Context, replay *replay, entry Entry
 		}
 	}
 	if beyond || cold > 0 {
-		monitor.logger.InfoContext(ctx, "strategy catch-up skipped missed candles", "strategy_id", entry.ID, "symbol", instrument.Symbol,
+		monitor.logger.InfoContext(ctx, "strategy catch-up skipped missed candles", "strategy_id", entry.ID.String(), "symbol", instrument.Symbol,
 			"missed_from", missed.UTC(), "resumed_at", resumed.UTC(), "cold", cold)
 	}
 	return result, nil
@@ -203,7 +203,7 @@ func (result progress) advance(current snapshot, entry Entry, instrument Instrum
 // instruments and strategies go on.
 func (monitor *Monitor) catchUpFailed(ctx context.Context, entry Entry, instrument Instrument, err error) {
 	monitor.delayCatchUp(entry.ID, instrument.ID)
-	monitor.logger.ErrorContext(ctx, "strategy catch-up failed", "strategy_id", entry.ID, "symbol", instrument.Symbol, "error", err)
+	monitor.logger.ErrorContext(ctx, "strategy catch-up failed", "strategy_id", entry.ID.String(), "symbol", instrument.Symbol, "error", err)
 }
 
 // catchUpStalled delays the catch-up of instrument by entry, like a failed
@@ -211,7 +211,7 @@ func (monitor *Monitor) catchUpFailed(ctx context.Context, entry Entry, instrume
 // candles are synchronized, so it is not repeated every round.
 func (monitor *Monitor) catchUpStalled(ctx context.Context, entry Entry, instrument Instrument) {
 	retry := monitor.delayCatchUp(entry.ID, instrument.ID)
-	monitor.logger.InfoContext(ctx, "strategy catch-up processed no candle", "strategy_id", entry.ID, "symbol", instrument.Symbol, "retry_at", retry.at.UTC())
+	monitor.logger.InfoContext(ctx, "strategy catch-up processed no candle", "strategy_id", entry.ID.String(), "symbol", instrument.Symbol, "retry_at", retry.at.UTC())
 }
 
 // caughtUp forgets the retry of the catch-up of instrument by entry.

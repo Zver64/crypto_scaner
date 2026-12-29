@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -40,3 +41,38 @@ func TestCompareUsesExactDecimals(t *testing.T) {
 		t.Fatalf("equal Compare()=(%d,%v)", cmp, err)
 	}
 }
+
+// A change that was committed although its answer was lost is watched too: the
+// monitor reloads the alerts, and the favorite it may have added is reread.
+func TestLostAnswersReloadTheMonitor(t *testing.T) {
+	t.Parallel()
+	live := &liveIndexFake{}
+	service, err := New(lostAnswerStore{}, live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var favoritesOf []int64
+	service.OnFavoritesChanged(func(userID int64) { favoritesOf = append(favoritesOf, userID) })
+	if _, err := service.Create(t.Context(), 7, "BTCUSDT", "100"); err == nil || live.reloads != 1 || len(favoritesOf) != 1 || favoritesOf[0] != 7 {
+		t.Fatalf("Create() = %v with %d reloads and favorites of %v reread", err, live.reloads, favoritesOf)
+	}
+	if _, err := service.Update(t.Context(), 7, 1, "100"); err == nil || live.reloads != 2 {
+		t.Fatalf("Update() = %v with %d reloads, want 2", err, live.reloads)
+	}
+}
+
+type lostAnswerStore struct{ CRUDStore }
+
+func (lostAnswerStore) CreateAlert(context.Context, int64, string, string) (Alert, bool, error) {
+	return Alert{}, false, errors.New("connection lost")
+}
+func (lostAnswerStore) UpdateAlert(context.Context, int64, int64, string) (Alert, error) {
+	return Alert{}, errors.New("connection lost")
+}
+
+type liveIndexFake struct {
+	LiveIndex
+	reloads int
+}
+
+func (live *liveIndexFake) Changed() { live.reloads++ }

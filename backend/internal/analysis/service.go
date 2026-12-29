@@ -30,7 +30,7 @@ type Store interface {
 
 type SymbolRequest struct {
 	Symbol   string
-	Criteria []CriterionConfig
+	Criteria []CriterionInstance
 }
 type SymbolResult struct {
 	Symbol      string
@@ -38,7 +38,7 @@ type SymbolResult struct {
 	Evaluations []Evaluation
 }
 type SearchRequest struct {
-	Criteria []CriterionConfig
+	Criteria []CriterionInstance
 	Limit    int
 	Sort     *SearchSort
 }
@@ -71,45 +71,23 @@ type InsufficientItem struct {
 }
 
 type Service struct {
-	store     Store
-	factories map[string]Factory
+	store Store
 }
 
-type criterionInstance struct {
-	Criterion
-	key   string
-	label string
-}
-
-// NewService validates and registers the explicitly composed criterion
-// factories.
-func NewService(store Store, factories ...Factory) (*Service, error) {
+func NewService(store Store) (*Service, error) {
 	if store == nil {
-		return nil, fmt.Errorf("analysis dependencies: %w", ErrInvalidArgument)
+		return nil, fmt.Errorf("analysis store: %w", ErrInvalidArgument)
 	}
-	if len(factories) == 0 {
-		return nil, fmt.Errorf("criterion factories: %w", ErrInvalidArgument)
-	}
-	registry := make(map[string]Factory, len(factories))
-	for _, factory := range factories {
-		if factory == nil || factory.Name() == "" {
-			return nil, fmt.Errorf("criterion factory: %w", ErrInvalidArgument)
-		}
-		if _, exists := registry[factory.Name()]; exists {
-			return nil, fmt.Errorf("duplicate criterion factory %q: %w", factory.Name(), ErrInvalidArgument)
-		}
-		registry[factory.Name()] = factory
-	}
-	return &Service{store: store, factories: registry}, nil
+	return &Service{store: store}, nil
 }
 
 func (service *Service) AnalyzeSymbol(ctx context.Context, request SymbolRequest) (SymbolResult, error) {
 	symbol := market.NormalizeSymbol(request.Symbol)
-	criteria, requirements, err := service.prepare(request.Criteria)
+	required, err := requirements(request.Criteria)
 	if err != nil {
 		return SymbolResult{}, err
 	}
-	if err := service.requireMarketData(ctx, requirements); err != nil {
+	if err := service.requireMarketData(ctx, required); err != nil {
 		return SymbolResult{}, err
 	}
 	// Direct symbol analysis intentionally does not activate market-wide backend
@@ -120,7 +98,7 @@ func (service *Service) AnalyzeSymbol(ctx context.Context, request SymbolRequest
 	}
 	for _, instrument := range instruments {
 		if instrument.Symbol == symbol {
-			result, err := service.evaluate(ctx, instrument, criteria)
+			result, err := service.evaluate(ctx, instrument, request.Criteria)
 			if err != nil {
 				return SymbolResult{}, fmt.Errorf("analyze %s: %w", symbol, err)
 			}
@@ -142,11 +120,11 @@ func (service *Service) SearchSymbols(ctx context.Context, request SearchRequest
 }
 
 func (service *Service) search(ctx context.Context, request SearchRequest, symbols []string, restrictSymbols bool) (SearchResult, error) {
-	criteria, requirements, err := service.prepare(request.Criteria)
+	required, err := requirements(request.Criteria)
 	if err != nil {
 		return SearchResult{}, err
 	}
-	selection, err := service.selection(request, criteria)
+	selection, err := service.selection(request)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -159,7 +137,7 @@ func (service *Service) search(ctx context.Context, request SearchRequest, symbo
 	if restrictSymbols && len(symbols) == 0 {
 		return SearchResult{Items: []SearchItem{}, Unresolved: []UnresolvedItem{}}, nil
 	}
-	if err := service.requireMarketData(ctx, requirements); err != nil {
+	if err := service.requireMarketData(ctx, required); err != nil {
 		return SearchResult{}, err
 	}
 	instruments, err := service.store.SelectActiveInstruments(ctx, selection)
@@ -173,7 +151,7 @@ func (service *Service) search(ctx context.Context, request SearchRequest, symbo
 		candleData[instrument.ID] = map[Unit][]market.Candle{}
 	}
 	results := make(map[int64]SymbolResult, len(candidates))
-	for _, criterion := range criteria {
+	for _, criterion := range request.Criteria {
 		if len(candidates) == 0 {
 			break
 		}
@@ -242,14 +220,14 @@ func (service *Service) loadCandleData(ctx context.Context, instruments []market
 	return nil
 }
 
-func (service *Service) selection(request SearchRequest, criteria []criterionInstance) (Selection, error) {
+func (service *Service) selection(request SearchRequest) (Selection, error) {
 	if request.Limit < 0 || request.Limit > 100 {
 		return Selection{}, ErrInvalidArgument
 	}
 	selection := Selection{Limit: request.Limit}
 	// Market searches always exclude stablecoins.
 	selection.ConstrainBoolean(SelectionFactStablecoin, false)
-	for _, criterion := range criteria {
+	for _, criterion := range request.Criteria {
 		criterion.Constrain(&selection)
 	}
 	if request.Sort == nil {
@@ -266,43 +244,27 @@ func (service *Service) selection(request SearchRequest, criteria []criterionIns
 	return selection, nil
 }
 
-func (service *Service) prepare(configs []CriterionConfig) ([]criterionInstance, map[Unit]int, error) {
-	if len(configs) == 0 || len(configs) > MaxCriteria {
-		return nil, nil, ErrInvalidArgument
+// requirements checks the criteria of a request and merges the candle data they
+// need, the deepest count of each unit.
+func requirements(criteria []CriterionInstance) (map[Unit]int, error) {
+	if len(criteria) == 0 || len(criteria) > MaxCriteria {
+		return nil, ErrInvalidArgument
 	}
-	criteria := make([]criterionInstance, 0, len(configs))
-	requirements := map[Unit]int{}
-	selectedKeys := map[string]bool{}
-	for _, config := range configs {
-		if strings.TrimSpace(config.Key) == "" || strings.TrimSpace(config.Label) == "" || selectedKeys[config.Key] {
-			return nil, nil, ErrInvalidArgument
+	merged := map[Unit]int{}
+	keys := map[string]bool{}
+	for _, criterion := range criteria {
+		if criterion.Criterion == nil || strings.TrimSpace(criterion.Key) == "" || strings.TrimSpace(criterion.Label) == "" || keys[criterion.Key] {
+			return nil, ErrInvalidArgument
 		}
-		factory, ok := service.factories[config.Name]
-		if !ok {
-			return nil, nil, ErrInvalidArgument
-		}
-		criterion, err := factory.Build(config.Parameters)
-		if err != nil {
-			return nil, nil, fmt.Errorf("build criterion %s: %w", config.Name, err)
-		}
-		if criterion == nil || criterion.Name() != config.Name {
-			return nil, nil, ErrInvalidArgument
-		}
-		selectedKeys[config.Key] = true
-		criteria = append(criteria, criterionInstance{Criterion: criterion, key: config.Key, label: config.Label})
+		keys[criterion.Key] = true
 		for _, requirement := range criterion.Requirements() {
-			if (requirement.Unit != UnitDays && requirement.Unit != UnitHours) || requirement.Count < 1 {
-				return nil, nil, ErrInvalidArgument
-			}
-			if requirement.Count > requirements[requirement.Unit] {
-				requirements[requirement.Unit] = requirement.Count
-			}
+			merged[requirement.Unit] = max(merged[requirement.Unit], requirement.Count)
 		}
 	}
-	return criteria, requirements, nil
+	return merged, nil
 }
 
-func (service *Service) evaluate(ctx context.Context, instrument market.Instrument, criteria []criterionInstance) (SymbolResult, error) {
+func (service *Service) evaluate(ctx context.Context, instrument market.Instrument, criteria []CriterionInstance) (SymbolResult, error) {
 	result := SymbolResult{Symbol: instrument.Symbol, Matched: true, Evaluations: make([]Evaluation, 0, len(criteria))}
 	data := make(map[Unit][]market.Candle)
 	for _, criterion := range criteria {
@@ -325,7 +287,7 @@ type UnresolvedError struct{ Code, Message string }
 
 func (e *UnresolvedError) Error() string { return e.Message }
 
-func (service *Service) evaluateCriterionWithData(ctx context.Context, instrument market.Instrument, criterion criterionInstance, data map[Unit][]market.Candle, loadMissing bool) (SymbolResult, error) {
+func (service *Service) evaluateCriterionWithData(ctx context.Context, instrument market.Instrument, criterion CriterionInstance, data map[Unit][]market.Candle, loadMissing bool) (SymbolResult, error) {
 	for _, requirement := range criterion.Requirements() {
 		if existing, ok := data[requirement.Unit]; ok && len(existing) >= requirement.Count {
 			continue
@@ -350,8 +312,8 @@ func (service *Service) evaluateCriterionWithData(ctx context.Context, instrumen
 		return SymbolResult{}, fmt.Errorf("evaluate criterion %s: %w", criterion.Name(), err)
 	}
 	evaluation.Name = criterion.Name()
-	evaluation.Key = criterion.key
-	evaluation.Label = criterion.label
+	evaluation.Key = criterion.Key
+	evaluation.Label = criterion.Label
 	return SymbolResult{Symbol: instrument.Symbol, Matched: evaluation.Matched, Evaluations: []Evaluation{evaluation}}, nil
 }
 

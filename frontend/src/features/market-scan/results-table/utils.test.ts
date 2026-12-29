@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-	TableRow,
-	UnresolvedInstrumentCode,
-} from "@/api/generated/models";
+import type { TableRow } from "@/api/generated/models";
 import {
 	filterMarketScanRows,
 	marketCapUnavailableReason,
@@ -15,27 +12,10 @@ const items: TableRow[] = [
 	{ symbol: "AAAUSDT", markets: ["spot"], cells: {} },
 ];
 
-describe("Market Cap presentation", () => {
-	it.each<[UnresolvedInstrumentCode, string]>([
-		[
-			"mapping_not_found",
-			"No market capitalization match was found for this instrument.",
-		],
-		[
-			"mapping_conflict",
-			"Multiple market capitalization matches were found for this instrument.",
-		],
-		[
-			"mapping_provider_unavailable",
-			"Market capitalization mapping data is temporarily unavailable.",
-		],
-		[
-			"market_cap_missing",
-			"Market capitalization data is unavailable for this instrument.",
-		],
-	])("explains unresolved code %s", (code, expected) => {
-		expect(marketCapUnavailableReason(code)).toBe(expected);
-	});
+it("explains a missing market cap", () => {
+	expect(marketCapUnavailableReason("market_cap_missing")).toBe(
+		"Market capitalization data is unavailable for this instrument.",
+	);
 });
 
 describe("filterMarketScanRows", () => {

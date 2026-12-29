@@ -30,5 +30,17 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { CriterionKey } from './criterionKey.ts';
+import type { CriterionLabel } from './criterionLabel.ts';
+import type { VolatilityCriterionRequestName } from './volatilityCriterionRequestName.ts';
+import type { VolatilityParameters } from './volatilityParameters.ts';
 
-export type CriterionRequestParameters = { [key: string]: unknown };
+/**
+ * Matches instruments whose candle range reaches a minimum often enough.
+ */
+export interface VolatilityCriterionRequest {
+  key: CriterionKey;
+  name: VolatilityCriterionRequestName;
+  label: CriterionLabel;
+  parameters: VolatilityParameters;
+}

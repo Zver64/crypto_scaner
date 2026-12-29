@@ -1,12 +1,10 @@
 import { Fieldset, Stack } from "@mantine/core";
 import type { ReactNode } from "react";
 
+import type { AnalysisUnit } from "@/api/generated/models";
 import { withFieldGroup } from "@/components/form";
 import { applicationConfig } from "@/config";
-import {
-	type AnalysisUnit,
-	analysisCriteriaConstraints,
-} from "@/features/analysis/criteria";
+import { analysisCriteriaConstraints } from "@/features/analysis/criteria";
 import { presetOptions } from "@/features/analysis/volatility-form/utils";
 import type { VolatilitySettingsDraft } from "@/features/analysis/volatility-settings-form/types";
 

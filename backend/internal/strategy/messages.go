@@ -82,9 +82,14 @@ func haltText(entry Entry, err error) []string {
 
 // entryTitle is the bold title of a message about entry, naming the
 // strategy, its interval, and kind after mark, such as
-// "🟢 Rebound · 1h · long signal".
+// "🟢 Rebound · 1h · long signal". A strategy that no longer compiles has no
+// interval.
 func entryTitle(mark string, entry Entry, kind string) string {
-	return telegramhtml.Title(mark + " " + entry.Name + " · " + string(entry.Interval) + " · " + kind)
+	title := mark + " " + entry.Name
+	if entry.Interval != "" {
+		title += " · " + string(entry.Interval)
+	}
+	return telegramhtml.Title(title + " · " + kind)
 }
 
 // alert is one event of a strategy on one instrument. past is the open time

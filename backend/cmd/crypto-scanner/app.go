@@ -9,8 +9,6 @@ import (
 
 	"crypto-scanner/internal/alerts"
 	"crypto-scanner/internal/analysis"
-	marketcapcriterion "crypto-scanner/internal/analysis/criteria/marketcap"
-	"crypto-scanner/internal/analysis/criteria/volatility"
 	"crypto-scanner/internal/auth"
 	authtelegram "crypto-scanner/internal/auth/telegram"
 	"crypto-scanner/internal/chart"
@@ -29,6 +27,7 @@ import (
 	"crypto-scanner/internal/marketcap"
 	"crypto-scanner/internal/markettable"
 	"crypto-scanner/internal/opsnotify"
+	"crypto-scanner/internal/outbox"
 	"crypto-scanner/internal/platform/config"
 	"crypto-scanner/internal/scannerindicator"
 	"crypto-scanner/internal/storage/postgres"
@@ -113,7 +112,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	if err != nil {
 		return app{}, fmt.Errorf("initialize coin metadata synchronizer: %w", err)
 	}
-	analysisService, err := analysis.NewService(store, volatility.New(), marketcapcriterion.New())
+	analysisService, err := analysis.NewService(store)
 	if err != nil {
 		return app{}, fmt.Errorf("initialize analysis service: %w", err)
 	}
@@ -132,9 +131,10 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	if err != nil {
 		return app{}, err
 	}
+	messages := outbox.New(store, telegramNotifier, logger)
 	tradeStream := binance.NewTradeStream(logger, dialLimiter)
-	alertMonitor := alerts.NewMonitor(store, tradeStream, telegramNotifier, botService.Coins(), logger)
-	strategyMonitor := strategy.NewMonitor(store, store, indicatorRegistry, closedIndicators, strategies, telegramNotifier, botService.Coins(), cfg.AdminTelegramID, logger)
+	alertMonitor := alerts.NewMonitor(store, tradeStream, botService.Coins(), logger)
+	strategyMonitor := strategy.NewMonitor(store, store, indicatorRegistry, closedIndicators, strategies, botService.Coins(), cfg.AdminTelegramID, logger)
 	favoriteService, err := favorites.New(store)
 	if err != nil {
 		return app{}, fmt.Errorf("initialize favorites service: %w", err)
@@ -167,12 +167,14 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	// evaluation.
 	strategies.Listen(strategyMonitor.StrategiesChanged)
 	closedIndicators.Listen(strategyMonitor.ValuesChanged)
+	alertMonitor.OnMessagesQueued(messages.Wake)
+	strategyMonitor.OnMessagesQueued(messages.Wake)
 	syncStore.OnCandlesChanged(func(candles []market.Candle) {
 		liveService.HistoryChanged(candles)
 		closedIndicators.HistoryChanged(candles)
 	})
-	// The tracker recalculates once a round or a history load of the live
-	// history has committed all its changes.
+	// The tracker recalculates once a round, the backfill of an instrument, or
+	// a history load of the live history has committed all its changes.
 	syncStore.OnHistorySynced(closedIndicators.HistorySynced)
 	syncStore.OnInstrumentsChanged(func(instruments []market.Instrument) {
 		strategies.InstrumentsChanged(instruments)
@@ -227,6 +229,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 		{"alert monitor", alertMonitor},
 		{"closed indicator tracker", closedIndicators},
 		{"strategy monitor", strategyMonitor},
+		{"Telegram message delivery", messages},
 		{"Telegram bot", botService},
 		{"coin metadata synchronizer", coinMetadataSynchronizer},
 		{"COIN-M perpetuals synchronizer", coinMPerpetuals},

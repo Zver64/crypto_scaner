@@ -15,11 +15,11 @@ import (
 
 func TestServiceCombinesCriteriaAndLoadsMergedRequirementsOnce(t *testing.T) {
 	store := &storeStub{instruments: []market.Instrument{{ID: 1, Symbol: "BTCUSDT"}}, candles: map[string][]market.Candle{"1d": {testCandle(1), testCandle(2)}, "1h": {testCandle(1)}}, failRepeatedLoad: true}
-	service, err := analysis.NewService(store, volatility.New(), fakeFactory{})
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "BTCUSDT", Criteria: []analysis.CriterionConfig{{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(2), "percentile": float64(50), "minimum_range_percent": float64(0)}}, {Key: "fake", Name: "fake", Label: "Fake", Parameters: map[string]any{}}}})
+	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "BTCUSDT", Criteria: []analysis.CriterionInstance{{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 2, Percentile: 50, MinimumRangePercent: 0}))}, {Key: "fake", Label: "Fake", Criterion: fakeCriterion{}}}})
 	if err != nil || result.Matched || len(result.Evaluations) != 2 {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
@@ -30,15 +30,15 @@ func TestAnalyzeSymbolShortCircuitsLaterCriteria(t *testing.T) {
 		instruments:         []market.Instrument{{ID: 1, Symbol: "DROP"}},
 		candlesByInstrument: map[int64]map[string][]market.Candle{1: {"1d": {testCandle(1)}}},
 	}
-	second := &trackingFactory{}
-	service, err := analysis.NewService(store, firstFactory{}, second)
+	second := &trackingCriterion{}
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "DROP", Criteria: []analysis.CriterionConfig{
-		{Key: "first", Name: "first", Label: "First", Parameters: map[string]any{}},
-		{Key: "second", Name: "second", Label: "Second", Parameters: map[string]any{}},
+	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "DROP", Criteria: []analysis.CriterionInstance{
+		{Key: "first", Label: "First", Criterion: firstCriterion{}},
+		{Key: "second", Label: "Second", Criterion: second},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -59,16 +59,16 @@ func TestServiceCorrelatesRepeatedCriterionTypesByInstanceIdentity(t *testing.T)
 			"1h": {testCandle(2)},
 		},
 	}
-	service, err := analysis.NewService(store, volatility.New())
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{
 		Symbol: "BTCUSDT",
-		Criteria: []analysis.CriterionConfig{
-			{Key: "daily_volatility", Name: "volatility", Label: "Daily Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}},
-			{Key: "hourly_volatility", Name: "volatility", Label: "Hourly Volatility", Parameters: map[string]any{"unit": "hours", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}},
+		Criteria: []analysis.CriterionInstance{
+			{Key: "daily_volatility", Label: "Daily Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))},
+			{Key: "hourly_volatility", Label: "Hourly Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitHours, Period: 1, Percentile: 50, MinimumRangePercent: 0}))},
 		},
 	})
 	if err != nil {
@@ -93,14 +93,14 @@ func TestSearchEvaluatesRepeatedCriterionTypesOnlyForSurvivors(t *testing.T) {
 			2: {"1d": {testCandle(6)}, "1h": {testCandle(3)}},
 		},
 	}
-	service, err := analysis.NewService(store, volatility.New())
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{
-		{Key: "daily_volatility", Name: "volatility", Label: "Daily Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(5)}},
-		{Key: "hourly_volatility", Name: "volatility", Label: "Hourly Volatility", Parameters: map[string]any{"unit": "hours", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}},
+	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{
+		{Key: "daily_volatility", Label: "Daily Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 5}))},
+		{Key: "hourly_volatility", Label: "Hourly Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitHours, Period: 1, Percentile: 50, MinimumRangePercent: 0}))},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -128,13 +128,13 @@ func TestServiceSearchCombinesCriteriaAndPreservesStoreOrder(t *testing.T) {
 			6: {"1d": {}, "1h": {testCandle(6)}},
 		},
 	}
-	service, err := analysis.NewService(store, volatility.New(), hourlyMatchFactory{})
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{
-		{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(2), "percentile": float64(50), "minimum_range_percent": float64(3)}},
-		{Key: "hourly-match", Name: "hourly-match", Label: "Hourly Match", Parameters: map[string]any{}},
+	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{
+		{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 2, Percentile: 50, MinimumRangePercent: 3}))},
+		{Key: "hourly-match", Label: "Hourly Match", Criterion: hourlyMatchCriterion{}},
 	}})
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
@@ -154,11 +154,11 @@ func TestServiceSearchCombinesCriteriaAndPreservesStoreOrder(t *testing.T) {
 func TestSearchDoesNotPrepareMarketCapsOnRequest(t *testing.T) {
 	cap := 100.0
 	store := &storeStub{instruments: []market.Instrument{{ID: 1, Symbol: "BTCUSDT", BaseAsset: "BTC", MarketCapUSD: &cap}}}
-	service, err := analysis.NewService(store, marketcapcriterion.New())
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{{Key: "market_cap", Name: "market_cap", Label: "Market Cap", Parameters: map[string]any{"min_market_cap_usd": float64(100)}}}})
+	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{{Key: "market_cap", Label: "Market Cap", Criterion: mustBuild(marketcapcriterion.New(100))}}})
 	if err != nil || result.MatchedCount != 1 || result.Items[0].Evaluations[0].Metrics["market_cap_usd"] != 100 || store.activeListCalls != 0 {
 		t.Fatalf("result=%+v err=%v active lists=%d", result, err, store.activeListCalls)
 	}
@@ -171,12 +171,12 @@ func TestSearchUsesBackendMarketCapSortAndLimit(t *testing.T) {
 			{ID: 1, Symbol: "ETHUSDT"},
 		},
 	}
-	service, err := analysis.NewService(store, marketCapTestFactory{})
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, err := service.Search(context.Background(), analysis.SearchRequest{
-		Criteria: []analysis.CriterionConfig{{Key: "market_cap", Name: "market_cap", Label: "Market Cap", Parameters: map[string]any{}}},
+		Criteria: []analysis.CriterionInstance{{Key: "market_cap", Label: "Market Cap", Criterion: marketCapTestCriterion{}}},
 		Limit:    1,
 		Sort:     &analysis.SearchSort{Field: "market_cap_usd", Direction: "desc"},
 	})
@@ -193,11 +193,11 @@ func TestSearchUsesBackendMarketCapSortAndLimit(t *testing.T) {
 
 func TestSearchSymbolsReturnsValidatedEmptyResultWithoutMarketReadiness(t *testing.T) {
 	store := &storeStub{syncUnavailable: true}
-	service, err := analysis.NewService(store, fakeFactory{})
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.SearchSymbols(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{{Key: "fake", Name: "fake", Label: "Fake"}}}, nil)
+	result, err := service.SearchSymbols(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{{Key: "fake", Label: "Fake", Criterion: fakeCriterion{}}}}, nil)
 	if err != nil || len(result.Items) != 0 {
 		t.Fatalf("empty favorite result = %+v, %v", result, err)
 	}
@@ -210,12 +210,12 @@ func TestSearchSymbolsRestrictsPipelineAndIgnoresMarketLimit(t *testing.T) {
 	store := &storeStub{instruments: []market.Instrument{
 		{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}, {ID: 3, Symbol: "SOLUSDT"},
 	}}
-	service, err := analysis.NewService(store, marketCapTestFactory{})
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, err := service.SearchSymbols(context.Background(), analysis.SearchRequest{
-		Criteria: []analysis.CriterionConfig{{Key: "market_cap", Name: "market_cap", Label: "Market Cap", Parameters: map[string]any{}}},
+		Criteria: []analysis.CriterionInstance{{Key: "market_cap", Label: "Market Cap", Criterion: marketCapTestCriterion{}}},
 		Limit:    1,
 	}, []string{"BTCUSDT", "SOLUSDT"})
 	if err != nil {
@@ -236,12 +236,12 @@ func TestSearchUsesBackendLimitWithoutChangingStoreOrder(t *testing.T) {
 			{ID: 2, Symbol: "AAAUSDT"},
 		},
 	}
-	service, err := analysis.NewService(store, marketCapTestFactory{})
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, err := service.Search(context.Background(), analysis.SearchRequest{
-		Criteria: []analysis.CriterionConfig{{Key: "market_cap", Name: "market_cap", Label: "Market Cap", Parameters: map[string]any{}}},
+		Criteria: []analysis.CriterionInstance{{Key: "market_cap", Label: "Market Cap", Criterion: marketCapTestCriterion{}}},
 		Limit:    1,
 	})
 	if err != nil {
@@ -257,15 +257,15 @@ func TestSearchUsesBackendLimitWithoutChangingStoreOrder(t *testing.T) {
 
 func TestServiceRejectsInvalidSelectionBeforeReads(t *testing.T) {
 	store := &storeStub{}
-	service, _ := analysis.NewService(store, volatility.New())
+	service, _ := analysis.NewService(store)
 	for _, request := range []analysis.SearchRequest{
 		{},
-		{Criteria: []analysis.CriterionConfig{{Key: "missing", Name: "missing", Label: "Missing"}}},
-		{Criteria: []analysis.CriterionConfig{{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}}, Limit: -1},
-		{Criteria: []analysis.CriterionConfig{{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}}, Limit: 101},
-		{Criteria: []analysis.CriterionConfig{{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}}, Sort: &analysis.SearchSort{Field: "market_cap_usd", Direction: "sideways"}},
-		{Criteria: []analysis.CriterionConfig{{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}}, Sort: &analysis.SearchSort{Field: "price", Direction: "desc"}},
-		{Criteria: []analysis.CriterionConfig{{Key: "volatility", Name: "volatility", Label: "Volatility", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}}, Sort: &analysis.SearchSort{Field: "market_cap_usd", Direction: "desc"}},
+		{Criteria: []analysis.CriterionInstance{{Key: "missing", Label: "Missing"}}},
+		{Criteria: []analysis.CriterionInstance{{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}}, Limit: -1},
+		{Criteria: []analysis.CriterionInstance{{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}}, Limit: 101},
+		{Criteria: []analysis.CriterionInstance{{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}}, Sort: &analysis.SearchSort{Field: "market_cap_usd", Direction: "sideways"}},
+		{Criteria: []analysis.CriterionInstance{{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}}, Sort: &analysis.SearchSort{Field: "price", Direction: "desc"}},
+		{Criteria: []analysis.CriterionInstance{{Key: "volatility", Label: "Volatility", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}}, Sort: &analysis.SearchSort{Field: "market_cap_usd", Direction: "desc"}},
 	} {
 		_, err := service.Search(context.Background(), request)
 		if !errors.Is(err, analysis.ErrInvalidArgument) {
@@ -279,19 +279,19 @@ func TestServiceRejectsInvalidSelectionBeforeReads(t *testing.T) {
 
 func TestServiceRejectsInvalidCriterionInstanceIdentityBeforeReads(t *testing.T) {
 	store := &storeStub{}
-	service, _ := analysis.NewService(store, volatility.New())
-	validParameters := map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}
+	service, _ := analysis.NewService(store)
+	criterion := mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50}))
 	tests := []struct {
 		name     string
-		criteria []analysis.CriterionConfig
+		criteria []analysis.CriterionInstance
 	}{
-		{name: "empty key", criteria: []analysis.CriterionConfig{{Name: "volatility", Label: "Daily Volatility", Parameters: validParameters}}},
-		{name: "blank key", criteria: []analysis.CriterionConfig{{Key: " ", Name: "volatility", Label: "Daily Volatility", Parameters: validParameters}}},
-		{name: "empty label", criteria: []analysis.CriterionConfig{{Key: "daily_volatility", Name: "volatility", Parameters: validParameters}}},
-		{name: "blank label", criteria: []analysis.CriterionConfig{{Key: "daily_volatility", Name: "volatility", Label: " ", Parameters: validParameters}}},
-		{name: "duplicate key", criteria: []analysis.CriterionConfig{
-			{Key: "volatility", Name: "volatility", Label: "Daily Volatility", Parameters: validParameters},
-			{Key: "volatility", Name: "volatility", Label: "Hourly Volatility", Parameters: validParameters},
+		{name: "empty key", criteria: []analysis.CriterionInstance{{Label: "Daily Volatility", Criterion: criterion}}},
+		{name: "blank key", criteria: []analysis.CriterionInstance{{Key: " ", Label: "Daily Volatility", Criterion: criterion}}},
+		{name: "empty label", criteria: []analysis.CriterionInstance{{Key: "daily_volatility", Criterion: criterion}}},
+		{name: "blank label", criteria: []analysis.CriterionInstance{{Key: "daily_volatility", Label: " ", Criterion: criterion}}},
+		{name: "duplicate key", criteria: []analysis.CriterionInstance{
+			{Key: "volatility", Label: "Daily Volatility", Criterion: criterion},
+			{Key: "volatility", Label: "Hourly Volatility", Criterion: criterion},
 		}},
 	}
 
@@ -307,18 +307,12 @@ func TestServiceRejectsInvalidCriterionInstanceIdentityBeforeReads(t *testing.T)
 		t.Fatalf("reads = %d", store.reads)
 	}
 }
-func TestServiceRejectsDuplicateFactoryNames(t *testing.T) {
-	_, err := analysis.NewService(&storeStub{}, fakeFactory{}, fakeFactory{})
-	if !errors.Is(err, analysis.ErrInvalidArgument) {
-		t.Fatalf("err=%v", err)
-	}
-}
 func TestServiceRejectsTooManyCriteria(t *testing.T) {
 	store := &storeStub{}
-	service, _ := analysis.NewService(store, unresolvedFactory{})
-	criteria := make([]analysis.CriterionConfig, analysis.MaxCriteria+1)
+	service, _ := analysis.NewService(store)
+	criteria := make([]analysis.CriterionInstance, analysis.MaxCriteria+1)
 	for i := range criteria {
-		criteria[i] = analysis.CriterionConfig{Key: fmt.Sprint(i), Name: "unresolved", Label: "Unresolved", Parameters: map[string]any{}}
+		criteria[i] = analysis.CriterionInstance{Key: fmt.Sprint(i), Label: "Unresolved", Criterion: unresolvedCriterion{}}
 	}
 	if _, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: criteria}); !errors.Is(err, analysis.ErrInvalidArgument) {
 		t.Fatalf("err=%v", err)
@@ -326,9 +320,9 @@ func TestServiceRejectsTooManyCriteria(t *testing.T) {
 }
 func TestSearchPreparesAndLoadsSecondCriterionOnlyForSurvivors(t *testing.T) {
 	store := &storeStub{instruments: []market.Instrument{{ID: 1, Symbol: "DROP"}, {ID: 2, Symbol: "KEEP"}}, candlesByInstrument: map[int64]map[string][]market.Candle{1: {"1d": {testCandle(1)}}, 2: {"1d": {testCandle(2)}, "1h": {testCandle(1)}}}}
-	second := &trackingFactory{}
-	service, _ := analysis.NewService(store, firstFactory{}, second)
-	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{{Key: "first", Name: "first", Label: "First", Parameters: map[string]any{}}, {Key: "second", Name: "second", Label: "Second", Parameters: map[string]any{}}}})
+	second := &trackingCriterion{}
+	service, _ := analysis.NewService(store)
+	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{{Key: "first", Label: "First", Criterion: firstCriterion{}}, {Key: "second", Label: "Second", Criterion: second}}})
 	if err != nil || result.MatchedCount != 1 || second.evaluated != 1 {
 		t.Fatalf("result=%+v err=%v evaluated=%d", result, err, second.evaluated)
 	}
@@ -338,9 +332,9 @@ func TestSearchPreparesAndLoadsSecondCriterionOnlyForSurvivors(t *testing.T) {
 }
 func TestSearchSkipsLaterCriteriaWhenNoCandidatesSurvive(t *testing.T) {
 	store := &storeStub{instruments: []market.Instrument{{ID: 1, Symbol: "DROP"}}, candlesByInstrument: map[int64]map[string][]market.Candle{1: {"1d": {testCandle(1)}}}}
-	second := &trackingFactory{}
-	service, _ := analysis.NewService(store, firstFactory{}, second)
-	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{{Key: "first", Name: "first", Label: "First", Parameters: map[string]any{}}, {Key: "second", Name: "second", Label: "Second", Parameters: map[string]any{}}}})
+	second := &trackingCriterion{}
+	service, _ := analysis.NewService(store)
+	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{{Key: "first", Label: "First", Criterion: firstCriterion{}}, {Key: "second", Label: "Second", Criterion: second}}})
 	if err != nil || result.MatchedCount != 0 || second.evaluated != 0 {
 		t.Fatalf("result=%+v err=%v evaluated=%d", result, err, second.evaluated)
 	}
@@ -348,17 +342,12 @@ func TestSearchSkipsLaterCriteriaWhenNoCandidatesSurvive(t *testing.T) {
 
 func TestSearchDoesNotCountUnresolvedInstrumentsAsAnalyzed(t *testing.T) {
 	store := &storeStub{instruments: []market.Instrument{{ID: 1, Symbol: "UNKNOWN"}}}
-	service, _ := analysis.NewService(store, unresolvedFactory{})
-	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{{Key: "unresolved", Name: "unresolved", Label: "Unresolved", Parameters: map[string]any{}}}})
+	service, _ := analysis.NewService(store)
+	result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{{Key: "unresolved", Label: "Unresolved", Criterion: unresolvedCriterion{}}}})
 	if err != nil || result.AnalyzedCount != 0 || len(result.Unresolved) != 1 {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 }
-
-type firstFactory struct{}
-
-func (firstFactory) Name() string                                     { return "first" }
-func (firstFactory) Build(map[string]any) (analysis.Criterion, error) { return firstCriterion{}, nil }
 
 type firstCriterion struct{}
 
@@ -371,14 +360,7 @@ func (firstCriterion) Evaluate(_ context.Context, input analysis.Input) (analysi
 	return analysis.Evaluation{Matched: input.Instrument.ID == 2}, nil
 }
 
-type trackingFactory struct{ evaluated int }
-
-func (t *trackingFactory) Name() string { return "second" }
-func (t *trackingFactory) Build(map[string]any) (analysis.Criterion, error) {
-	return &trackingCriterion{factory: t}, nil
-}
-
-type trackingCriterion struct{ factory *trackingFactory }
+type trackingCriterion struct{ evaluated int }
 
 func (*trackingCriterion) Constrain(*analysis.Selection) {}
 func (*trackingCriterion) Name() string                  { return "second" }
@@ -386,15 +368,8 @@ func (*trackingCriterion) Requirements() []analysis.CandleRequirement {
 	return []analysis.CandleRequirement{{Unit: analysis.UnitHours, Count: 1}}
 }
 func (t *trackingCriterion) Evaluate(context.Context, analysis.Input) (analysis.Evaluation, error) {
-	t.factory.evaluated++
+	t.evaluated++
 	return analysis.Evaluation{Matched: true}, nil
-}
-
-type unresolvedFactory struct{}
-
-func (unresolvedFactory) Name() string { return "unresolved" }
-func (unresolvedFactory) Build(map[string]any) (analysis.Criterion, error) {
-	return unresolvedCriterion{}, nil
 }
 
 type unresolvedCriterion struct{}
@@ -404,13 +379,6 @@ func (unresolvedCriterion) Name() string                               { return 
 func (unresolvedCriterion) Requirements() []analysis.CandleRequirement { return nil }
 func (unresolvedCriterion) Evaluate(context.Context, analysis.Input) (analysis.Evaluation, error) {
 	return analysis.Evaluation{}, &analysis.UnresolvedError{Code: "missing", Message: "missing"}
-}
-
-type marketCapTestFactory struct{}
-
-func (marketCapTestFactory) Name() string { return "market_cap" }
-func (marketCapTestFactory) Build(map[string]any) (analysis.Criterion, error) {
-	return marketCapTestCriterion{}, nil
 }
 
 type marketCapTestCriterion struct{}
@@ -424,24 +392,12 @@ func (marketCapTestCriterion) Evaluate(_ context.Context, input analysis.Input) 
 	return analysis.Evaluation{Matched: true, Metrics: map[string]float64{"market_cap_usd": float64(input.Instrument.ID)}}, nil
 }
 
-type fakeFactory struct{}
-
-func (fakeFactory) Name() string                                     { return "fake" }
-func (fakeFactory) Build(map[string]any) (analysis.Criterion, error) { return fakeCriterion{}, nil }
-
 type fakeCriterion struct{}
 
 func (fakeCriterion) Constrain(*analysis.Selection) {}
 func (fakeCriterion) Name() string                  { return "fake" }
 func (fakeCriterion) Requirements() []analysis.CandleRequirement {
 	return []analysis.CandleRequirement{{Unit: analysis.UnitDays, Count: 1}, {Unit: analysis.UnitHours, Count: 1}}
-}
-
-type hourlyMatchFactory struct{}
-
-func (hourlyMatchFactory) Name() string { return "hourly-match" }
-func (hourlyMatchFactory) Build(map[string]any) (analysis.Criterion, error) {
-	return hourlyMatchCriterion{}, nil
 }
 
 type hourlyMatchCriterion struct{}
@@ -543,4 +499,12 @@ func (s *storeStub) ListLatestCandles(_ context.Context, instrumentIDs []int64, 
 }
 func testCandle(r float64) market.Candle {
 	return market.Candle{OpenTime: time.Now(), Open: 100, High: 100 + r, Low: 100}
+}
+
+// mustBuild unwraps the result of a criterion constructor.
+func mustBuild(criterion analysis.Criterion, err error) analysis.Criterion {
+	if err != nil {
+		panic(err)
+	}
+	return criterion
 }

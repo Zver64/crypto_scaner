@@ -29,7 +29,7 @@ func (api *api) StartCandleHistoryLoad(ctx context.Context, request StartCandleH
 	case errors.Is(err, market.ErrInstrumentNotFound):
 		return StartCandleHistoryLoad404JSONResponse{symbolNotFound(ctx).symbolNotFound()}, nil
 	case errors.Is(err, marketsync.ErrHistoryLoadRunning):
-		body := newAPIError(ctx, http.StatusConflict, "history_load_running", "Another history load is running", nil).body
+		body := newAPIError(ctx, http.StatusConflict, APIErrorCodeHistoryLoadRunning, "Another history load is running", nil).body
 		return StartCandleHistoryLoad409JSONResponse{HistoryLoadRunningJSONResponse(body)}, nil
 	default:
 		return StartCandleHistoryLoad500JSONResponse{api.internalError(ctx, "start_candle_history_load", err)}, nil

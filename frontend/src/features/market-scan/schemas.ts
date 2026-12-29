@@ -1,7 +1,7 @@
 import { z } from "zod";
 
+import type { AnalysisUnit } from "@/api/generated/models";
 import { applicationConfig } from "@/config";
-import type { AnalysisUnit } from "@/features/analysis/criteria";
 import { percentileSchema, periodSchema } from "@/features/analysis/schemas";
 import { marketScanCriteriaConstraints } from "@/features/market-scan/criteria";
 import { numberInputSchema } from "@/utils/number-input-schema";

@@ -79,7 +79,7 @@ func (c *cli) resolveCoins(command *cobra.Command, client *apiclient.ClientWithR
 		universe := apiclient.MarketUniverseCoinmPerpetual
 		instruments, err := client.ListInstrumentsWithResponse(command.Context(), &apiclient.ListInstrumentsParams{Universe: &universe})
 		if err == nil {
-			err = c.check(instruments, instruments.JSON200 != nil)
+			err = c.check(instruments, instruments.JSON200 != nil, instruments.JSON400)
 		}
 		if err != nil {
 			return nil, "", err

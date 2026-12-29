@@ -73,12 +73,12 @@ func newLiveCandleHandler(authenticator Authenticator, service chart.LiveCandles
 func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
 	token, ok := liveCandleToken(request)
 	if !ok {
-		writeAPIError(response, http.StatusUnauthorized, "unauthenticated", authenticationRequiredMessage, nil)
+		writeAPIError(response, http.StatusUnauthorized, APIErrorCodeUnauthenticated, authenticationRequiredMessage, nil)
 		return
 	}
 	user, err := handler.authenticate(request.Context(), token)
 	if errors.Is(err, errSessionRequired) {
-		writeAPIError(response, http.StatusForbidden, "session_required", "Live candles need a Mini App session, not an API token", nil)
+		writeAPIError(response, http.StatusForbidden, APIErrorCodeSessionRequired, "Live candles need a Mini App session, not an API token", nil)
 		return
 	}
 	if err != nil {
@@ -89,10 +89,10 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 	// failed handshake instead of an open socket that closes at once.
 	switch handler.reserve(user.ID) {
 	case reservedUserLimit:
-		writeAPIError(response, http.StatusTooManyRequests, "rate_limited", "Live connection limit exceeded", nil)
+		writeAPIError(response, http.StatusTooManyRequests, APIErrorCodeRateLimited, "Live connection limit exceeded", nil)
 		return
 	case reservedServerLimit:
-		writeAPIError(response, http.StatusServiceUnavailable, "unavailable", "Live connection limit reached", nil)
+		writeAPIError(response, http.StatusServiceUnavailable, APIErrorCodeUnavailable, "Live connection limit reached", nil)
 		return
 	}
 	defer handler.release(user.ID)
@@ -124,7 +124,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 	limiter := rate.NewLimiter(rate.Limit(10), 20)
 	for {
 		if !limiter.Allow() {
-			client.writeError("rate_limited", "Too many WebSocket messages")
+			client.writeError(LiveCandleServerMessageCodeRateLimited, "Too many WebSocket messages")
 			return
 		}
 		message, err := readLiveClientMessage(connection)
@@ -132,7 +132,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 			return
 		}
 		if message.Symbol == nil || message.Interval == nil || strings.TrimSpace(*message.Symbol) == "" || len(*message.Symbol) > maxSymbolLength || !market.CandleInterval(*message.Interval).Valid() {
-			client.enqueueError("invalid_argument", "A valid symbol and interval are required")
+			client.enqueueError(LiveCandleServerMessageCodeInvalidArgument, "A valid symbol and interval are required")
 			continue
 		}
 		key := kline.Key{Symbol: market.NormalizeSymbol(*message.Symbol), Interval: market.CandleInterval(*message.Interval)}
@@ -143,7 +143,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 				limit = *message.Limit
 			}
 			if limit < 1 || limit > chart.MaxRange {
-				client.enqueueKeyError(key, "invalid_argument", "Invalid chart range")
+				client.enqueueKeyError(key, LiveCandleServerMessageCodeInvalidArgument, "Invalid chart range")
 				continue
 			}
 			var configs []indicator.Selection
@@ -153,18 +153,18 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 				}
 			}
 			if handler.charts.Validate(configs) != nil {
-				client.enqueueKeyError(key, "invalid_argument", "Invalid indicator selection")
+				client.enqueueKeyError(key, LiveCandleServerMessageCodeInvalidArgument, "Invalid indicator selection")
 				continue
 			}
 			err := charts.Subscribe(request.Context(), key, limit, configs)
 			switch {
 			case errors.Is(err, marketlive.ErrInactiveSymbol):
-				client.enqueueKeyError(key, "symbol_not_found", "Symbol is unknown or inactive")
+				client.enqueueKeyError(key, LiveCandleServerMessageCodeSymbolNotFound, "Symbol is unknown or inactive")
 			case errors.Is(err, marketlive.ErrTooManyClientSubscriptions):
-				client.enqueueKeyError(key, "subscription_limit", "Subscription limit exceeded")
+				client.enqueueKeyError(key, LiveCandleServerMessageCodeSubscriptionLimit, "Subscription limit exceeded")
 			case err != nil:
 				handler.logger.ErrorContext(request.Context(), "live candle subscription failed", "module", "httpapi", "operation", "subscribe", "error", err)
-				client.enqueueKeyError(key, "unavailable", "Live candles are temporarily unavailable")
+				client.enqueueKeyError(key, LiveCandleServerMessageCodeUnavailable, "Live candles are temporarily unavailable")
 			}
 		case Unsubscribe:
 			charts.Unsubscribe(key)
@@ -174,7 +174,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 				return
 			}
 		default:
-			client.enqueueError("invalid_message", "Unsupported WebSocket message")
+			client.enqueueError(LiveCandleServerMessageCodeInvalidMessage, "Unsupported WebSocket message")
 		}
 	}
 }
@@ -225,7 +225,7 @@ func (handler *liveCandleHandler) watchSession(ctx context.Context, client *live
 			}
 			switch {
 			case errors.Is(err, auth.ErrUnauthenticated), errors.Is(err, errSessionRequired):
-				client.writeError("unauthenticated", sessionInvalidMessage)
+				client.writeError(LiveCandleServerMessageCodeUnauthenticated, sessionInvalidMessage)
 				client.Close()
 				return
 			case err != nil:
@@ -320,24 +320,21 @@ func (client *liveSocketClient) Close() {
 		_ = client.connection.Close()
 	})
 }
-func (client *liveSocketClient) enqueueError(code, message string) {
-	c := LiveCandleServerMessageCode(code)
-	client.enqueueWire(LiveCandleServerMessage{Type: Error, Code: &c, Message: &message})
+func (client *liveSocketClient) enqueueError(code LiveCandleServerMessageCode, message string) {
+	client.enqueueWire(LiveCandleServerMessage{Type: Error, Code: &code, Message: &message})
 }
-func (client *liveSocketClient) enqueueKeyError(key kline.Key, code, message string) {
+func (client *liveSocketClient) enqueueKeyError(key kline.Key, code LiveCandleServerMessageCode, message string) {
 	client.enqueueWire(keyErrorMessage(key, code, message))
 }
-func keyErrorMessage(key kline.Key, code, message string) LiveCandleServerMessage {
-	c := LiveCandleServerMessageCode(code)
+func keyErrorMessage(key kline.Key, code LiveCandleServerMessageCode, message string) LiveCandleServerMessage {
 	symbol, interval := key.Symbol, CandleInterval(key.Interval)
-	return LiveCandleServerMessage{Type: Error, Code: &c, Message: &message, Symbol: &symbol, Interval: &interval}
+	return LiveCandleServerMessage{Type: Error, Code: &code, Message: &message, Symbol: &symbol, Interval: &interval}
 }
-func (client *liveSocketClient) writeError(code, message string) {
+func (client *liveSocketClient) writeError(code LiveCandleServerMessageCode, message string) {
 	client.writeMu.Lock()
 	defer client.writeMu.Unlock()
-	c := LiveCandleServerMessageCode(code)
 	_ = client.connection.SetWriteDeadline(time.Now().Add(clientWriteTimeout))
-	_ = client.connection.WriteJSON(LiveCandleServerMessage{Type: Error, Code: &c, Message: &message})
+	_ = client.connection.WriteJSON(LiveCandleServerMessage{Type: Error, Code: &code, Message: &message})
 	_ = client.connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, message), time.Now().Add(clientWriteTimeout))
 }
 func (client *liveSocketClient) writeLoop() {

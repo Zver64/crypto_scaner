@@ -1,13 +1,11 @@
+import type { VolatilityParameters } from "@/api/generated/models";
 import { applicationConfig } from "@/config";
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
 
-export type AnalysisUnit = "days" | "hours";
-
-export interface AnalysisCriteria {
-	percentile: number;
-	period: number;
-	unit: AnalysisUnit;
-}
+export type AnalysisCriteria = Pick<
+	VolatilityParameters,
+	"percentile" | "period" | "unit"
+>;
 
 const { days, hours } = applicationConfig.volatility;
 

@@ -44,18 +44,13 @@ type CandleRequirement struct {
 	Count int
 }
 
-// CriterionConfig selects and configures a criterion for the application service.
-type CriterionConfig struct {
-	Key        string
-	Name       string
-	Label      string
-	Parameters map[string]any
-}
-
-// Factory builds a request-scoped, typed criterion.
-type Factory interface {
-	Name() string
-	Build(map[string]any) (Criterion, error)
+// CriterionInstance is a criterion of one request. Key, unique in the request,
+// and Label identify its evaluations, since a request may repeat a criterion
+// with other parameters.
+type CriterionInstance struct {
+	Criterion
+	Key   string
+	Label string
 }
 
 // Criterion evaluates one typed rule against its required candle data.
@@ -67,6 +62,7 @@ type Criterion interface {
 	Constrain(*Selection)
 	Evaluate(context.Context, Input) (Evaluation, error)
 }
+
 type Input struct {
 	Instrument market.Instrument
 	Candles    map[Unit][]market.Candle

@@ -15,14 +15,14 @@ import (
 func TestSearchUsesPersistedSelectionBeforeLimitWithoutProviderPreparation(t *testing.T) {
 	cap := 100.0
 	store := &selectionStore{items: []market.Instrument{{ID: 2, Symbol: "BTCUSDT", BaseAsset: "BTC", MarketCapUSD: &cap}}, candles: map[int64][]market.Candle{2: {testCandle(8)}}}
-	service, err := analysis.NewService(store, volatility.New(), marketcapcriterion.New())
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	result, err := service.Search(context.Background(), analysis.SearchRequest{
-		Criteria: []analysis.CriterionConfig{
-			{Key: "cap", Name: "market_cap", Label: "Market Cap", Parameters: map[string]any{"min_market_cap_usd": float64(100)}},
-			{Key: "daily", Name: "volatility", Label: "Daily", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(1)}},
+		Criteria: []analysis.CriterionInstance{
+			{Key: "cap", Label: "Market Cap", Criterion: mustBuild(marketcapcriterion.New(100))},
+			{Key: "daily", Label: "Daily", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 1}))},
 		},
 		Limit: 1, Sort: &analysis.SearchSort{Field: "market_cap_usd", Direction: "desc"},
 	})
@@ -45,11 +45,11 @@ func TestSearchBatchLoadsCandlesForAllCandidates(t *testing.T) {
 		items:   []market.Instrument{{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}, {ID: 3, Symbol: "SOLUSDT"}},
 		candles: map[int64][]market.Candle{1: {testCandle(8)}, 2: {testCandle(8)}},
 	}
-	service, err := analysis.NewService(store, volatility.New())
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = service.SearchSymbols(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionConfig{{Key: "daily", Name: "volatility", Label: "Daily", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}}}, []string{"BTCUSDT", "ETHUSDT", "SOLUSDT"})
+	_, err = service.SearchSymbols(context.Background(), analysis.SearchRequest{Criteria: []analysis.CriterionInstance{{Key: "daily", Label: "Daily", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}}}, []string{"BTCUSDT", "ETHUSDT", "SOLUSDT"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,13 +63,13 @@ func TestRepeatedMarketCapConstraintsUseMaximumBeforeAscendingLimit(t *testing.T
 		t.Run(fmt.Sprintf("%v_then_%v", minimums[0], minimums[1]), func(t *testing.T) {
 			cap := 500.0
 			store := &selectionStore{items: []market.Instrument{{ID: 1, Symbol: "BTCUSDT", MarketCapUSD: &cap}}}
-			service, err := analysis.NewService(store, marketcapcriterion.New())
+			service, err := analysis.NewService(store)
 			if err != nil {
 				t.Fatal(err)
 			}
-			criteria := []analysis.CriterionConfig{
-				{Key: "cap_one", Name: "market_cap", Label: "Cap one", Parameters: map[string]any{"min_market_cap_usd": minimums[0]}},
-				{Key: "cap_two", Name: "market_cap", Label: "Cap two", Parameters: map[string]any{"min_market_cap_usd": minimums[1]}},
+			criteria := []analysis.CriterionInstance{
+				{Key: "cap_one", Label: "Cap one", Criterion: mustBuild(marketcapcriterion.New(minimums[0]))},
+				{Key: "cap_two", Label: "Cap two", Criterion: mustBuild(marketcapcriterion.New(minimums[1]))},
 			}
 			result, err := service.Search(context.Background(), analysis.SearchRequest{Criteria: criteria, Limit: 1, Sort: &analysis.SearchSort{Field: "market_cap_usd", Direction: "asc"}})
 			if err != nil || result.MatchedCount != 1 {
@@ -85,20 +85,20 @@ func TestRepeatedMarketCapConstraintsUseMaximumBeforeAscendingLimit(t *testing.T
 func TestDirectStablecoinAnalysisDoesNotApplyMarketSearchDefault(t *testing.T) {
 	cap := 100.0
 	store := &selectionStore{items: []market.Instrument{{ID: 1, Symbol: "USDCUSDT", BaseAsset: "USDC", MarketCapUSD: &cap}}}
-	service, err := analysis.NewService(store, marketcapcriterion.New())
+	service, err := analysis.NewService(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "USDCUSDT", Criteria: []analysis.CriterionConfig{{Key: "cap", Name: "market_cap", Label: "Cap", Parameters: map[string]any{"min_market_cap_usd": float64(0)}}}})
+	result, err := service.AnalyzeSymbol(context.Background(), analysis.SymbolRequest{Symbol: "USDCUSDT", Criteria: []analysis.CriterionInstance{{Key: "cap", Label: "Cap", Criterion: mustBuild(marketcapcriterion.New(0))}}})
 	if err != nil || !result.Matched || len(store.selection.Constraints) != 0 || store.selection.Symbol != "USDCUSDT" {
 		t.Fatalf("result=%+v selection=%+v error=%v", result, store.selection, err)
 	}
 }
 
 func TestSearchRejectsMarketCapSortWithoutPersistedMarketCapConstraint(t *testing.T) {
-	service, _ := analysis.NewService(&selectionStore{}, volatility.New())
+	service, _ := analysis.NewService(&selectionStore{})
 	_, err := service.Search(context.Background(), analysis.SearchRequest{
-		Criteria: []analysis.CriterionConfig{{Key: "daily", Name: "volatility", Label: "Daily", Parameters: map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)}}},
+		Criteria: []analysis.CriterionInstance{{Key: "daily", Label: "Daily", Criterion: mustBuild(volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: 50, MinimumRangePercent: 0}))}},
 		Sort:     &analysis.SearchSort{Field: "market_cap_usd", Direction: "desc"},
 	})
 	if err != analysis.ErrInvalidArgument {

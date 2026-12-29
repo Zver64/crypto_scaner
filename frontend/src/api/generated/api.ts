@@ -702,8 +702,13 @@ export type finishTelegramLoginResponse302 = {
   status: 302
 }
 
+export type finishTelegramLoginResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 ;
-export type finishTelegramLoginResponseError = (finishTelegramLoginResponse302) & {
+export type finishTelegramLoginResponseError = (finishTelegramLoginResponse302 | finishTelegramLoginResponse400) & {
   headers: Headers;
 };
 
@@ -755,7 +760,7 @@ export const getFinishTelegramLoginQueryKey = (params?: FinishTelegramLoginParam
     }
 
 
-export const getFinishTelegramLoginQueryOptions = <TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getFinishTelegramLoginQueryOptions = <TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -774,10 +779,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type FinishTelegramLoginQueryResult = NonNullable<Awaited<ReturnType<typeof finishTelegramLogin>>>
-export type FinishTelegramLoginQueryError = ErrorType<void>
+export type FinishTelegramLoginQueryError = ErrorType<void | BadRequestResponse>
 
 
-export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params: undefined |  FinishTelegramLoginParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof finishTelegramLogin>>,
@@ -787,7 +792,7 @@ export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishT
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof finishTelegramLogin>>,
@@ -797,7 +802,7 @@ export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishT
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -805,7 +810,7 @@ export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishT
  * @summary Finish a browser sign-in with Telegram
  */
 
-export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void>>(
+export function useFinishTelegramLogin<TData = Awaited<ReturnType<typeof finishTelegramLogin>>, TError = ErrorType<void | BadRequestResponse>>(
  params?: FinishTelegramLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof finishTelegramLogin>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1017,11 +1022,6 @@ export type analyzeMarketResponse403 = {
   status: 403
 }
 
-export type analyzeMarketResponse422 = {
-  data: UnprocessableAnalysisResponse
-  status: 422
-}
-
 export type analyzeMarketResponse500 = {
   data: InternalErrorResponse
   status: 500
@@ -1035,7 +1035,7 @@ export type analyzeMarketResponse503 = {
 export type analyzeMarketResponseSuccess = (analyzeMarketResponse200) & {
   headers: Headers;
 };
-export type analyzeMarketResponseError = (analyzeMarketResponse400 | analyzeMarketResponse401 | analyzeMarketResponse403 | analyzeMarketResponse422 | analyzeMarketResponse500 | analyzeMarketResponse503) & {
+export type analyzeMarketResponseError = (analyzeMarketResponse400 | analyzeMarketResponse401 | analyzeMarketResponse403 | analyzeMarketResponse500 | analyzeMarketResponse503) & {
   headers: Headers;
 };
 
@@ -1086,7 +1086,7 @@ export const getAnalyzeMarketQueryKey = (marketAnalysisRequest?: MarketAnalysisR
     }
 
 
-export const getAnalyzeMarketQueryOptions = <TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getAnalyzeMarketQueryOptions = <TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1105,10 +1105,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type AnalyzeMarketQueryResult = NonNullable<Awaited<ReturnType<typeof analyzeMarket>>>
-export type AnalyzeMarketQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>
+export type AnalyzeMarketQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>
 
 
-export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
+export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof analyzeMarket>>,
@@ -1118,7 +1118,7 @@ export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
+export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof analyzeMarket>>,
@@ -1128,7 +1128,7 @@ export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
+export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1136,7 +1136,7 @@ export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket
  * @summary Analyze the instruments of a universe
  */
 
-export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | UnprocessableAnalysisResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
+export function useAnalyzeMarket<TData = Awaited<ReturnType<typeof analyzeMarket>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse | AnalysisUnavailableResponse>>(
  marketAnalysisRequest: MarketAnalysisRequest, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof analyzeMarket>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1478,6 +1478,11 @@ export type listChartIndicatorsResponse200 = {
   status: 200
 }
 
+export type listChartIndicatorsResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type listChartIndicatorsResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -1496,7 +1501,7 @@ export type listChartIndicatorsResponse500 = {
 export type listChartIndicatorsResponseSuccess = (listChartIndicatorsResponse200) & {
   headers: Headers;
 };
-export type listChartIndicatorsResponseError = (listChartIndicatorsResponse401 | listChartIndicatorsResponse403 | listChartIndicatorsResponse500) & {
+export type listChartIndicatorsResponseError = (listChartIndicatorsResponse400 | listChartIndicatorsResponse401 | listChartIndicatorsResponse403 | listChartIndicatorsResponse500) & {
   headers: Headers;
 };
 
@@ -1543,7 +1548,7 @@ export const getListChartIndicatorsQueryKey = (params?: ListChartIndicatorsParam
     }
 
 
-export const getListChartIndicatorsQueryOptions = <TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListChartIndicatorsQueryOptions = <TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1562,10 +1567,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListChartIndicatorsQueryResult = NonNullable<Awaited<ReturnType<typeof listChartIndicators>>>
-export type ListChartIndicatorsQueryError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
+export type ListChartIndicatorsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
-export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listChartIndicators>>,
@@ -1575,7 +1580,7 @@ export function useListChartIndicators<TData = Awaited<ReturnType<typeof listCha
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listChartIndicators>>,
@@ -1585,7 +1590,7 @@ export function useListChartIndicators<TData = Awaited<ReturnType<typeof listCha
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1593,7 +1598,7 @@ export function useListChartIndicators<TData = Awaited<ReturnType<typeof listCha
  * @summary List the indicators charts of an interval request
  */
 
-export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListChartIndicators<TData = Awaited<ReturnType<typeof listChartIndicators>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: ListChartIndicatorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartIndicators>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1616,6 +1621,11 @@ export type listInstrumentsResponse200 = {
   status: 200
 }
 
+export type listInstrumentsResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type listInstrumentsResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -1634,7 +1644,7 @@ export type listInstrumentsResponse500 = {
 export type listInstrumentsResponseSuccess = (listInstrumentsResponse200) & {
   headers: Headers;
 };
-export type listInstrumentsResponseError = (listInstrumentsResponse401 | listInstrumentsResponse403 | listInstrumentsResponse500) & {
+export type listInstrumentsResponseError = (listInstrumentsResponse400 | listInstrumentsResponse401 | listInstrumentsResponse403 | listInstrumentsResponse500) & {
   headers: Headers;
 };
 
@@ -1678,7 +1688,7 @@ export const getListInstrumentsQueryKey = (params?: ListInstrumentsParams,) => {
     }
 
 
-export const getListInstrumentsQueryOptions = <TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListInstrumentsQueryOptions = <TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1697,10 +1707,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListInstrumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listInstruments>>>
-export type ListInstrumentsQueryError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
+export type ListInstrumentsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
-export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params: undefined |  ListInstrumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInstruments>>,
@@ -1710,7 +1720,7 @@ export function useListInstruments<TData = Awaited<ReturnType<typeof listInstrum
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listInstruments>>,
@@ -1720,7 +1730,7 @@ export function useListInstruments<TData = Awaited<ReturnType<typeof listInstrum
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -1728,7 +1738,7 @@ export function useListInstruments<TData = Awaited<ReturnType<typeof listInstrum
  * @summary List the active instruments
  */
 
-export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListInstruments<TData = Awaited<ReturnType<typeof listInstruments>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  params?: ListInstrumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInstruments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -1873,6 +1883,11 @@ export type addFavoriteResponse200 = {
   status: 200
 }
 
+export type addFavoriteResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type addFavoriteResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -1896,7 +1911,7 @@ export type addFavoriteResponse500 = {
 export type addFavoriteResponseSuccess = (addFavoriteResponse200) & {
   headers: Headers;
 };
-export type addFavoriteResponseError = (addFavoriteResponse401 | addFavoriteResponse403 | addFavoriteResponse404 | addFavoriteResponse500) & {
+export type addFavoriteResponseError = (addFavoriteResponse400 | addFavoriteResponse401 | addFavoriteResponse403 | addFavoriteResponse404 | addFavoriteResponse500) & {
   headers: Headers;
 };
 
@@ -1925,7 +1940,7 @@ export const addFavorite = async (symbol: string, options?: Parameters<typeof ap
 
 export const getAddFavoriteMutationKey = () => ['addFavorite'] as const;
 
-export const getAddFavoriteMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>,
+export const getAddFavoriteMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFavorite>>, TError,AddFavoriteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof addFavorite>>, TError,AddFavoriteMutationVariables, TContext> => {
 
@@ -1954,10 +1969,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type AddFavoriteMutationResult = NonNullable<Awaited<ReturnType<typeof addFavorite>>>
 
-    export type AddFavoriteMutationError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>
+    export type AddFavoriteMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>
     export type AddFavoriteMutationVariables = {symbol: string}
 
-    export const useAddFavorite = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>,
+    export const useAddFavorite = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFavorite>>, TError,AddFavoriteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof addFavorite>>,
@@ -1971,6 +1986,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export type removeFavoriteResponse204 = {
   data: void
   status: 204
+}
+
+export type removeFavoriteResponse400 = {
+  data: BadRequestResponse
+  status: 400
 }
 
 export type removeFavoriteResponse401 = {
@@ -2001,7 +2021,7 @@ export type removeFavoriteResponse500 = {
 export type removeFavoriteResponseSuccess = (removeFavoriteResponse204) & {
   headers: Headers;
 };
-export type removeFavoriteResponseError = (removeFavoriteResponse401 | removeFavoriteResponse403 | removeFavoriteResponse404 | removeFavoriteResponse409 | removeFavoriteResponse500) & {
+export type removeFavoriteResponseError = (removeFavoriteResponse400 | removeFavoriteResponse401 | removeFavoriteResponse403 | removeFavoriteResponse404 | removeFavoriteResponse409 | removeFavoriteResponse500) & {
   headers: Headers;
 };
 
@@ -2039,7 +2059,7 @@ export const removeFavorite = async (symbol: string,
 
 export const getRemoveFavoriteMutationKey = () => ['removeFavorite'] as const;
 
-export const getRemoveFavoriteMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>,
+export const getRemoveFavoriteMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFavorite>>, TError,RemoveFavoriteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof removeFavorite>>, TError,RemoveFavoriteMutationVariables, TContext> => {
 
@@ -2068,10 +2088,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type RemoveFavoriteMutationResult = NonNullable<Awaited<ReturnType<typeof removeFavorite>>>
 
-    export type RemoveFavoriteMutationError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>
+    export type RemoveFavoriteMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>
     export type RemoveFavoriteMutationVariables = {symbol: string;params?: RemoveFavoriteParams}
 
-    export const useRemoveFavorite = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>,
+    export const useRemoveFavorite = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | FavoriteNotFoundResponse | FavoriteConflictResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFavorite>>, TError,RemoveFavoriteMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof removeFavorite>>,
@@ -2085,6 +2105,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 export type listPriceAlertsResponse200 = {
   data: PriceAlertsResponse
   status: 200
+}
+
+export type listPriceAlertsResponse400 = {
+  data: BadRequestResponse
+  status: 400
 }
 
 export type listPriceAlertsResponse401 = {
@@ -2105,7 +2130,7 @@ export type listPriceAlertsResponse500 = {
 export type listPriceAlertsResponseSuccess = (listPriceAlertsResponse200) & {
   headers: Headers;
 };
-export type listPriceAlertsResponseError = (listPriceAlertsResponse401 | listPriceAlertsResponse403 | listPriceAlertsResponse500) & {
+export type listPriceAlertsResponseError = (listPriceAlertsResponse400 | listPriceAlertsResponse401 | listPriceAlertsResponse403 | listPriceAlertsResponse500) & {
   headers: Headers;
 };
 
@@ -2139,7 +2164,7 @@ export const getListPriceAlertsQueryKey = (symbol: string,) => {
     }
 
 
-export const getListPriceAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListPriceAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2158,10 +2183,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListPriceAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listPriceAlerts>>>
-export type ListPriceAlertsQueryError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
+export type ListPriceAlertsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
 
 
-export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPriceAlerts>>,
@@ -2171,7 +2196,7 @@ export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAl
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPriceAlerts>>,
@@ -2181,12 +2206,12 @@ export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAl
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
-export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+export function useListPriceAlerts<TData = Awaited<ReturnType<typeof listPriceAlerts>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
  symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPriceAlerts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -2459,6 +2484,11 @@ export type deletePriceAlertResponse204 = {
   status: 204
 }
 
+export type deletePriceAlertResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type deletePriceAlertResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -2482,7 +2512,7 @@ export type deletePriceAlertResponse500 = {
 export type deletePriceAlertResponseSuccess = (deletePriceAlertResponse204) & {
   headers: Headers;
 };
-export type deletePriceAlertResponseError = (deletePriceAlertResponse401 | deletePriceAlertResponse403 | deletePriceAlertResponse404 | deletePriceAlertResponse500) & {
+export type deletePriceAlertResponseError = (deletePriceAlertResponse400 | deletePriceAlertResponse401 | deletePriceAlertResponse403 | deletePriceAlertResponse404 | deletePriceAlertResponse500) & {
   headers: Headers;
 };
 
@@ -2511,7 +2541,7 @@ export const deletePriceAlert = async (alertId: number, options?: Parameters<typ
 
 export const getDeletePriceAlertMutationKey = () => ['deletePriceAlert'] as const;
 
-export const getDeletePriceAlertMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | AlertNotFoundResponse | InternalErrorResponse>,
+export const getDeletePriceAlertMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | AlertNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePriceAlert>>, TError,DeletePriceAlertMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deletePriceAlert>>, TError,DeletePriceAlertMutationVariables, TContext> => {
 
@@ -2540,10 +2570,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeletePriceAlertMutationResult = NonNullable<Awaited<ReturnType<typeof deletePriceAlert>>>
 
-    export type DeletePriceAlertMutationError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | AlertNotFoundResponse | InternalErrorResponse>
+    export type DeletePriceAlertMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | AlertNotFoundResponse | InternalErrorResponse>
     export type DeletePriceAlertMutationVariables = {alertId: number}
 
-    export const useDeletePriceAlert = <TError = ErrorType<UnauthenticatedResponse | AccessDeniedResponse | AlertNotFoundResponse | InternalErrorResponse>,
+    export const useDeletePriceAlert = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | AlertNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePriceAlert>>, TError,DeletePriceAlertMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deletePriceAlert>>,
@@ -3331,6 +3361,11 @@ export type deleteScannerIndicatorResponse204 = {
   status: 204
 }
 
+export type deleteScannerIndicatorResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type deleteScannerIndicatorResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -3354,7 +3389,7 @@ export type deleteScannerIndicatorResponse500 = {
 export type deleteScannerIndicatorResponseSuccess = (deleteScannerIndicatorResponse204) & {
   headers: Headers;
 };
-export type deleteScannerIndicatorResponseError = (deleteScannerIndicatorResponse401 | deleteScannerIndicatorResponse403 | deleteScannerIndicatorResponse404 | deleteScannerIndicatorResponse500) & {
+export type deleteScannerIndicatorResponseError = (deleteScannerIndicatorResponse400 | deleteScannerIndicatorResponse401 | deleteScannerIndicatorResponse403 | deleteScannerIndicatorResponse404 | deleteScannerIndicatorResponse500) & {
   headers: Headers;
 };
 
@@ -3386,7 +3421,7 @@ export const deleteScannerIndicator = async (indicatorId: number, options?: Para
 
 export const getDeleteScannerIndicatorMutationKey = () => ['deleteScannerIndicator'] as const;
 
-export const getDeleteScannerIndicatorMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>,
+export const getDeleteScannerIndicatorMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScannerIndicator>>, TError,DeleteScannerIndicatorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteScannerIndicator>>, TError,DeleteScannerIndicatorMutationVariables, TContext> => {
 
@@ -3415,13 +3450,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteScannerIndicatorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteScannerIndicator>>>
 
-    export type DeleteScannerIndicatorMutationError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>
+    export type DeleteScannerIndicatorMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>
     export type DeleteScannerIndicatorMutationVariables = {indicatorId: number}
 
     /**
  * @summary Remove a scanner indicator
  */
-export const useDeleteScannerIndicator = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>,
+export const useDeleteScannerIndicator = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | ScannerIndicatorNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteScannerIndicator>>, TError,DeleteScannerIndicatorMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteScannerIndicator>>,
@@ -3566,6 +3601,11 @@ export type updateUserResponse204 = {
   status: 204
 }
 
+export type updateUserResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type updateUserResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -3594,7 +3634,7 @@ export type updateUserResponse500 = {
 export type updateUserResponseSuccess = (updateUserResponse204) & {
   headers: Headers;
 };
-export type updateUserResponseError = (updateUserResponse401 | updateUserResponse403 | updateUserResponse404 | updateUserResponse409 | updateUserResponse500) & {
+export type updateUserResponseError = (updateUserResponse400 | updateUserResponse401 | updateUserResponse403 | updateUserResponse404 | updateUserResponse409 | updateUserResponse500) & {
   headers: Headers;
 };
 
@@ -3642,7 +3682,7 @@ return apiFetch<updateUserResponseSuccess>(getUpdateUserUrl(telegramId),
 
 export const getUpdateUserMutationKey = () => ['updateUser'] as const;
 
-export const getUpdateUserMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
+export const getUpdateUserMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext> => {
 
@@ -3671,13 +3711,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>
     export type UpdateUserMutationBody = UserUpdate
-    export type UpdateUserMutationError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>
+    export type UpdateUserMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>
     export type UpdateUserMutationVariables = {telegramId: number;data: UserUpdate}
 
     /**
  * @summary Choose whether a user receives strategy alerts
  */
-export const useUpdateUser = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
+export const useUpdateUser = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateUser>>, TError,UpdateUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateUser>>,
@@ -3691,6 +3731,11 @@ export const useUpdateUser = <TError = ErrorType<UnauthenticatedResponse | Admin
 export type deleteUserResponse204 = {
   data: void
   status: 204
+}
+
+export type deleteUserResponse400 = {
+  data: BadRequestResponse
+  status: 400
 }
 
 export type deleteUserResponse401 = {
@@ -3721,7 +3766,7 @@ export type deleteUserResponse500 = {
 export type deleteUserResponseSuccess = (deleteUserResponse204) & {
   headers: Headers;
 };
-export type deleteUserResponseError = (deleteUserResponse401 | deleteUserResponse403 | deleteUserResponse404 | deleteUserResponse409 | deleteUserResponse500) & {
+export type deleteUserResponseError = (deleteUserResponse400 | deleteUserResponse401 | deleteUserResponse403 | deleteUserResponse404 | deleteUserResponse409 | deleteUserResponse500) & {
   headers: Headers;
 };
 
@@ -3754,7 +3799,7 @@ export const deleteUser = async (telegramId: number, options?: Parameters<typeof
 
 export const getDeleteUserMutationKey = () => ['deleteUser'] as const;
 
-export const getDeleteUserMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
+export const getDeleteUserMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,DeleteUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,DeleteUserMutationVariables, TContext> => {
 
@@ -3783,13 +3828,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteUserMutationResult = NonNullable<Awaited<ReturnType<typeof deleteUser>>>
 
-    export type DeleteUserMutationError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>
+    export type DeleteUserMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>
     export type DeleteUserMutationVariables = {telegramId: number}
 
     /**
  * @summary Delete an application user
  */
-export const useDeleteUser = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
+export const useDeleteUser = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | UserNotFoundResponse | AdministratorProtectedResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteUser>>, TError,DeleteUserMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteUser>>,
@@ -4338,6 +4383,11 @@ export type getStrategyResponse200 = {
   status: 200
 }
 
+export type getStrategyResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type getStrategyResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -4361,7 +4411,7 @@ export type getStrategyResponse500 = {
 export type getStrategyResponseSuccess = (getStrategyResponse200) & {
   headers: Headers;
 };
-export type getStrategyResponseError = (getStrategyResponse401 | getStrategyResponse403 | getStrategyResponse404 | getStrategyResponse500) & {
+export type getStrategyResponseError = (getStrategyResponse400 | getStrategyResponse401 | getStrategyResponse403 | getStrategyResponse404 | getStrategyResponse500) & {
   headers: Headers;
 };
 
@@ -4398,7 +4448,7 @@ export const getGetStrategyQueryKey = (strategyId: string,) => {
     }
 
 
-export const getGetStrategyQueryOptions = <TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetStrategyQueryOptions = <TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -4417,10 +4467,10 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetStrategyQueryResult = NonNullable<Awaited<ReturnType<typeof getStrategy>>>
-export type GetStrategyQueryError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>
+export type GetStrategyQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>
 
 
-export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
+export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStrategy>>,
@@ -4430,7 +4480,7 @@ export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, 
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
+export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getStrategy>>,
@@ -4440,7 +4490,7 @@ export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, 
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
+export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -4448,7 +4498,7 @@ export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, 
  * @summary Show a strategy
  */
 
-export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
+export function useGetStrategy<TData = Awaited<ReturnType<typeof getStrategy>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>>(
  strategyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStrategy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -4644,7 +4694,7 @@ export const getSetStrategyEnabledUrl = (strategyId: string,) => {
 }
 
 /**
- * Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+ * Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
  * @summary Turn a strategy on or off
  */
 export const setStrategyEnabled = async (strategyId: string,
@@ -4730,6 +4780,11 @@ export type deleteStrategyResponse204 = {
   status: 204
 }
 
+export type deleteStrategyResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type deleteStrategyResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -4753,7 +4808,7 @@ export type deleteStrategyResponse500 = {
 export type deleteStrategyResponseSuccess = (deleteStrategyResponse204) & {
   headers: Headers;
 };
-export type deleteStrategyResponseError = (deleteStrategyResponse401 | deleteStrategyResponse403 | deleteStrategyResponse404 | deleteStrategyResponse500) & {
+export type deleteStrategyResponseError = (deleteStrategyResponse400 | deleteStrategyResponse401 | deleteStrategyResponse403 | deleteStrategyResponse404 | deleteStrategyResponse500) & {
   headers: Headers;
 };
 
@@ -4785,7 +4840,7 @@ export const deleteStrategy = async (strategyId: string, options?: Parameters<ty
 
 export const getDeleteStrategyMutationKey = () => ['deleteStrategy'] as const;
 
-export const getDeleteStrategyMutationOptions = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>,
+export const getDeleteStrategyMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStrategy>>, TError,DeleteStrategyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteStrategy>>, TError,DeleteStrategyMutationVariables, TContext> => {
 
@@ -4814,13 +4869,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteStrategyMutationResult = NonNullable<Awaited<ReturnType<typeof deleteStrategy>>>
 
-    export type DeleteStrategyMutationError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>
+    export type DeleteStrategyMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>
     export type DeleteStrategyMutationVariables = {strategyId: string}
 
     /**
  * @summary Remove a strategy
  */
-export const useDeleteStrategy = <TError = ErrorType<UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>,
+export const useDeleteStrategy = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AdministratorRequiredResponse | StrategyNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteStrategy>>, TError,DeleteStrategyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteStrategy>>,
@@ -4892,8 +4947,8 @@ export const getBacktestStrategyUrl = () => {
  * the close of every
  * stored candle of the finest interval its rules read, and replays its
  * trades exactly as live signals trade, starting without a trade. Any active coin can be
- * backtested; coins read through `of` must be in the administrator's
- * favorites, otherwise their values are unknown. Only the stored closed
+ * backtested; coins read through `Of` must be active, otherwise the
+ * request is rejected. Only the stored closed
  * history is replayed (up to 20,000 candles; the administrator loads
  * deeper history with `POST /api/v1/admin/candle-history-loads`,
  * backtests never load it); when older candles may be missing, candles
@@ -5537,6 +5592,11 @@ export type deleteApiTokenResponse204 = {
   status: 204
 }
 
+export type deleteApiTokenResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
 export type deleteApiTokenResponse401 = {
   data: UnauthenticatedResponse
   status: 401
@@ -5560,7 +5620,7 @@ export type deleteApiTokenResponse500 = {
 export type deleteApiTokenResponseSuccess = (deleteApiTokenResponse204) & {
   headers: Headers;
 };
-export type deleteApiTokenResponseError = (deleteApiTokenResponse401 | deleteApiTokenResponse403 | deleteApiTokenResponse404 | deleteApiTokenResponse500) & {
+export type deleteApiTokenResponseError = (deleteApiTokenResponse400 | deleteApiTokenResponse401 | deleteApiTokenResponse403 | deleteApiTokenResponse404 | deleteApiTokenResponse500) & {
   headers: Headers;
 };
 
@@ -5593,7 +5653,7 @@ export const deleteApiToken = async (tokenId: number, options?: Parameters<typeo
 
 export const getDeleteApiTokenMutationKey = () => ['deleteApiToken'] as const;
 
-export const getDeleteApiTokenMutationOptions = <TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>,
+export const getDeleteApiTokenMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApiToken>>, TError,DeleteApiTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteApiToken>>, TError,DeleteApiTokenMutationVariables, TContext> => {
 
@@ -5622,13 +5682,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteApiTokenMutationResult = NonNullable<Awaited<ReturnType<typeof deleteApiToken>>>
 
-    export type DeleteApiTokenMutationError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>
+    export type DeleteApiTokenMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>
     export type DeleteApiTokenMutationVariables = {tokenId: number}
 
     /**
  * @summary Revoke an API token
  */
-export const useDeleteApiToken = <TError = ErrorType<UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>,
+export const useDeleteApiToken = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | SessionRequiredResponse | ApiTokenNotFoundResponse | InternalErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApiToken>>, TError,DeleteApiTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof deleteApiToken>>,

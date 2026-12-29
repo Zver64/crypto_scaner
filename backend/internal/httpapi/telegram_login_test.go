@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -118,6 +119,22 @@ func TestTelegramLoginCallback(t *testing.T) {
 			}
 			if session != nil && !session.Expires.Equal(fixtureNow.Add(24*time.Hour)) {
 				t.Errorf("session cookie expires %v, want the session expiry", session.Expires)
+			}
+		})
+	}
+}
+
+// The sign-in routes need no session, so they must not read a body of any size.
+func TestTelegramLoginBoundsTheRequestBody(t *testing.T) {
+	const size = 4 << 20
+	handler := newTestAuth(&memorySessionStore{}, 0).handlerWithLogin(&telegramLoginStub{})
+	for _, path := range []string{"/api/v1/auth/telegram/login", httpapi.TelegramCallbackPath} {
+		t.Run(path, func(t *testing.T) {
+			body := strings.NewReader(strings.Repeat(" ", size))
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, serviceURL+path, body))
+			if read := size - body.Len(); response.Code != http.StatusFound || read > size/2 {
+				t.Fatalf("status = %d, read %d bytes of the body", response.Code, read)
 			}
 		})
 	}

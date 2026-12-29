@@ -13,18 +13,19 @@ import (
 
 // cliError is a failure that run prints like an API error: --json writes it
 // in the API error shape. api marks an error the API returned, whose text
-// starts with its code; status is its HTTP status, or 0 for a local error.
+// starts with its code; local errors add codes the contract does not list.
+// status is the HTTP status, or 0 for a local error.
 type cliError struct {
 	api       bool
 	status    int
-	code      string
+	code      apiclient.APIErrorCode
 	message   string
 	details   any
 	requestID string
 }
 
 // failure returns a local error with code.
-func failure(code, format string, args ...any) error {
+func failure(code apiclient.APIErrorCode, format string, args ...any) error {
 	return &cliError{code: code, message: fmt.Sprintf(format, args...)}
 }
 
@@ -39,7 +40,7 @@ func usageError(format string, args ...any) error {
 func (e *cliError) Error() string {
 	text := e.message
 	if e.api {
-		text = e.code + ": " + text
+		text = string(e.code) + ": " + text
 	}
 	if problems, ok := e.details.(apiclient.StrategyProblems); ok {
 		text = strings.TrimSuffix(text, strings.Join(problems.Problems, "; "))
@@ -51,7 +52,7 @@ func (e *cliError) Error() string {
 // response returns the error in the API error shape.
 func (e *cliError) response() apiclient.ErrorResponse {
 	return apiclient.ErrorResponse{
-		Error:     apiclient.APIError{Code: apiclient.APIErrorCode(e.code), Message: e.message, Details: e.details},
+		Error:     apiclient.APIError{Code: e.code, Message: e.message, Details: e.details},
 		RequestId: e.requestID,
 	}
 }
@@ -114,7 +115,7 @@ func (c *cli) check(response apiResponse, succeeded bool, failures ...*apiclient
 	switch {
 	case decoded != nil && decoded.Error.Code != "":
 		failed := &cliError{
-			api: true, status: status, code: string(decoded.Error.Code), message: decoded.Error.Message,
+			api: true, status: status, code: decoded.Error.Code, message: decoded.Error.Message,
 			details: decoded.Error.Details, requestID: decoded.RequestId,
 		}
 		if status == http.StatusUnauthorized {

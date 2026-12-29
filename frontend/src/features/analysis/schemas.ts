@@ -1,10 +1,8 @@
 import { z } from "zod";
 
+import type { AnalysisUnit } from "@/api/generated/models";
 import { applicationConfig } from "@/config";
-import {
-	type AnalysisUnit,
-	analysisCriteriaConstraints,
-} from "@/features/analysis/criteria";
+import { analysisCriteriaConstraints } from "@/features/analysis/criteria";
 import { numberInputSchema } from "@/utils/number-input-schema";
 
 const { period } = analysisCriteriaConstraints;

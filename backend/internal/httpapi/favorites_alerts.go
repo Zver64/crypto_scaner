@@ -14,11 +14,11 @@ import (
 const invalidTargetMessage = "Target must be a positive decimal"
 
 func duplicateTarget(ctx context.Context) apiError {
-	return newAPIError(ctx, http.StatusConflict, "duplicate_target", "An alert with this target already exists", nil)
+	return newAPIError(ctx, http.StatusConflict, APIErrorCodeDuplicateTarget, "An alert with this target already exists", nil)
 }
 
 func alertNotFound(ctx context.Context) apiError {
-	return newAPIError(ctx, http.StatusNotFound, "alert_not_found", "Price alert not found", nil)
+	return newAPIError(ctx, http.StatusNotFound, APIErrorCodeAlertNotFound, "Price alert not found", nil)
 }
 
 func currentUserID(ctx context.Context) int64 {
@@ -56,10 +56,10 @@ func (api *api) RemoveFavorite(ctx context.Context, request RemoveFavoriteReques
 	confirm := request.Params.ConfirmAlerts != nil && *request.Params.ConfirmAlerts
 	count, err := api.Favorites.Remove(ctx, currentUserID(ctx), request.Symbol, confirm)
 	if errors.Is(err, favorites.ErrAlertsExist) {
-		return RemoveFavorite409JSONResponse{FavoriteConflictJSONResponse: FavoriteConflictJSONResponse(newAPIError(ctx, http.StatusConflict, "favorite_has_alerts", "Confirmation is required to delete existing alerts", map[string]any{"alert_count": count}).body)}, nil
+		return RemoveFavorite409JSONResponse{FavoriteConflictJSONResponse: FavoriteConflictJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeFavoriteHasAlerts, "Confirmation is required to delete existing alerts", map[string]any{"alert_count": count}).body)}, nil
 	}
 	if errors.Is(err, favorites.ErrNotFound) {
-		return RemoveFavorite404JSONResponse{FavoriteNotFoundJSONResponse: FavoriteNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, "favorite_not_found", "Favorite not found", nil).body)}, nil
+		return RemoveFavorite404JSONResponse{FavoriteNotFoundJSONResponse: FavoriteNotFoundJSONResponse(newAPIError(ctx, http.StatusNotFound, APIErrorCodeFavoriteNotFound, "Favorite not found", nil).body)}, nil
 	}
 	if err != nil {
 		return RemoveFavorite500JSONResponse{api.internalError(ctx, "remove_favorite", err)}, nil
@@ -95,7 +95,7 @@ func (api *api) createAlertError(ctx context.Context, err error) CreatePriceAler
 	case errors.Is(err, alerts.ErrDuplicate):
 		return CreatePriceAlert409JSONResponse{AlertConflictJSONResponse: AlertConflictJSONResponse(duplicateTarget(ctx).body)}
 	case errors.Is(err, alerts.ErrLimit):
-		return CreatePriceAlert409JSONResponse{AlertConflictJSONResponse: AlertConflictJSONResponse(newAPIError(ctx, http.StatusConflict, "alert_limit", fmt.Sprintf("At most %d alerts are allowed per instrument", alerts.MaxPerInstrument), map[string]any{"limit": alerts.MaxPerInstrument}).body)}
+		return CreatePriceAlert409JSONResponse{AlertConflictJSONResponse: AlertConflictJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeAlertLimit, fmt.Sprintf("At most %d alerts are allowed per instrument", alerts.MaxPerInstrument), map[string]any{"limit": alerts.MaxPerInstrument}).body)}
 	default:
 		return CreatePriceAlert500JSONResponse{api.internalError(ctx, "create_price_alert", err)}
 	}

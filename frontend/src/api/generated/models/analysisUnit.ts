@@ -31,10 +31,13 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type InsufficientDataInstrumentUnit = typeof InsufficientDataInstrumentUnit[keyof typeof InsufficientDataInstrumentUnit];
+/**
+ * The candles a criterion reads.
+ */
+export type AnalysisUnit = typeof AnalysisUnit[keyof typeof AnalysisUnit];
 
 
-export const InsufficientDataInstrumentUnit = {
+export const AnalysisUnit = {
   days: 'days',
   hours: 'hours',
 } as const;

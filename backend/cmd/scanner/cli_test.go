@@ -571,9 +571,14 @@ func TestDeleteStrategyReportsAPIErrors(t *testing.T) {
 		body, text, json string
 	}{
 		{
-			http.StatusBadRequest, `{"error":{"code":"invalid_request","message":"Invalid ID"},"request_id":"r"}`,
-			"HTTP 400 from SERVER; check the profile's server URL",
-			`{"error":{"code":"unexpected_response","message":"HTTP 400 from SERVER; check the profile's server URL"},"request_id":""}`,
+			http.StatusBadRequest, `{"error":{"code":"invalid_argument","message":"Invalid ID"},"request_id":"r"}`,
+			"invalid_argument: Invalid ID",
+			`{"error":{"code":"invalid_argument","message":"Invalid ID"},"request_id":"r"}`,
+		},
+		{
+			http.StatusBadGateway, "<html>bad gateway</html>",
+			"HTTP 502 from SERVER; check the profile's server URL",
+			`{"error":{"code":"unexpected_response","message":"HTTP 502 from SERVER; check the profile's server URL"},"request_id":""}`,
 		},
 		{
 			http.StatusNotFound, `{"error":{"code":"strategy_not_found","message":"Strategy not found","details":{"id":3}},"request_id":"r"}`,

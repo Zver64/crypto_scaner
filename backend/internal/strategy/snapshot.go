@@ -16,13 +16,13 @@ type snapshot struct {
 	reads reads
 	// values holds the value of each subscription of reads.
 	values []closedindicator.Value
-	// bySymbol finds the monitored instruments read through of.
+	// bySymbol finds the monitored instruments read through Of.
 	bySymbol map[string]int64
 	now      time.Time
 }
 
 // match evaluates expression, a rule of entry, over the fresh values of one
-// instrument, the instruments it reads through of, and positions.
+// instrument, the instruments it reads through Of, and positions.
 func (current snapshot) match(expression *language.Expression, entry Entry, instrumentID int64, positions map[string]float64) (bool, bool, error) {
 	return expression.Evaluate(current.resolver(entry, instrumentID, positions))
 }
@@ -190,7 +190,7 @@ func (all reads) position(strategy uuid.UUID, evaluated, instrumentID int64, key
 
 // readsOf subscribes, for each instrument evaluated lists among active for
 // its strategy, every read of the evaluated instrument on it and every read
-// through of on the instrument it names among active. Points are merged only
+// through Of on the instrument it names among active. Points are merged only
 // within the evaluation of one instrument, as its backtest merges them;
 // evaluations share a subscription only when it is identical.
 func readsOf(strategies []Entry, evaluated func(Entry, []Instrument) []Instrument, active []Instrument) reads {

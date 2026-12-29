@@ -30,14 +30,11 @@
  *
  * OpenAPI spec version: 1.0.0
  */
-import type { CriterionRequestParameters } from './criterionRequestParameters.ts';
+import type { MarketCapCriterionRequest } from './marketCapCriterionRequest.ts';
+import type { VolatilityCriterionRequest } from './volatilityCriterionRequest.ts';
 
-export interface CriterionRequest {
-  /** @maxLength 64 */
-  key: string;
-  /** @maxLength 64 */
-  name: string;
-  /** @maxLength 128 */
-  label: string;
-  parameters: CriterionRequestParameters;
-}
+/**
+ * One criterion of an analysis. `name` chooses what it checks, and `key`,
+ * unique in the request, identifies its evaluations.
+ */
+export type CriterionRequest = VolatilityCriterionRequest | MarketCapCriterionRequest;

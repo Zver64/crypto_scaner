@@ -30,14 +30,14 @@
  *
  * OpenAPI spec version: 1.0.0
  */
-import type { InsufficientDataInstrumentUnit } from './insufficientDataInstrumentUnit.ts';
+import type { AnalysisUnit } from './analysisUnit.ts';
 
 /**
  * An instrument skipped because a criterion lacked closed candle history.
  */
 export interface InsufficientDataInstrument {
   symbol: string;
-  unit: InsufficientDataInstrumentUnit;
+  unit: AnalysisUnit;
   /** @minimum 1 */
   required: number;
   /** @minimum 0 */

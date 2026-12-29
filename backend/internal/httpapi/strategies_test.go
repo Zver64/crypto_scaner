@@ -138,6 +138,7 @@ func TestBacktestStrategyDraftPassesTheBodyAndMapsFailures(t *testing.T) {
 		{name: "invalid", token: "admin", body: draft("invalid", ""), status: http.StatusBadRequest, code: "invalid_argument"},
 		{name: "busy", token: "admin", body: draft("busy", ""), status: http.StatusTooManyRequests, code: "backtest_busy"},
 		{name: "too heavy", token: "admin", body: draft("heavy", ""), status: http.StatusServiceUnavailable, code: "backtest_too_heavy"},
+		{name: "whole numbers with a fraction or an exponent", token: "admin", body: strings.NewReplacer(`"target_ratio":3`, `"target_ratio":3.0`, `"window":12`, `"window":1.2e1`).Replace(draft("h_close > 1", `,"chart":true,"to":"2026-03-02T01:00:00Z"`)), status: http.StatusOK},
 		{name: "api token", token: "program", body: draft("h_close > 1", `,"chart":true,"to":"2026-03-02T03:00:00+02:00"`), status: http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -267,15 +268,32 @@ func TestContractViolationsNameTheirField(t *testing.T) {
 	handler := newTestHandler(logging.New(io.Discard, "error", logging.Options{}), httpapi.Dependencies{
 		Readiness: readinessStub{}, Analysis: unavailableAnalysis{}, Authenticator: roleAuthenticator{}, Strategies: &backtestStrategies{},
 	}, httpapi.Options{})
+	backtest := func(strategy, rest string) string {
+		return `{"strategy":` + strategy + `,"symbol":"BTCUSDT"` + rest + `}`
+	}
+	saved := `{"kind":"saved","id":"` + strategyID(1).String() + `"}`
+	market := func(criterion string) string { return `{"criteria":[` + criterion + `]}` }
 	for _, test := range []struct {
-		method, target, body, want string
+		name, method, target, body, want string
 	}{
-		{method: http.MethodGet, target: "/api/v1/admin/strategies/1", want: `Invalid path parameter "strategy_id": '1' does not match pattern '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'`},
-		{method: http.MethodGet, target: "/api/v1/admin/strategies/" + strings.Repeat("x", 1000), want: `Invalid path parameter "strategy_id": '` + strings.Repeat("x", 199) + "…"},
-		{method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: `{"strategy":{"kind":"saved","id":"` + strategyID(1).String() + `"},"symbol":"BTC/USDT"}`, want: `Invalid request body field "symbol": string doesn't match the regular expression "^[A-Za-z0-9]+$"`},
-		{method: http.MethodPost, target: "/api/v1/admin/strategies", body: `{"name":"","message":""}`, want: `Invalid request body field "name": minimum string length is 1`},
+		{name: "path pattern", method: http.MethodGet, target: "/api/v1/admin/strategies/not-a-uuid", want: `Invalid path parameter "strategy_id": invalid format`},
+		{name: "body pattern", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: `{"strategy":` + saved + `,"symbol":"BTC/USDT"}`, want: `Invalid request body field "symbol": invalid format`},
+		{name: "alert target", method: http.MethodPost, target: "/api/v1/instruments/BTCUSDT/alerts", body: `{"target":"abc"}`, want: `Invalid request body: at '/target': invalid format`},
+		{name: "history load symbol", method: http.MethodPost, target: "/api/v1/admin/candle-history-loads", body: `{"symbols":["BTC/USDT"],"intervals":["1h"],"depth":3000}`, want: `Invalid request body field "symbols/0": invalid format`},
+		{name: "saved strategy id", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(`{"kind":"saved","id":"1"}`, ""), want: `Invalid request body field "strategy/id": invalid format`},
+		{name: "date without time", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(saved, `,"from":"2026-02-20"`), want: `Invalid request body field "from": invalid format`},
+		{name: "impossible date", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(saved, `,"to":"2026-02-30T00:00:00Z"`), want: `Invalid request body field "to": invalid format`},
+		{name: "bound of a criterion", method: http.MethodPost, target: "/api/v1/analysis/market", body: market(`{"key":"daily","name":"volatility","label":"Daily","parameters":{"unit":"days","period":0,"percentile":50,"minimum_range_percent":0}}`), want: `Invalid request body field "criteria/0/parameters/period": number must be at least 1`},
+		{name: "fraction", method: http.MethodPost, target: "/api/v1/analysis/market", body: market(`{"key":"daily","name":"volatility","label":"Daily","parameters":{"unit":"days","period":2.5,"percentile":50,"minimum_range_percent":0}}`), want: `Invalid request body field "criteria/0/parameters/period": value must be an integer`},
+		{name: "unknown criterion", method: http.MethodPost, target: "/api/v1/analysis/market", body: market(`{"key":"daily","name":"volume","label":"Daily","parameters":{}}`), want: `Invalid request body field "criteria/0/name": discriminator property "name" has invalid value`},
+		{name: "unknown kind", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(`{"kind":"stored"}`, ""), want: `Invalid request body field "strategy/kind": discriminator property "kind" has invalid value`},
+		{name: "missing kind", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(`{}`, ""), want: `Invalid request body field "strategy/kind": input does not contain the discriminator property "kind"`},
+		{name: "key in another case", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: backtest(saved, `,"Chart":1`), want: `Invalid request body: property "Chart" is unsupported`},
+		{name: "length", method: http.MethodPost, target: "/api/v1/admin/strategies", body: `{"name":"","message":""}`, want: `Invalid request body field "name": minimum string length is 1`},
+		{name: "long reason", method: http.MethodPost, target: "/api/v1/admin/strategy-backtests", body: `{"` + strings.Repeat("x", 1000) + `":1}`, want: `Invalid request body: property "` + strings.Repeat("x", 190) + "…"},
+		{name: "oversized body", method: http.MethodPost, target: "/api/v1/analysis/market", body: strings.Repeat(" ", 1<<20+1), want: "Invalid request body: must not exceed 1048576 bytes"},
 	} {
-		t.Run(test.target, func(t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(test.method, test.target, strings.NewReader(test.body))
 			request.Header.Set("Authorization", "Bearer admin")
 			request.Header.Set("Content-Type", "application/json")

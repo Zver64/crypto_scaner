@@ -43,7 +43,7 @@ export interface StrategyCoins {
      * The coins the enabled strategy or signal evaluates, among all coins,
      * ascending, when `source` is `selected`, which needs at least
      * one; none otherwise. Every coin must be active: a delisted coin,
-     * chosen or read through `of`, disables the strategy until it is
+     * chosen or read through `Of`, disables the strategy until it is
      * replaced or removed.
      * @maxItems 2000
      */

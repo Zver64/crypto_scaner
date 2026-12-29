@@ -7,11 +7,11 @@ import (
 	"crypto-scanner/internal/telegramhtml"
 )
 
-// message names the symbol, the price that hit the alert, and its target, in
-// Telegram HTML.
-func message(coins telegramhtml.Coins, fired Fired) string {
-	return telegramhtml.Title("🔔 "+fired.Alert.Symbol+" · price alert") + "\n" +
-		coins.Symbol(fired.Alert.Symbol) + " " + html.EscapeString(trimDecimal(fired.Price)) + " · target " + html.EscapeString(fired.Alert.Target)
+// messageText names the symbol, the price that hit the alert, and its target,
+// in Telegram HTML.
+func messageText(coins telegramhtml.Coins, alert Alert, price string) string {
+	return telegramhtml.Title("🔔 "+alert.Symbol+" · price alert") + "\n" +
+		coins.Symbol(alert.Symbol) + " " + html.EscapeString(trimDecimal(price)) + " · target " + html.EscapeString(alert.Target)
 }
 
 // trimDecimal drops the trailing zeros Binance pads prices with, such as

@@ -149,7 +149,7 @@ func (err *ShiftError) Error() string {
 	return fmt.Sprintf("the Prev shift is %s, not a whole number from 0 to %d", strconv.FormatFloat(err.Shift, 'g', -1, 64), maxShift)
 }
 
-// Symbols lists the other instruments the expression reads through of,
+// Symbols lists the other instruments the expression reads through Of,
 // ascending.
 func (expression *Expression) Symbols() []string {
 	var symbols []string

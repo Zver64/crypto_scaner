@@ -256,7 +256,7 @@ func (c *cli) deleteCommand(k kind) *cobra.Command {
 			}
 			deleted, err := client.DeleteStrategyWithResponse(command.Context(), id)
 			if err == nil {
-				err = c.check(deleted, deleted.StatusCode() == http.StatusNoContent, deleted.JSON404)
+				err = c.check(deleted, deleted.StatusCode() == http.StatusNoContent, deleted.JSON400, deleted.JSON404)
 			}
 			if err != nil {
 				return err

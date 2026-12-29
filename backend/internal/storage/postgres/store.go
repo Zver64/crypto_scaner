@@ -12,6 +12,7 @@ import (
 	"crypto-scanner/internal/favorites"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/marketcap"
+	"crypto-scanner/internal/outbox"
 	generated "crypto-scanner/internal/storage/postgres/sqlc"
 	"crypto-scanner/internal/strategy"
 	"crypto-scanner/internal/users"
@@ -40,6 +41,7 @@ var (
 	_ marketcap.Store       = (*Store)(nil)
 	_ strategy.Store        = (*Store)(nil)
 	_ strategy.MonitorStore = (*Store)(nil)
+	_ outbox.Store          = (*Store)(nil)
 )
 
 // inTx runs fn with queries bound to a new transaction and commits it when fn

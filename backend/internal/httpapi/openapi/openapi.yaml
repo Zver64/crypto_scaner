@@ -139,6 +139,8 @@ paths:
           headers:
             Location: { schema: { type: string } }
             Set-Cookie: { schema: { type: string } }
+        "400":
+          $ref: "#/components/responses/BadRequest"
   /api/v1/analysis/instruments/{symbol}:
     post:
       operationId: analyzeInstrument
@@ -205,8 +207,6 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/AccessDenied"
-        "422":
-          $ref: "#/components/responses/UnprocessableAnalysis"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -333,6 +333,7 @@ paths:
         "200":
           description: Chart indicator catalog.
           content: { application/json: { schema: { $ref: "#/components/schemas/ChartIndicatorCatalog" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "500": { $ref: "#/components/responses/InternalError" }
@@ -352,6 +353,7 @@ paths:
         "200":
           description: Active instruments of the universe, by symbol.
           content: { application/json: { schema: { $ref: "#/components/schemas/InstrumentList" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "500": { $ref: "#/components/responses/InternalError" }
@@ -379,6 +381,7 @@ paths:
         "200":
           description: Favorite state.
           content: { application/json: { schema: { $ref: "#/components/schemas/Favorite" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "404": { $ref: "#/components/responses/SymbolNotFound" }
@@ -396,6 +399,7 @@ paths:
           schema: { type: boolean, default: false }
       responses:
         "204": { description: "Favorite and, when confirmed, its alerts were removed." }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "404": { $ref: "#/components/responses/FavoriteNotFound" }
@@ -412,6 +416,7 @@ paths:
         "200":
           description: Current user's active alerts for the instrument.
           content: { application/json: { schema: { $ref: "#/components/schemas/PriceAlertsResponse" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "500": { $ref: "#/components/responses/InternalError" }
@@ -462,6 +467,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/AlertID" }]
       responses:
         "204": { description: Alert deleted. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "404": { $ref: "#/components/responses/AlertNotFound" }
@@ -583,6 +589,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/ScannerIndicatorID" }]
       responses:
         "204": { description: Indicator removed. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdministratorRequired" }
         "404": { $ref: "#/components/responses/ScannerIndicatorNotFound" }
@@ -616,6 +623,7 @@ paths:
         content: { application/json: { schema: { $ref: "#/components/schemas/UserUpdate" } } }
       responses:
         "204": { description: User updated. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdministratorRequired" }
         "404": { $ref: "#/components/responses/UserNotFound" }
@@ -631,6 +639,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/TelegramID" }]
       responses:
         "204": { description: User deleted. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdministratorRequired" }
         "404": { $ref: "#/components/responses/UserNotFound" }
@@ -747,6 +756,7 @@ paths:
         "200":
           description: The strategy.
           content: { application/json: { schema: { $ref: "#/components/schemas/Strategy" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdministratorRequired" }
         "404": { $ref: "#/components/responses/StrategyNotFound" }
@@ -775,7 +785,7 @@ paths:
     patch:
       operationId: setStrategyEnabled
       summary: Turn a strategy on or off
-      description: Enabling starts the strategy afresh, without trades, and needs coins chosen, all active; disabling forgets its trades.
+      description: Enabling starts the strategy afresh, without trades, and needs rules that compile and coins chosen, all active; disabling forgets its trades.
       tags: [Administration]
       security: [{ sessionToken: [] }]
       x-access: administrator
@@ -801,6 +811,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/StrategyID" }]
       responses:
         "204": { description: Strategy removed. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AdministratorRequired" }
         "404": { $ref: "#/components/responses/StrategyNotFound" }
@@ -815,8 +826,8 @@ paths:
         the close of every
         stored candle of the finest interval its rules read, and replays its
         trades exactly as live signals trade, starting without a trade. Any active coin can be
-        backtested; coins read through `of` must be in the administrator's
-        favorites, otherwise their values are unknown. Only the stored closed
+        backtested; coins read through `Of` must be active, otherwise the
+        request is rejected. Only the stored closed
         history is replayed (up to 20,000 candles; the administrator loads
         deeper history with `POST /api/v1/admin/candle-history-loads`,
         backtests never load it); when older candles may be missing, candles
@@ -972,6 +983,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/ApiTokenID" }]
       responses:
         "204": { description: Token revoked. }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/SessionRequired" }
         "404": { $ref: "#/components/responses/ApiTokenNotFound" }
@@ -1342,23 +1354,80 @@ components:
       type: string
       enum: [spot, coinm_perpetual]
     CriterionRequest:
+      description: |
+        One criterion of an analysis. `name` chooses what it checks, and `key`,
+        unique in the request, identifies its evaluations.
+      oneOf:
+        - $ref: "#/components/schemas/VolatilityCriterionRequest"
+        - $ref: "#/components/schemas/MarketCapCriterionRequest"
+      discriminator:
+        propertyName: name
+        mapping:
+          volatility: "#/components/schemas/VolatilityCriterionRequest"
+          market_cap: "#/components/schemas/MarketCapCriterionRequest"
+    VolatilityCriterionRequest:
       type: object
       additionalProperties: false
       required: [key, name, label, parameters]
+      description: Matches instruments whose candle range reaches a minimum often enough.
       properties:
-        key:
-          type: string
-          maxLength: 64
-        name:
-          type: string
-          maxLength: 64
-        label:
-          type: string
-          maxLength: 128
-        parameters:
-          type: object
-          maxProperties: 16
-          additionalProperties: true
+        key: { $ref: "#/components/schemas/CriterionKey" }
+        name: { type: string, enum: [volatility] }
+        label: { $ref: "#/components/schemas/CriterionLabel" }
+        parameters: { $ref: "#/components/schemas/VolatilityParameters" }
+    VolatilityParameters:
+      type: object
+      additionalProperties: false
+      required: [unit, period, percentile, minimum_range_percent]
+      properties:
+        unit: { $ref: "#/components/schemas/AnalysisUnit" }
+        period:
+          type: integer
+          minimum: 1
+          maximum: 2000
+          description: Latest closed candles of the unit to read.
+        percentile:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Share of the candles, in percent, whose range is at least the evaluated one.
+        minimum_range_percent:
+          type: number
+          format: double
+          minimum: 0
+          description: Smallest evaluated range that matches, in percent of the open.
+    MarketCapCriterionRequest:
+      type: object
+      additionalProperties: false
+      required: [key, name, label, parameters]
+      description: Matches instruments of a minimum market capitalization.
+      properties:
+        key: { $ref: "#/components/schemas/CriterionKey" }
+        name: { type: string, enum: [market_cap] }
+        label: { $ref: "#/components/schemas/CriterionLabel" }
+        parameters: { $ref: "#/components/schemas/MarketCapParameters" }
+    MarketCapParameters:
+      type: object
+      additionalProperties: false
+      required: [min_market_cap_usd]
+      properties:
+        min_market_cap_usd:
+          type: number
+          format: double
+          minimum: 0
+    CriterionKey:
+      type: string
+      minLength: 1
+      maxLength: 64
+    CriterionLabel:
+      type: string
+      minLength: 1
+      maxLength: 128
+    AnalysisUnit:
+      description: The candles a criterion reads.
+      type: string
+      enum: [days, hours]
     MarketSort:
       type: object
       additionalProperties: false
@@ -1383,11 +1452,7 @@ components:
           type: string
         matched:
           type: boolean
-        metrics:
-          type: object
-          additionalProperties:
-            type: number
-            format: double
+        metrics: { $ref: "#/components/schemas/EvaluationMetrics" }
         candle_count:
           type: integer
           minimum: 0
@@ -1397,6 +1462,19 @@ components:
         to:
           type: string
           format: date-time
+    EvaluationMetrics:
+      description: The value the criterion evaluated, under the name of its metric.
+      type: object
+      additionalProperties: false
+      properties:
+        range_percent:
+          type: number
+          format: double
+          description: The range of a `volatility` criterion.
+        market_cap_usd:
+          type: number
+          format: double
+          description: The market capitalization of a `market_cap` criterion.
     InstrumentAnalysisResponse:
       type: object
       additionalProperties: false
@@ -1535,7 +1613,7 @@ components:
           type: string
         code:
           type: string
-          enum: [mapping_conflict, mapping_not_found, mapping_provider_unavailable, market_cap_missing]
+          enum: [market_cap_missing]
         message:
           type: string
     InsufficientDataInstrument:
@@ -1546,9 +1624,7 @@ components:
       properties:
         symbol:
           type: string
-        unit:
-          type: string
-          enum: [days, hours]
+        unit: { $ref: "#/components/schemas/AnalysisUnit" }
         required:
           type: integer
           minimum: 1
@@ -2193,11 +2269,7 @@ components:
             - insufficient_data
             - internal_error
             - invalid_argument
-            - mapping_conflict
-            - mapping_not_found
-            - mapping_provider_unavailable
             - market_cap_missing
-            - market_cap_unavailable
             - market_data_unavailable
             - origin_mismatch
             - rate_limited
@@ -2413,7 +2485,7 @@ components:
           description: Open time of the last evaluated candle of the interval; null when none is evaluated.
         indicator_columns:
           type: array
-          description: Current outputs of all local indicator dependencies; excludes candle fields, functions, and of reads.
+          description: Current outputs of all local indicator dependencies; excludes candle fields, functions, and `Of` reads.
           items: { $ref: "#/components/schemas/BacktestIndicatorColumn" }
         charts:
           type: array
@@ -2996,7 +3068,7 @@ components:
             The coins the enabled strategy or signal evaluates, among all coins,
             ascending, when `source` is `selected`, which needs at least
             one; none otherwise. Every coin must be active: a delisted coin,
-            chosen or read through `of`, disables the strategy until it is
+            chosen or read through `Of`, disables the strategy until it is
             replaced or removed.
         min_market_cap_usd: { $ref: "#/components/schemas/StrategyMarketCapBound" }
         max_market_cap_usd: { $ref: "#/components/schemas/StrategyMarketCapBound" }

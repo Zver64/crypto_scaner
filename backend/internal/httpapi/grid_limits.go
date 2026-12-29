@@ -30,7 +30,7 @@ func (api *api) GetInstrumentGridLimits(ctx context.Context, request GetInstrume
 		} else {
 			api.logger.WarnContext(ctx, "grid limits unavailable", attributes...)
 		}
-		return GetInstrumentGridLimits503JSONResponse{newAPIError(ctx, http.StatusServiceUnavailable, "market_data_unavailable", "Grid limits are unavailable", nil).unavailable()}, nil
+		return GetInstrumentGridLimits503JSONResponse{newAPIError(ctx, http.StatusServiceUnavailable, APIErrorCodeMarketDataUnavailable, "Grid limits are unavailable", nil).unavailable()}, nil
 	}
 	return GetInstrumentGridLimits200JSONResponse(gridLimitsResponse(limits)), nil
 }

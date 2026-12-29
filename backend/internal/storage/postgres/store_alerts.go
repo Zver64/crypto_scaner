@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"crypto-scanner/internal/alerts"
+	"crypto-scanner/internal/outbox"
 	generated "crypto-scanner/internal/storage/postgres/sqlc"
 
 	"github.com/jackc/pgx/v5"
@@ -135,15 +136,19 @@ func (store *Store) ListEnabledAlerts(ctx context.Context) ([]alerts.Alert, erro
 	return items, nil
 }
 
-func (store *Store) FireAlert(ctx context.Context, id, version int64) (bool, error) {
-	_, err := store.queries.FirePriceAlert(ctx, generated.FirePriceAlertParams{ID: id, Version: version})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("fire price alert: %w", err)
-	}
-	return true, nil
+// FireAlert deletes the alert and stores message, only while the alert is
+// still at version; otherwise it changes nothing.
+func (store *Store) FireAlert(ctx context.Context, id, version int64, message outbox.Message) error {
+	return store.inTx(ctx, "price alert fire", func(q *generated.Queries) error {
+		rows, err := q.FirePriceAlert(ctx, generated.FirePriceAlertParams{ID: id, Version: version})
+		if err != nil {
+			return fmt.Errorf("fire price alert: %w", err)
+		}
+		if rows == 0 {
+			return nil
+		}
+		return queueMessages(ctx, q, []outbox.Message{message})
+	})
 }
 
 func (store *Store) ListMonitoredSymbols(ctx context.Context) ([]string, error) {

@@ -76,7 +76,7 @@ func (c *cli) runBacktests(command *cobra.Command, target backtestFlags, request
 			if !c.json {
 				fmt.Fprintf(command.OutOrStdout(), "%s: %s\n", symbol, failure.Error())
 			}
-			if !failure.api || failure.status == 401 || failure.status == 403 || failure.code == "backtest_busy" || failure.code == "strategy_not_found" || failure.status >= 500 && failure.code != "backtest_too_heavy" {
+			if !failure.api || failure.status == 401 || failure.status == 403 || failure.code == apiclient.APIErrorCodeBacktestBusy || failure.code == apiclient.APIErrorCodeStrategyNotFound || failure.status >= 500 && failure.code != apiclient.APIErrorCodeBacktestTooHeavy {
 				break
 			}
 			continue

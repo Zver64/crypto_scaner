@@ -3,13 +3,16 @@ package httpapi
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"crypto-scanner/internal/alerts"
 	"crypto-scanner/internal/analysis"
@@ -125,7 +128,7 @@ func newHandler(logger *slog.Logger, dependencies Dependencies, options Options,
 		RequestErrorHandlerFunc: openAPIRequestError,
 		ResponseErrorHandlerFunc: func(response http.ResponseWriter, request *http.Request, err error) {
 			logger.ErrorContext(request.Context(), "HTTP response failed", "module", "httpapi", "request_id", RequestIdentifier(request.Context()), "error", err)
-			writeAPIError(response, http.StatusInternalServerError, "internal_error", "Internal server error", nil)
+			writeAPIError(response, http.StatusInternalServerError, APIErrorCodeInternalError, "Internal server error", nil)
 		},
 	})
 	HandlerWithOptions(strict, StdHTTPServerOptions{BaseRouter: operations, ErrorHandlerFunc: openAPIRequestError})
@@ -134,14 +137,14 @@ func newHandler(logger *slog.Logger, dependencies Dependencies, options Options,
 	if err != nil {
 		panic(fmt.Sprintf("load OpenAPI contract: %v", err))
 	}
-	validator := openAPIValidator(spec)
+	validated := openAPIValidator(spec)(plainWholeNumbers(operations))
 
 	router := http.NewServeMux()
 	router.Handle("/health/", operations)
-	router.Handle("POST /api/v1/auth/session", requireInitData(limitRequestBody(validator(operations))))
-	router.Handle("GET /api/v1/auth/telegram/login", validator(operations))
-	router.Handle("GET "+TelegramCallbackPath, validator(operations))
-	if err := registerSecuredOperations(router, spec, authenticate, defaultJSONContentType(limitRequestBody(validator(operations)))); err != nil {
+	router.Handle("POST /api/v1/auth/session", requireInitData(limitRequestBody(validated)))
+	router.Handle("GET /api/v1/auth/telegram/login", limitRequestBody(validated))
+	router.Handle("GET "+TelegramCallbackPath, limitRequestBody(validated))
+	if err := registerSecuredOperations(router, spec, authenticate, defaultJSONContentType(limitRequestBody(validated))); err != nil {
 		panic(fmt.Sprintf("route OpenAPI contract: %v", err))
 	}
 	router.Handle("GET /api/v1/live/candles", newLiveCandleHandler(dependencies.Authenticator, dependencies.LiveCandles, dependencies.Chart, logger))
@@ -154,9 +157,18 @@ func newHandler(logger *slog.Logger, dependencies Dependencies, options Options,
 func openAPIValidator(spec *openapi3.T) func(http.Handler) http.Handler {
 	spec.Servers = nil
 	return nethttpmiddleware.OapiRequestValidatorWithOptions(spec, &nethttpmiddleware.Options{
-		Options:              openapi3filter.Options{AuthenticationFunc: func(context.Context, *openapi3filter.AuthenticationInput) error { return nil }},
+		Options: openapi3filter.Options{
+			AuthenticationFunc:      func(context.Context, *openapi3filter.AuthenticationInput) error { return nil },
+			SchemaValidationOptions: []openapi3.SchemaValidationOption{openapi3.WithStringFormatValidator("date-time", openapi3.NewCallbackValidator(checkDateTime))},
+		},
 		ErrorHandlerWithOpts: openAPIValidationError,
 	})
+}
+
+// checkDateTime accepts what the generated types decode, so an impossible date
+// fails validation, which names its field.
+func checkDateTime(value string) error {
+	return new(time.Time).UnmarshalText([]byte(value))
 }
 
 // Values of the x-access extension of operations secured by sessionToken.
@@ -209,18 +221,45 @@ func registerSecuredOperations(router *http.ServeMux, spec *openapi3.T, authenti
 }
 
 func openAPIValidationError(_ context.Context, err error, response http.ResponseWriter, _ *http.Request, options nethttpmiddleware.ErrorHandlerOpts) {
-	writeAPIError(response, options.StatusCode, "invalid_argument", requestErrorMessage(err), nil)
+	status := options.StatusCode
+	// Access is checked before validation, whose security step only reads the
+	// body: its failure is a body that cannot be read, never a missing session.
+	var security *openapi3filter.SecurityRequirementsError
+	if errors.As(err, &security) {
+		status = http.StatusBadRequest
+	}
+	writeAPIError(response, status, APIErrorCodeInvalidArgument, requestErrorMessage(err), nil)
 }
+
+// bodyFieldError is a failure to decode the value of a body field.
+type bodyFieldError struct {
+	field string
+	err   error
+}
+
+func (e *bodyFieldError) Error() string { return e.field + ": " + e.err.Error() }
+func (e *bodyFieldError) Unwrap() error { return e.err }
+
+// invalidFormat is the reason of a value that does not match its format or
+// pattern, which are not shown.
+const invalidFormat = "invalid format"
 
 // requestErrorMessage names the parameter or body field a request fails
 // validation on and why, without the schema and value dumps of kin-openapi
 // errors.
 func requestErrorMessage(err error) string {
-	// The generated handlers bind parameters whose format the validator
-	// leaves unchecked, such as date-times.
+	// The generated handlers reject parameters that only look valid to the
+	// validator, such as the date-time of a February 30.
 	var format *InvalidParamFormatError
 	if errors.As(err, &format) {
-		return fmt.Sprintf("Invalid parameter %q: invalid format", format.ParamName)
+		return fmt.Sprintf("Invalid parameter %q: %s", format.ParamName, invalidFormat)
+	}
+	var oversized *http.MaxBytesError
+	if errors.As(err, &oversized) {
+		return fmt.Sprintf("Invalid request body: must not exceed %d bytes", oversized.Limit)
+	}
+	if path := undecodedField(err); path != "" {
+		return fmt.Sprintf("Invalid request body field %q: invalid value", path)
 	}
 	var failure *openapi3filter.RequestError
 	if !errors.As(err, &failure) {
@@ -230,12 +269,20 @@ func requestErrorMessage(err error) string {
 	var schema *openapi3.SchemaError
 	var parsing *openapi3filter.ParseError
 	if errors.As(failure.Err, &schema) {
-		reason = cmp.Or(schema.Reason, "does not match the schema")
-		field = strings.Join(schema.JSONPointer(), "/")
+		// A failed oneOf only says that no schema matches; the error of the
+		// one its discriminator chose says why.
+		for schema.SchemaField == "oneOf" && errors.As(schema.Origin, &schema) {
+		}
+		reason = schemaErrorReason(schema)
+		path := schema.JSONPointer()
+		if schema.SchemaField == "discriminator" {
+			path = append(path, schema.Schema.Discriminator.PropertyName)
+		}
+		field = strings.Join(path, "/")
 	} else if errors.As(failure.Err, &parsing) {
 		// Error() includes the complete input value and nested causes.
 		// The typed reason explains the failure without echoing that input.
-		reason = cmp.Or(parsing.Reason, reason, "invalid format")
+		reason = cmp.Or(parsing.Reason, reason, invalidFormat)
 	} else if failure.Err != nil {
 		reason = cmp.Or(reason, failure.Err.Error())
 	}
@@ -251,8 +298,36 @@ func requestErrorMessage(err error) string {
 	return "Invalid request: " + reason
 }
 
+// undecodedField is the path of the body field that a decoding error names,
+// empty for other errors.
+func undecodedField(err error) string {
+	var path []string
+	var field *bodyFieldError
+	if errors.As(err, &field) {
+		path = append(path, field.field)
+	}
+	var mismatch *json.UnmarshalTypeError
+	if errors.As(err, &mismatch) && mismatch.Field != "" {
+		path = append(path, strings.Split(mismatch.Field, ".")...)
+	}
+	return strings.Join(path, "/")
+}
+
+func schemaErrorReason(err *openapi3.SchemaError) string {
+	_, text := err.Value.(string)
+	if text && (err.SchemaField == "pattern" || err.SchemaField == "format") {
+		return invalidFormat
+	}
+	return cmp.Or(err.Reason, "does not match the schema")
+}
+
 // maxReasonLength bounds the reason of a validation message.
 const maxReasonLength = 200
+
+// formatFinding is the finding of a value that does not match its format or
+// pattern, which quotes the value and the pattern. The value may itself hold
+// quotes, not always escaped.
+var formatFinding = regexp.MustCompile(`^(at '[^']*': )?'.*' (?:is not valid|does not match pattern) .*$`)
 
 // conciseReason keeps the findings of a JSON Schema 2020 validation error
 // (OpenAPI 3.1 parameters), whose first line only names the schema, on one
@@ -264,6 +339,7 @@ func conciseReason(reason string) string {
 	var parts []string
 	for line := range strings.Lines(reason) {
 		line = strings.TrimPrefix(strings.TrimSpace(line), "- ")
+		line = formatFinding.ReplaceAllString(line, "${1}"+invalidFormat)
 		if line = strings.TrimPrefix(line, "at '': "); line != "" {
 			parts = append(parts, line)
 		}
@@ -293,7 +369,7 @@ func defaultJSONContentType(next http.Handler) http.Handler {
 }
 
 func openAPIRequestError(response http.ResponseWriter, _ *http.Request, err error) {
-	writeAPIError(response, http.StatusBadRequest, "invalid_argument", requestErrorMessage(err), nil)
+	writeAPIError(response, http.StatusBadRequest, APIErrorCodeInvalidArgument, requestErrorMessage(err), nil)
 }
 
 func (api *api) GetLiveness(_ context.Context, _ GetLivenessRequestObject) (GetLivenessResponseObject, error) {

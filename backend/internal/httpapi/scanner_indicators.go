@@ -62,9 +62,9 @@ func (api *api) CreateScannerIndicator(ctx context.Context, request CreateScanne
 	case errors.Is(err, scannerindicator.ErrInvalidArgument):
 		return CreateScannerIndicator400JSONResponse{invalidArgument(ctx, err.Error()).badRequest()}, nil
 	case errors.Is(err, scannerindicator.ErrConflict):
-		return CreateScannerIndicator409JSONResponse{ScannerIndicatorConflictJSONResponse(newAPIError(ctx, http.StatusConflict, "scanner_indicator_exists", err.Error(), nil).body)}, nil
+		return CreateScannerIndicator409JSONResponse{ScannerIndicatorConflictJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeScannerIndicatorExists, err.Error(), nil).body)}, nil
 	case errors.Is(err, scannerindicator.ErrLimit):
-		return CreateScannerIndicator409JSONResponse{ScannerIndicatorConflictJSONResponse(newAPIError(ctx, http.StatusConflict, "scanner_indicator_limit", err.Error(), nil).body)}, nil
+		return CreateScannerIndicator409JSONResponse{ScannerIndicatorConflictJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeScannerIndicatorLimit, err.Error(), nil).body)}, nil
 	default:
 		return CreateScannerIndicator500JSONResponse{api.internalError(ctx, "create_scanner_indicator", err)}, nil
 	}
@@ -78,7 +78,7 @@ func (api *api) UpdateScannerIndicator(ctx context.Context, request UpdateScanne
 	case errors.Is(err, scannerindicator.ErrInvalidArgument):
 		return UpdateScannerIndicator400JSONResponse{invalidArgument(ctx, err.Error()).badRequest()}, nil
 	case errors.Is(err, scannerindicator.ErrLimit):
-		return UpdateScannerIndicator409JSONResponse{ScannerIndicatorConflictJSONResponse(newAPIError(ctx, http.StatusConflict, "scanner_indicator_limit", err.Error(), nil).body)}, nil
+		return UpdateScannerIndicator409JSONResponse{ScannerIndicatorConflictJSONResponse(newAPIError(ctx, http.StatusConflict, APIErrorCodeScannerIndicatorLimit, err.Error(), nil).body)}, nil
 	case errors.Is(err, scannerindicator.ErrNotFound):
 		return UpdateScannerIndicator404JSONResponse{ScannerIndicatorNotFoundJSONResponse(scannerIndicatorNotFound(ctx).body)}, nil
 	default:
@@ -113,7 +113,7 @@ func (api *api) DeleteScannerIndicator(ctx context.Context, request DeleteScanne
 }
 
 func scannerIndicatorNotFound(ctx context.Context) apiError {
-	return newAPIError(ctx, http.StatusNotFound, "scanner_indicator_not_found", "Scanner indicator does not exist", nil)
+	return newAPIError(ctx, http.StatusNotFound, APIErrorCodeScannerIndicatorNotFound, "Scanner indicator does not exist", nil)
 }
 
 func periodsFromDTO(items ScannerIndicatorPeriods) []scannerindicator.Period {

@@ -1,6 +1,7 @@
 package strategy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -18,6 +19,8 @@ import (
 	"crypto-scanner/internal/closedindicator"
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
+	"crypto-scanner/internal/outbox"
+	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/scannerindicator"
 	"crypto-scanner/internal/telegramhtml"
 
@@ -150,22 +153,173 @@ func TestDisableAtRevisionKeepsAChangedStrategy(t *testing.T) {
 	store := &disablingStore{backtestStore: newBacktestStore(market.IntervalHour, nil)}
 	service := newBacktestService(t, store.backtestStore, Strategy{ID: testID(1), Name: "Hold", Direction: DirectionLong, Expression: `close("1h") > 5`, Enabled: true, Revision: 3})
 	service.store = store
-	if disabled, err := service.DisableAtRevision(context.Background(), testID(1), 2); err != nil || disabled || store.calls != 0 || !service.List()[0].Enabled {
+	if disabled, err := service.DisableAtRevision(context.Background(), testID(1), 2, nil); err != nil || disabled || store.calls != 0 || !service.List()[0].Enabled {
 		t.Fatalf("stale revision: disabled %v, error %v, store calls %d", disabled, err, store.calls)
 	}
-	if disabled, err := service.DisableAtRevision(context.Background(), testID(1), 3); err != nil || !disabled || store.calls != 1 || service.List()[0].Enabled || service.List()[0].Revision != 4 {
+	if disabled, err := service.DisableAtRevision(context.Background(), testID(1), 3, nil); err != nil || !disabled || store.calls != 1 || service.List()[0].Enabled || service.List()[0].Revision != 4 {
 		t.Fatalf("current revision: disabled %v, error %v, entry %+v", disabled, err, service.List()[0])
 	}
 }
 
+// disablingStore records the messages stored with the disabled strategies.
 type disablingStore struct {
 	*backtestStore
-	calls int
+	calls    int
+	messages []outbox.Message
 }
 
-func (store *disablingStore) DisableStrategyAtRevision(_ context.Context, _ uuid.UUID, revision int64) (int64, bool, error) {
+func (store *disablingStore) DisableStrategyAtRevision(_ context.Context, _ uuid.UUID, revision int64, messages []outbox.Message) (int64, bool, error) {
 	store.calls++
+	store.messages = append(store.messages, messages...)
 	return revision + 1, true, nil
+}
+
+// A disable that was committed although its answer was lost disables the
+// strategy in memory too, so it is not evaluated on.
+func TestMonitorNoticesADisableWhoseAnswerWasLost(t *testing.T) {
+	store := &lostAnswerStore{backtestStore: newBacktestStore(market.IntervalHour, nil)}
+	service := newBacktestService(t, store.backtestStore, Strategy{ID: testID(1), Name: "Hold", Expression: `close("1h") > 5`, Coins: []string{"LUNAUSDT"}, Enabled: true, Revision: 3})
+	service.store = store
+	monitor := NewMonitor(monitorStore{store.backtestStore}, store.backtestStore, testRegistry(t), noValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
+	for range 2 {
+		monitor.round(context.Background(), map[uuid.UUID]map[int64]TradeState{})
+	}
+	if got := service.List()[0]; got.Enabled || got.Revision != 4 {
+		t.Fatalf("strategy in memory is enabled %v at revision %d, want it disabled at 4", got.Enabled, got.Revision)
+	}
+}
+
+// Every change that was committed although its answer was lost reaches the
+// strategies in memory with the next round.
+func TestChangesWhoseAnswerWasLostAreReread(t *testing.T) {
+	ctx := context.Background()
+	for name, change := range map[string]func(*Service, Strategy) error{
+		"create": func(service *Service, item Strategy) error {
+			item.Name = "Second"
+			_, err := service.Create(ctx, item)
+			return err
+		},
+		"update": func(service *Service, item Strategy) error {
+			item.Expression = `close("1h") > 7`
+			_, err := service.Update(ctx, item)
+			return err
+		},
+		"disable": func(service *Service, item Strategy) error {
+			_, err := service.SetEnabled(ctx, item.ID, false)
+			return err
+		},
+		"delete": func(service *Service, item Strategy) error { return service.Delete(ctx, item.ID) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			item := Strategy{ID: testID(1), Name: "Hold", Direction: DirectionLong, Expression: `close("1h") > 5`, Coins: []string{"BTCUSDT"}, CoinSource: CoinsSelected, Enabled: true, Revision: 3}
+			store := &lostAnswerStore{backtestStore: newBacktestStore(market.IntervalHour, nil)}
+			service := newBacktestService(t, store.backtestStore, item)
+			service.store = store
+			var baselines []uuid.UUID
+			service.Listen(func(ids []uuid.UUID) { baselines = append(baselines, ids...) })
+			if err := change(service, item); err == nil {
+				t.Fatal("the change succeeded, want its answer lost")
+			}
+			if _, err := service.Reload(ctx); err != nil {
+				t.Fatal(err)
+			}
+			got := []Strategy{}
+			for _, entry := range service.List() {
+				got = append(got, entry.Strategy)
+			}
+			if !reflect.DeepEqual(got, store.strategies) {
+				t.Fatalf("strategies in memory %+v, stored %+v", got, store.strategies)
+			}
+			if pending := name == "create" || name == "update"; (len(baselines) > 0) != pending {
+				t.Fatalf("baselines requested %v, want any %v", baselines, pending)
+			}
+		})
+	}
+}
+
+// A lost disable that is committed only after the strategies were reread is
+// noticed when the store rejects the next states, so the monitor does not
+// evaluate the strategy over and over.
+func TestMonitorRereadsAStrategyWhoseStatesAreRejected(t *testing.T) {
+	store := newBacktestStore(market.IntervalHour, nil)
+	service := newBacktestService(t, store, Strategy{ID: testID(1), Name: "Hold", Signal: true, Direction: DirectionSimple, Expression: `close("1h") > 1`, Coins: []string{"BTCUSDT"}, CoinSource: CoinsSelected, Enabled: true, Revision: 3})
+	store.strategies = []Strategy{{ID: testID(1), Name: "Hold", Signal: true, Direction: DirectionSimple, Expression: `close("1h") > 1`, Coins: []string{"BTCUSDT"}, CoinSource: CoinsSelected, Revision: 4}}
+	saving := &rejectingStore{savingStore: savingStore{monitorStore: monitorStore{store}}, rejected: 1}
+	monitor := NewMonitor(saving, store, testRegistry(t), closingValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
+	monitor.full = true
+	for range 3 {
+		monitor.round(context.Background(), map[uuid.UUID]map[int64]TradeState{testID(1): {1: {}}})
+	}
+	if saving.saves != 1 || service.List()[0].Enabled {
+		t.Fatalf("saved %d times, enabled in memory %v; want once and disabled", saving.saves, service.List()[0].Enabled)
+	}
+}
+
+// Messages whose transaction turns out committed only when the states or the
+// strategies are reread wake the delivery again.
+func TestMonitorWakesTheDeliveryAfterRereading(t *testing.T) {
+	store := &lostAnswerStore{backtestStore: newBacktestStore(market.IntervalHour, nil)}
+	service := newBacktestService(t, store.backtestStore, Strategy{ID: testID(1), Name: "Hold", Expression: `close("1h") > 5`, Coins: []string{"LUNAUSDT"}, Enabled: true, Revision: 3})
+	service.store = store
+	monitor := NewMonitor(monitorStore{store.backtestStore}, store.backtestStore, testRegistry(t), noValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
+	woken := 0
+	monitor.OnMessagesQueued(func() { woken++ })
+	state := map[uuid.UUID]map[int64]TradeState{}
+	monitor.round(context.Background(), state) // the disable whose answer is lost
+	monitor.round(context.Background(), state) // rereads the strategies
+	if woken != 2 {
+		t.Fatalf("woke the delivery %d times after the strategies were reread, want 2", woken)
+	}
+	monitor.resync = true
+	monitor.round(context.Background(), state)
+	if woken != 3 {
+		t.Fatalf("woke the delivery %d times after the states were reread, want 3", woken)
+	}
+	monitor.round(context.Background(), state)
+	if woken != 3 {
+		t.Fatalf("a round that rereads nothing woke the delivery")
+	}
+}
+
+// lostAnswerStore commits every change but loses its answer.
+type lostAnswerStore struct{ *backtestStore }
+
+var errAnswerLost = errors.New("connection lost")
+
+// change applies apply to a copy of the strategy id.
+func (store *lostAnswerStore) change(id uuid.UUID, apply func(*Strategy)) error {
+	store.strategies = slices.Clone(store.strategies)
+	apply(&store.strategies[slices.IndexFunc(store.strategies, func(item Strategy) bool { return item.ID == id })])
+	return errAnswerLost
+}
+
+func (store *lostAnswerStore) CreateStrategy(_ context.Context, item Strategy) (uuid.UUID, error) {
+	item.ID, item.Revision, item.BaselinePending = testID(2), 1, item.Enabled
+	store.strategies = append(slices.Clone(store.strategies), item)
+	return uuid.Nil, errAnswerLost
+}
+
+func (store *lostAnswerStore) UpdateStrategy(_ context.Context, item Strategy, _, baseline bool) (int64, error) {
+	return 0, store.change(item.ID, func(stored *Strategy) {
+		item.Revision, item.BaselinePending = stored.Revision+1, baseline
+		*stored = item
+	})
+}
+
+func (store *lostAnswerStore) SetStrategyEnabled(_ context.Context, id uuid.UUID, enabled bool) (int64, error) {
+	return 0, store.change(id, func(stored *Strategy) { stored.Enabled, stored.Revision = enabled, stored.Revision+1 })
+}
+
+func (store *lostAnswerStore) DeleteStrategy(_ context.Context, id uuid.UUID) error {
+	store.strategies = slices.DeleteFunc(slices.Clone(store.strategies), func(item Strategy) bool { return item.ID == id })
+	return errAnswerLost
+}
+
+func (store *lostAnswerStore) DisableStrategyAtRevision(_ context.Context, id uuid.UUID, revision int64, _ []outbox.Message) (int64, bool, error) {
+	if stored := store.strategies[0]; !stored.Enabled || stored.Revision != revision {
+		return 0, false, nil
+	}
+	return 0, false, store.change(id, func(stored *Strategy) { stored.Enabled, stored.Revision = false, stored.Revision+1 })
 }
 
 // Each strategy subscribes only the coins it evaluates, and a signal of all
@@ -224,7 +378,7 @@ func (store *updatingStore) UpdateStrategy(_ context.Context, _ Strategy, retrad
 	return 2, nil
 }
 
-// A coin a strategy evaluates or reads through of leaving the active coins
+// A coin a strategy evaluates or reads through Of leaving the active coins
 // disables the strategy and tells the administrator.
 func TestMonitorHaltsStrategiesOfInactiveCoins(t *testing.T) {
 	for _, item := range []Strategy{
@@ -234,14 +388,42 @@ func TestMonitorHaltsStrategiesOfInactiveCoins(t *testing.T) {
 		disabling := &disablingStore{backtestStore: newBacktestStore(market.IntervalHour, nil)}
 		service := newBacktestService(t, disabling.backtestStore, item)
 		service.store = disabling
-		monitor := NewMonitor(monitorStore{disabling.backtestStore}, disabling.backtestStore, testRegistry(t), noValues{}, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+		monitor := NewMonitor(monitorStore{disabling.backtestStore}, disabling.backtestStore, testRegistry(t), noValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
+		woken := 0
+		monitor.OnMessagesQueued(func() { woken++ })
 		monitor.evaluate(context.Background(), map[uuid.UUID]map[int64]TradeState{})
 		if disabling.calls != 1 || service.List()[0].Enabled {
 			t.Fatalf("%s: disable calls %d, entry %+v", item.Name, disabling.calls, service.List()[0])
 		}
-		if sent := <-monitor.sends; sent.telegramID != 7 || !slices.Equal(sent.texts, []string{"<b>⛔ " + item.Name + " · 1h · disabled</b>\nnot an active coin: LUNAUSDT"}) {
-			t.Fatalf("%s: sent %+v", item.Name, sent)
+		want := []outbox.Message{{TelegramID: 7, Text: "<b>⛔ " + item.Name + " · 1h · disabled</b>\nnot an active coin: LUNAUSDT"}}
+		if !slices.Equal(disabling.messages, want) || woken != 1 {
+			t.Fatalf("%s: stored %+v and woke the delivery %d times", item.Name, disabling.messages, woken)
 		}
+	}
+}
+
+// An enabled strategy whose stored rules no longer compile is disabled and the
+// administrator told once; a disabled one stays as it is.
+func TestMonitorHaltsStrategiesThatNoLongerCompile(t *testing.T) {
+	var logs bytes.Buffer
+	disabling := &disablingStore{backtestStore: newBacktestStore(market.IntervalHour, nil)}
+	service := newBacktestService(t, disabling.backtestStore,
+		Strategy{ID: testID(1), Name: "Broken", Expression: `foo > 5`, Coins: []string{"BTCUSDT"}, Enabled: true, Revision: 3},
+		Strategy{ID: testID(2), Name: "Off", Expression: `foo > 5`, Coins: []string{"BTCUSDT"}, Revision: 3},
+	)
+	service.store = disabling
+	monitor := NewMonitor(monitorStore{disabling.backtestStore}, disabling.backtestStore, testRegistry(t), noValues{}, service, testCoins, 7, logging.New(&logs, "info", logging.Options{}))
+	for range 2 {
+		monitor.evaluate(context.Background(), map[uuid.UUID]map[int64]TradeState{})
+	}
+	if disabling.calls != 1 || service.List()[0].Enabled || len(disabling.messages) != 1 {
+		t.Fatalf("disable calls %d, messages %d, entry %+v", disabling.calls, len(disabling.messages), service.List()[0])
+	}
+	if sent := disabling.messages[0]; sent.TelegramID != 7 || !strings.HasPrefix(sent.Text, "<b>⛔ Broken · disabled</b>\ninvalid strategy: unknown name foo") {
+		t.Fatalf("sent %+v", sent)
+	}
+	if want := `"strategy_id":"` + testID(1).String() + `"`; !strings.Contains(logs.String(), want) {
+		t.Fatalf("logged %q, want %s", logs.String(), want)
 	}
 }
 
@@ -255,11 +437,11 @@ func (monitorStore) ListStrategyRecipients(context.Context, int64) ([]Recipient,
 	return []Recipient{{TelegramID: 7}}, nil
 }
 
-func (monitorStore) ReplaceStrategyStates(context.Context, uuid.UUID, int64, map[int64]TradeState) (bool, error) {
+func (monitorStore) ReplaceStrategyStates(context.Context, uuid.UUID, int64, map[int64]TradeState, []outbox.Message) (bool, error) {
 	panic("unexpected baseline")
 }
 
-func (monitorStore) SaveStrategyStates(context.Context, uuid.UUID, int64, map[int64]TradeState) ([]int64, error) {
+func (monitorStore) SaveStrategyStates(context.Context, uuid.UUID, int64, map[int64]TradeState, func([]int64) []outbox.Message) ([]int64, error) {
 	panic("unexpected states")
 }
 
@@ -282,24 +464,55 @@ func TestMonitorStartsCoinsNewToTheFavoritesSilently(t *testing.T) {
 		alert  bool
 	}{{map[int64]TradeState{}, false}, {map[int64]TradeState{1: {}}, true}} {
 		saving := &savingStore{monitorStore: monitorStore{store}}
-		monitor := NewMonitor(saving, store, testRegistry(t), closingValues{}, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+		monitor := NewMonitor(saving, store, testRegistry(t), closingValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
 		monitor.full = true
 		monitor.evaluate(context.Background(), map[uuid.UUID]map[int64]TradeState{testID(1): test.states})
-		if !reflect.DeepEqual(saving.saved, []int64{1}) || (len(monitor.sends) > 0) != test.alert {
-			t.Fatalf("states %v: saved %v, %d alerts", test.states, saving.saved, len(monitor.sends))
+		if !reflect.DeepEqual(saving.saved, []int64{1}) || (len(saving.messages) > 0) != test.alert {
+			t.Fatalf("states %v: saved %v, %d alerts", test.states, saving.saved, len(saving.messages))
 		}
 	}
 }
 
-type savingStore struct {
-	monitorStore
-	saved []int64
+// Only the coins whose states were stored alert, such as when another change
+// already stored the state of one.
+func TestMonitorAlertsOnlyOnStoredStates(t *testing.T) {
+	store := newBacktestStore(market.IntervalHour, nil)
+	service := newBacktestService(t, store, Strategy{ID: testID(1), Name: "Watch", Signal: true, Direction: DirectionLong, Expression: `close("1h") > 1`, Coins: []string{"BTCUSDT", "ETHUSDT"}, CoinSource: CoinsSelected, Enabled: true, Revision: 1})
+	service.InstrumentsChanged([]market.Instrument{{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}})
+	saving := &rejectingStore{savingStore: savingStore{monitorStore: monitorStore{store}}, rejected: 1}
+	monitor := NewMonitor(saving, store, testRegistry(t), closingValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
+	monitor.full = true
+	monitor.evaluate(context.Background(), map[uuid.UUID]map[int64]TradeState{testID(1): {1: {}, 2: {}}})
+	if len(saving.messages) != 1 || strings.Contains(saving.messages[0].Text, "BTCUSDT") || !strings.Contains(saving.messages[0].Text, "ETHUSDT") {
+		t.Fatalf("messages = %+v, want one about ETHUSDT only", saving.messages)
+	}
 }
 
-func (store *savingStore) SaveStrategyStates(_ context.Context, _ uuid.UUID, _ int64, states map[int64]TradeState) ([]int64, error) {
+// rejectingStore stores the states of every instrument but rejected.
+type rejectingStore struct {
+	savingStore
+	rejected int64
+	saves    int
+}
+
+func (store *rejectingStore) SaveStrategyStates(ctx context.Context, id uuid.UUID, revision int64, states map[int64]TradeState, messages func([]int64) []outbox.Message) ([]int64, error) {
+	store.saves++
+	accepted := maps.Clone(states)
+	delete(accepted, store.rejected)
+	return store.savingStore.SaveStrategyStates(ctx, id, revision, accepted, messages)
+}
+
+type savingStore struct {
+	monitorStore
+	saved    []int64
+	messages []outbox.Message
+}
+
+func (store *savingStore) SaveStrategyStates(_ context.Context, _ uuid.UUID, _ int64, states map[int64]TradeState, messages func([]int64) []outbox.Message) ([]int64, error) {
 	for id := range states {
 		store.saved = append(store.saved, id)
 	}
+	store.messages = messages(store.saved)
 	return store.saved, nil
 }
 
@@ -322,7 +535,7 @@ func TestMonitorRetriesAFailedRoundLater(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		service := newBacktestService(t, newBacktestStore(market.IntervalHour, nil), Strategy{ID: testID(1), Name: "Hold", Expression: `close("1h") > 5`, Coins: []string{"BTCUSDT"}, Enabled: true})
 		store := &failingStore{monitorStore: monitorStore{newBacktestStore(market.IntervalHour, nil)}}
-		monitor := NewMonitor(store, store.backtestStore, testRegistry(t), noValues{}, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+		monitor := NewMonitor(store, store.backtestStore, testRegistry(t), noValues{}, service, testCoins, 7, slog.New(slog.DiscardHandler))
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan error)
 		go func() { done <- monitor.Run(ctx) }()
@@ -391,14 +604,14 @@ func TestServiceSubscribesTheTrackerToWhatItsStrategiesRead(t *testing.T) {
 	store.favorites = []string{"BTCUSDT"}
 	// Only the administrator's favorites, user 0 here, count.
 	service.FavoritesChanged(5)
-	if err := service.ReloadFavorites(context.Background()); err != nil {
+	if _, err := service.Reload(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := tracker.subscribed(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("after another user's favorites change = %v, want %v", got, want)
 	}
 	service.FavoritesChanged(0)
-	if err := service.ReloadFavorites(context.Background()); err != nil {
+	if _, err := service.Reload(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	want[market.IntervalWeek] = []int64{1}
@@ -406,7 +619,7 @@ func TestServiceSubscribesTheTrackerToWhatItsStrategiesRead(t *testing.T) {
 		t.Fatalf("after a favorites change = %v, want %v", got, want)
 	}
 	service.store = &disablingStore{backtestStore: store}
-	if _, err := service.DisableAtRevision(context.Background(), testID(2), 0); err != nil {
+	if _, err := service.DisableAtRevision(context.Background(), testID(2), 0, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := tracker.subscribed(); !reflect.DeepEqual(got, map[market.CandleInterval][]int64{market.IntervalHour: {1}, market.IntervalWeek: {1}}) {
@@ -446,11 +659,11 @@ func TestFailedFavoritesReadIsReloadedLater(t *testing.T) {
 	store.favorites = []string{"BTCUSDT"}
 
 	service.FavoritesChanged(0)
-	if err := service.ReloadFavorites(context.Background()); err == nil {
-		t.Fatal("ReloadFavorites succeeded while the store fails")
+	if _, err := service.Reload(context.Background()); err == nil {
+		t.Fatal("Reload succeeded while the store fails")
 	}
 	failing.err = nil
-	if err := service.ReloadFavorites(context.Background()); err != nil {
+	if _, err := service.Reload(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := service.List()[0].favorites; !reflect.DeepEqual(got, []string{"BTCUSDT"}) {
@@ -546,7 +759,7 @@ func TestMonitorCatchesUpMissedCandlesLikeTheBacktest(t *testing.T) {
 				}
 			}
 			saving := &statesStore{monitorStore: monitorStore{store}}
-			monitor := NewMonitor(saving, store, testRegistry(t), storedValues{testRegistry(t), store}, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+			monitor := NewMonitor(saving, store, testRegistry(t), storedValues{testRegistry(t), store}, service, testCoins, 7, slog.New(slog.DiscardHandler))
 			monitor.now = func() time.Time { return backtestHour(test.latest + 1) }
 			monitor.full = test.full
 			monitor.pending[1] = struct{}{}
@@ -554,25 +767,24 @@ func TestMonitorCatchesUpMissedCandlesLikeTheBacktest(t *testing.T) {
 			if got := saving.states[1]; !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("stored state = %+v, want %+v", got, test.want)
 			}
-			if len(monitor.sends) != 1 {
-				t.Fatalf("%d alerts, want 1", len(monitor.sends))
-			}
-			if sent := <-monitor.sends; !slices.Equal(sent.texts, []string{test.alert}) {
-				t.Fatalf("alert = %q, want %q", sent.texts, test.alert)
+			if want := []outbox.Message{{TelegramID: 7, Text: test.alert}}; !slices.Equal(saving.messages, want) {
+				t.Fatalf("alerts = %+v, want %+v", saving.messages, want)
 			}
 		})
 	}
 }
 
-// statesStore stores every state it is given.
+// statesStore stores every state it is given with its messages.
 type statesStore struct {
 	monitorStore
-	states map[int64]TradeState
+	states   map[int64]TradeState
+	messages []outbox.Message
 }
 
-func (store *statesStore) SaveStrategyStates(_ context.Context, _ uuid.UUID, _ int64, states map[int64]TradeState) ([]int64, error) {
-	store.states = states
-	return slices.Collect(maps.Keys(states)), nil
+func (store *statesStore) SaveStrategyStates(_ context.Context, _ uuid.UUID, _ int64, states map[int64]TradeState, messages func([]int64) []outbox.Message) ([]int64, error) {
+	stored := slices.Collect(maps.Keys(states))
+	store.states, store.messages = states, messages(stored)
+	return stored, nil
 }
 
 // storedValues calculates every subscription over the latest stored
@@ -643,7 +855,7 @@ func TestMonitorCatchesUpDeepSpansFromTheFirstWarmCandle(t *testing.T) {
 			}
 
 			saving := &statesStore{monitorStore: monitorStore{store}}
-			monitor := NewMonitor(saving, store, registry, storedValues{registry, store}, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+			monitor := NewMonitor(saving, store, registry, storedValues{registry, store}, service, testCoins, 7, slog.New(slog.DiscardHandler))
 			monitor.now = func() time.Time { return backtestHour(latest + 1) }
 			monitor.full = true
 			monitor.evaluate(context.Background(), map[uuid.UUID]map[int64]TradeState{testID(1): {1: {OpenTime: backtestHour(stored)}}})
@@ -651,8 +863,8 @@ func TestMonitorCatchesUpDeepSpansFromTheFirstWarmCandle(t *testing.T) {
 				t.Fatalf("stored state at %s, want the latest candle", got)
 			}
 			var got []string
-			for len(monitor.sends) > 0 {
-				for _, line := range strings.Split(strings.Join((<-monitor.sends).texts, "\n"), "\n") {
+			for _, message := range saving.messages {
+				for line := range strings.SplitSeq(message.Text, "\n") {
 					if _, at, ok := strings.Cut(line, " · candle "); ok {
 						got = append(got, at)
 					}
@@ -682,7 +894,7 @@ func TestMonitorRetriesACatchUpPerInstrument(t *testing.T) {
 			candles := &countingCandles{err: test.err}
 			service.InstrumentsChanged([]market.Instrument{{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}})
 			saving := &statesStore{monitorStore: monitorStore{store}}
-			monitor := NewMonitor(saving, candles, testRegistry(t), test.values, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+			monitor := NewMonitor(saving, candles, testRegistry(t), test.values, service, testCoins, 7, slog.New(slog.DiscardHandler))
 			monitor.catchUpLimit = 1
 			start := time.Now()
 			latest := market.IntervalHour.LastClosedOpenTime(start)
@@ -737,7 +949,7 @@ func TestMonitorCatchesUpInChunks(t *testing.T) {
 	service := newBacktestService(t, store, Strategy{ID: testID(1), Name: "Hold", Expression: `close("1h") > 1`, Coins: []string{"BTCUSDT", "ETHUSDT"}, Enabled: true, Revision: 1})
 	service.InstrumentsChanged([]market.Instrument{{ID: 1, Symbol: "BTCUSDT"}, {ID: 2, Symbol: "ETHUSDT"}})
 	saving := &statesStore{monitorStore: monitorStore{store}}
-	monitor := NewMonitor(saving, store, testRegistry(t), storedValues{testRegistry(t), store}, service, nil, testCoins, 7, slog.New(slog.DiscardHandler))
+	monitor := NewMonitor(saving, store, testRegistry(t), storedValues{testRegistry(t), store}, service, testCoins, 7, slog.New(slog.DiscardHandler))
 	monitor.now = func() time.Time { return backtestHour(10) }
 	monitor.catchUpLimit = 1
 	monitor.full = true

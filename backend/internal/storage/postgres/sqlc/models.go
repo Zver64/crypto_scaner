@@ -48,6 +48,13 @@ type AppFavorite struct {
 	CreatedAt    pgtype.Timestamptz
 }
 
+type AppOutboxMessage struct {
+	ID         int64
+	TelegramID int64
+	Text       string
+	CreatedAt  pgtype.Timestamptz
+}
+
 type AppPriceAlert struct {
 	ID           int64
 	UserID       int64

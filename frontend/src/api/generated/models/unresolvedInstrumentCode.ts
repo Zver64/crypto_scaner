@@ -35,8 +35,5 @@ export type UnresolvedInstrumentCode = typeof UnresolvedInstrumentCode[keyof typ
 
 
 export const UnresolvedInstrumentCode = {
-  mapping_conflict: 'mapping_conflict',
-  mapping_not_found: 'mapping_not_found',
-  mapping_provider_unavailable: 'mapping_provider_unavailable',
   market_cap_missing: 'market_cap_missing',
 } as const;

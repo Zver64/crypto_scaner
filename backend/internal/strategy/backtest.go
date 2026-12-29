@@ -203,15 +203,15 @@ const maxBacktests = 2
 // evaluated, a zero bound leaving that side open; older candles still warm
 // the indicators up. It fails with ErrNotFound, ErrInvalidArgument for a
 // strategy that no longer compiles or reads a coin that is not active
-// through of, an empty symbol, or from after to, market.ErrInstrumentNotFound, and
+// through Of, an empty symbol, or from after to, market.ErrInstrumentNotFound, and
 // ErrBacktestBusy while maxBacktests others run.
 func (service *Service) Backtest(ctx context.Context, id uuid.UUID, symbol string, from, to time.Time, withChart bool) (Backtest, error) {
 	entry, err := service.Get(id)
 	if err != nil {
 		return Backtest{}, err
 	}
-	if entry.Compiled == nil {
-		return Backtest{}, invalid(entry.Problem)
+	if entry.Problem != nil {
+		return Backtest{}, entry.Problem
 	}
 	return service.backtest(ctx, entry, symbol, from, to, withChart)
 }

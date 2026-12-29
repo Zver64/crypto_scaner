@@ -31,4 +31,12 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export type EvaluationMetrics = {[key: string]: number};
+/**
+ * The value the criterion evaluated, under the name of its metric.
+ */
+export interface EvaluationMetrics {
+  /** The range of a `volatility` criterion. */
+  range_percent?: number;
+  /** The market capitalization of a `market_cap` criterion. */
+  market_cap_usd?: number;
+}

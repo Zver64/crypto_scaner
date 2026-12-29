@@ -12,22 +12,8 @@ import (
 	"crypto-scanner/internal/market"
 )
 
-func TestFactoryExposesVolatilityCriterionType(t *testing.T) {
-	factory := volatility.New()
-	if factory.Name() != "volatility" {
-		t.Fatalf("factory name = %q", factory.Name())
-	}
-	criterion, err := factory.Build(map[string]any{"unit": "days", "period": float64(1), "percentile": float64(50), "minimum_range_percent": float64(0)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if criterion.Name() != "volatility" {
-		t.Fatalf("criterion name = %q", criterion.Name())
-	}
-}
-
 func TestPercentileRequiresConfiguredShareToMeetThreshold(t *testing.T) {
-	c, err := volatility.New().Build(map[string]any{"unit": "days", "period": float64(4), "percentile": float64(75), "minimum_range_percent": float64(2)})
+	c, err := volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 4, Percentile: 75, MinimumRangePercent: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +26,7 @@ func TestPercentileRequiresConfiguredShareToMeetThreshold(t *testing.T) {
 }
 
 func TestPercentileDoesNotDependOnRangeOrderWithinWindow(t *testing.T) {
-	c, err := volatility.New().Build(map[string]any{"unit": "days", "period": float64(4), "percentile": float64(75), "minimum_range_percent": float64(0)})
+	c, err := volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 4, Percentile: 75, MinimumRangePercent: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +61,7 @@ func TestPercentileCalculationIsIdenticalAcrossCandleUnits(t *testing.T) {
 	data := []market.Candle{candle(start, 8), candle(start.Add(time.Hour), 1), candle(start.Add(2*time.Hour), 4), candle(start.Add(3*time.Hour), 2)}
 
 	for _, unit := range []analysis.Unit{analysis.UnitDays, analysis.UnitHours} {
-		c, err := volatility.New().Build(map[string]any{"unit": string(unit), "period": float64(4), "percentile": float64(75), "minimum_range_percent": float64(0)})
+		c, err := volatility.New(volatility.Parameters{Unit: unit, Period: 4, Percentile: 75, MinimumRangePercent: 0})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +79,7 @@ func TestHigherPercentileReturnsLowerRange(t *testing.T) {
 
 	values := make(map[float64]float64)
 	for _, percentile := range []float64{25, 75} {
-		c, err := volatility.New().Build(map[string]any{"unit": "days", "period": float64(4), "percentile": percentile, "minimum_range_percent": float64(0)})
+		c, err := volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 4, Percentile: percentile, MinimumRangePercent: 0})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +104,7 @@ func TestPercentileUsesNewestConfiguredHistoryAndReportsIt(t *testing.T) {
 		{unit: analysis.UnitHours, step: time.Hour},
 	} {
 		t.Run(string(test.unit), func(t *testing.T) {
-			c, err := volatility.New().Build(map[string]any{"unit": string(test.unit), "period": float64(2), "percentile": float64(50), "minimum_range_percent": float64(0)})
+			c, err := volatility.New(volatility.Parameters{Unit: test.unit, Period: 2, Percentile: 50, MinimumRangePercent: 0})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -150,7 +136,7 @@ func TestPercentileRejectsInsufficientHistory(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			c, err := volatility.New().Build(map[string]any{"unit": string(test.unit), "period": float64(test.period), "percentile": float64(50), "minimum_range_percent": float64(0)})
+			c, err := volatility.New(volatility.Parameters{Unit: test.unit, Period: test.period, Percentile: 50, MinimumRangePercent: 0})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -170,7 +156,7 @@ func TestPercentileRejectsInsufficientHistory(t *testing.T) {
 // A candle without a positive open leaves the instrument without enough
 // valid history, never failing the whole search.
 func TestPercentileTreatsAnInvalidCandleAsInsufficientHistory(t *testing.T) {
-	c, err := volatility.New().Build(map[string]any{"unit": "days", "period": float64(2), "percentile": float64(50), "minimum_range_percent": float64(0)})
+	c, err := volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 2, Percentile: 50, MinimumRangePercent: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +170,7 @@ func TestPercentileTreatsAnInvalidCandleAsInsufficientHistory(t *testing.T) {
 	}
 }
 func TestPercentileRejectsInvalidParameters(t *testing.T) {
-	_, err := volatility.New().Build(map[string]any{"unit": "days", "period": float64(1), "percentile": math.NaN(), "minimum_range_percent": float64(0)})
+	_, err := volatility.New(volatility.Parameters{Unit: analysis.UnitDays, Period: 1, Percentile: math.NaN(), MinimumRangePercent: 0})
 	if !errors.Is(err, analysis.ErrInvalidArgument) {
 		t.Fatalf("err=%v", err)
 	}

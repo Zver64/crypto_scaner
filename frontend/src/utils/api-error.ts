@@ -7,14 +7,15 @@ export type ApiError = ErrorType<ErrorResponse>;
 const unexpectedErrorMessage =
 	"An unexpected error occurred. Please try again.";
 
+const unresolvedAnalysisMessage =
+	"Market capitalization is unavailable for this instrument or is still loading. Try again shortly.";
+
 // Messages of failed queries: the analyses, candles, and the other reads that
 // notify through query meta.
 const queryErrorMessages = {
 	access_denied: "Your Telegram account does not have access to this scanner.",
 	insufficient_data: "There is not enough market history for this analysis.",
 	invalid_argument: "The request contains unsupported analysis criteria.",
-	market_cap_unavailable:
-		"Market capitalization is unavailable for this instrument or is still loading. Try again shortly.",
 	market_data_unavailable: "Market data is not ready yet. Try again shortly.",
 	symbol_not_found: "This instrument is unknown or no longer active.",
 	unauthenticated:
@@ -62,7 +63,7 @@ export function describeApiError(
 // The message of a failed query. An analysis answers 422 when an instrument's
 // market capitalization cannot be resolved, whatever its code.
 export function describeQueryError(error: ApiError): string {
-	if (error.status === 422) return queryErrorMessages.market_cap_unavailable;
+	if (error.status === 422) return unresolvedAnalysisMessage;
 	return describeApiError(error, {
 		fallback: unexpectedErrorMessage,
 		messages: queryErrorMessages,

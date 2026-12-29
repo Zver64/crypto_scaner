@@ -3,7 +3,6 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"testing"
 	"testing/synctest"
@@ -97,14 +96,6 @@ func completeSevenDayPrices(at time.Time, instrumentID int64) []market.ClosePric
 	return prices
 }
 
-func shortSevenDayPrices(at time.Time, instrumentID int64) []market.ClosePrice {
-	prices := make([]market.ClosePrice, 0, 73)
-	for slot := 96; slot < market.SevenDayPriceSlots; slot++ {
-		prices = append(prices, market.ClosePrice{InstrumentID: instrumentID, OpenTime: at.Add(time.Duration(slot-169) * time.Hour), Close: float64(slot)})
-	}
-	return prices
-}
-
 func assertCompleteSevenDayHistory(t *testing.T, window market.PriceHistoryWindow, prices []*float64) {
 	t.Helper()
 	if window.From.Format(time.RFC3339) != "1999-12-24T23:00:00Z" || window.To.Format(time.RFC3339) != "1999-12-31T23:00:00Z" {
@@ -116,12 +107,6 @@ func assertCompleteSevenDayHistory(t *testing.T, window market.PriceHistoryWindo
 	if prices[0] == nil || *prices[0] != 31 || prices[168] == nil || *prices[168] != 199 {
 		t.Fatalf("open hour was included or closed endpoints were wrong: %v / %v", prices[0], prices[168])
 	}
-}
-
-type failingHistoryHTTPStore struct{ httpStore }
-
-func (failingHistoryHTTPStore) ListClosePrices(context.Context, []int64, market.CandleInterval, time.Time, time.Time) ([]market.ClosePrice, error) {
-	return nil, errors.New("database unavailable")
 }
 
 func (s priceHistoryHTTPStore) ListActiveInstruments(ctx context.Context) ([]market.Instrument, error) {

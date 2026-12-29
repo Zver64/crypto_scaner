@@ -78,12 +78,6 @@ type Alert struct {
 	UpdatedAt    time.Time
 }
 
-type Fired struct {
-	Alert     Alert
-	Price     string
-	EventTime time.Time
-}
-
 type CRUDStore interface {
 	ListAlerts(context.Context, int64, string) ([]Alert, error)
 	// CreateAlert adds the instrument to the user's favorites when needed and
@@ -113,10 +107,16 @@ func New(store CRUDStore, live LiveIndex) (*Service, error) {
 }
 
 // OnFavoritesChanged sets the consumer of favorite changes, replacing any
-// earlier one. It runs when creating an alert added a favorite of the user
-// userID, which changes the monitored instruments.
+// earlier one. It runs when creating an alert added, or after a failure may
+// have added, a favorite of the user userID, which changes the monitored
+// instruments.
 func (s *Service) OnFavoritesChanged(listener func(userID int64)) {
 	s.favoritesChanged.Store(&listener)
+}
+func (s *Service) notifyFavorites(userID int64) {
+	if listener := s.favoritesChanged.Load(); listener != nil && *listener != nil {
+		(*listener)(userID)
+	}
 }
 func (s *Service) List(ctx context.Context, userID int64, symbol string) ([]Alert, error) {
 	return s.store.ListAlerts(ctx, userID, market.NormalizeSymbol(symbol))
@@ -128,11 +128,14 @@ func (s *Service) Create(ctx context.Context, userID int64, symbol, raw string) 
 	}
 	item, favoriteAdded, err := s.store.CreateAlert(ctx, userID, market.NormalizeSymbol(symbol), target)
 	if err != nil {
+		// The alert, and a favorite with it, may be stored all the same.
+		s.live.Changed()
+		s.notifyFavorites(userID)
 		return Alert{}, err
 	}
 	s.live.Apply(item)
-	if listener := s.favoritesChanged.Load(); favoriteAdded && listener != nil && *listener != nil {
-		(*listener)(userID)
+	if favoriteAdded {
+		s.notifyFavorites(userID)
 	}
 	return item, nil
 }
@@ -143,6 +146,8 @@ func (s *Service) Update(ctx context.Context, userID, id int64, raw string) (Ale
 	}
 	item, err := s.store.UpdateAlert(ctx, userID, id, target)
 	if err != nil {
+		// The change may be stored all the same.
+		s.live.Changed()
 		return Alert{}, err
 	}
 	s.live.Apply(item)

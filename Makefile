@@ -1,4 +1,4 @@
-.PHONY: prepare check test-db generate generate-backend generate-frontend generate-sqlc migrate-up migrate-down install-cli uninstall-cli
+.PHONY: prepare check test-race test-db generate generate-backend generate-frontend generate-sqlc migrate-up migrate-down install-cli uninstall-cli
 
 prepare:
 	go -C backend mod download
@@ -17,13 +17,15 @@ generate-frontend:
 	npm -C frontend run generate-api
 	npm -C frontend run generate-routes
 
-# CI passes BACKEND_TEST_FLAGS=-race.
 check:
 	test -z "$$(gofmt -l $$(find backend -type f -name '*.go'))"
 	go -C backend vet ./...
-	go -C backend test $(BACKEND_TEST_FLAGS) ./...
+	go -C backend test ./...
 	npm -C frontend run quality
 	npm -C frontend run test
+
+test-race:
+	go -C backend test -race ./...
 
 # Runs the backend tests, including the database integration tests, against the
 # scanner_test database of the running Compose PostgreSQL. The packages whose

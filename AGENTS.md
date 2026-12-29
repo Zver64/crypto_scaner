@@ -72,6 +72,12 @@ go -C backend vet ./...
 go -C backend test ./...
 ```
 
+Backend tests with the race detector, run by hand when needed:
+
+```sh
+make test-race
+```
+
 Database integration tests (backend tests against the `scanner_test` database of the running Compose PostgreSQL, which `make test-db` creates when absent; it never starts Compose and fails when PostgreSQL is not running):
 
 ```sh

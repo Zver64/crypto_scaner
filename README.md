@@ -22,8 +22,7 @@ A Telegram Mini App for scanning cryptocurrency markets and inspecting individua
 ### Prerequisites
 
 - Docker with Docker Compose
-- Go 1.26 or later
-- Node.js 24 and npm
+- [mise](https://mise.jdx.dev), [activated in your shell](https://mise.jdx.dev/getting-started.html#activate-mise), which installs Go and Node.js at the versions in [`mise.toml`](mise.toml)
 - A Telegram bot token and your Telegram user ID
 - An [ngrok](https://ngrok.com) account with its free static domain, and the [ngrok agent](https://ngrok.com/download) signed in with `ngrok config add-authtoken <token>`
 
@@ -50,10 +49,11 @@ The remaining settings have development-friendly defaults. See [`.env.example`](
 ### 2. Install dependencies
 
 ```sh
+mise install
 make prepare
 ```
 
-This installs Go and npm dependencies and configures the repository's Git hooks.
+This installs Go, Node.js, and the Go and npm dependencies, and configures the repository's Git hooks.
 
 ### 3. Start the backend
 
@@ -79,6 +79,8 @@ The development server listens on `http://127.0.0.1:3000` and proxies API reques
 | Command | Description |
 | --- | --- |
 | `make check` | Run backend and frontend checks and tests |
+| `make test-db` | Run the backend tests, including the database ones, against the running Compose PostgreSQL |
+| `make install-cli` | Install the `scanner` CLI and its zsh completion |
 | `make generate` | Regenerate OpenAPI bindings, sqlc SQL bindings, and the frontend API client |
 | `make generate-backend` | Regenerate Go API types and strict server bindings from the OpenAPI contract |
 | `make generate-sqlc` | Regenerate Go SQL bindings from sqlc queries |

@@ -17,9 +17,6 @@ const config = defineConfig(({ mode }) => {
 		"http://127.0.0.1:8080";
 
 	return {
-		optimizeDeps: {
-			include: ["@mantine/form"],
-		},
 		resolve: { tsconfigPaths: true },
 		plugins: [
 			devtools(),

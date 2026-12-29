@@ -2,6 +2,8 @@ module crypto-scanner/tools
 
 go 1.26.6
 
+toolchain go1.26.12
+
 tool (
 	github.com/evilmartians/lefthook/v2
 	github.com/siderolabs/conform/cmd/conform

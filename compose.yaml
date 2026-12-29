@@ -26,6 +26,7 @@ services:
 
   migrate:
     image: crypto-scanner-backend:dev
+    pull_policy: build
     build:
       context: ./backend
     env_file: .env
@@ -43,6 +44,7 @@ services:
 
   backend:
     image: crypto-scanner-backend:dev
+    pull_policy: build
     build:
       context: ./backend
     env_file: .env

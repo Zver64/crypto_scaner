@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine AS build
+FROM golang:1.26.12-alpine AS build
 
 # TA-Lib is compiled from C sources embedded in github.com/TA-Lib/ta-lib-cgo.
 RUN apk add --no-cache build-base

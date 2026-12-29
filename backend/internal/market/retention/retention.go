@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"crypto-scanner/internal/market"
@@ -78,6 +79,6 @@ func (pruner *Pruner) Prune(ctx context.Context) error {
 		candles += deleted
 	}
 	pruner.logger.InfoContext(ctx, "market history pruned", "operation", "prune", "outcome", "success",
-		"candles_deleted", candles, "instruments_deleted", len(symbols), "symbols", symbols)
+		"candles_deleted", candles, "instruments_deleted", len(symbols), "symbols", strings.Join(symbols, ", "))
 	return nil
 }

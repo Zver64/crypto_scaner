@@ -10,6 +10,10 @@ import (
 
 const redacted = "[REDACTED]"
 
+// Urgent marks an error record that the administrator must get at its first
+// occurrence, without waiting for it to recur (opsnotify).
+var Urgent = slog.Bool("urgent", true)
+
 // Options are the optional logger settings.
 type Options struct {
 	// Forward receives a copy of every redacted record at error level, with the attributes added through With, whatever the configured

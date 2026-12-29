@@ -140,7 +140,7 @@ func (service *Service) build(ctx context.Context, instrument *market.Instrument
 			return Page{}, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
 		}
 	}
-	service.logger.DebugContext(ctx, "chart range loaded", "symbol", page.Symbol, "interval", request.Interval, "limit", request.Limit, "warmup", warmup,
+	service.logger.DebugContext(ctx, "chart range loaded", "symbol", page.Symbol, "interval", string(request.Interval), "limit", request.Limit, "warmup", warmup,
 		"candles", len(stored.Candles), "load_duration", loadDuration)
 	return page, nil
 }

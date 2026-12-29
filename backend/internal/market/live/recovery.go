@@ -57,7 +57,7 @@ func (service *Service) read(ctx context.Context, key kline.Key, state *keyState
 			state.reading = false
 			service.mu.Unlock()
 			if ctx.Err() == nil {
-				service.readFailure.Warn(ctx, "live candle history read failed", "module", "market_live", "operation", "recover", "symbol", key.Symbol, "interval", key.Interval, "error", err)
+				service.readFailure.Warn(ctx, "live candle history read failed", "module", "market_live", "operation", "recover", "symbol", key.Symbol, "interval", string(key.Interval), "error", err)
 			}
 			return
 		}

@@ -9,6 +9,7 @@ import (
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
 	marketlive "crypto-scanner/internal/market/live"
+	"crypto-scanner/internal/platform/logging"
 )
 
 const (
@@ -74,11 +75,14 @@ type LiveSession struct {
 	retryAt  time.Time
 	// instrument is resolved by the first successful load.
 	instrument *market.Instrument
+	// calculation is the failure of calculating frames, which every stream
+	// event repeats.
+	calculation *logging.Failure
 }
 
 // NewLiveSession starts an empty session for one symbol and interval.
 func (service *Service) NewLiveSession(symbol string, interval market.CandleInterval) *LiveSession {
-	return &LiveSession{service: service, symbol: symbol, interval: interval, states: map[time.Time]marketlive.CandleState{}}
+	return &LiveSession{service: service, symbol: symbol, interval: interval, states: map[time.Time]marketlive.CandleState{}, calculation: logging.NewFailure(service.logger)}
 }
 
 // Apply records a live-service message and returns the trigger for the next
@@ -149,7 +153,7 @@ func (session *LiveSession) Next(ctx context.Context, trigger Trigger, limit int
 		if err != nil {
 			failing := !session.retryAt.IsZero()
 			session.retryAt = time.Now().Add(liveRetryDelay)
-			session.service.logger.WarnContext(ctx, "chart history build failed", "symbol", session.symbol, "interval", session.interval, "error", err)
+			session.service.logger.WarnContext(ctx, "chart history build failed", "symbol", session.symbol, "interval", string(session.interval), "error", err)
 			if !cached || trigger == TriggerRange {
 				if !failing || trigger == TriggerRange {
 					return Frame{}, false, err
@@ -184,9 +188,12 @@ func (session *LiveSession) Next(ctx context.Context, trigger Trigger, limit int
 		if trigger == TriggerRange {
 			return Frame{}, false, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
 		}
-		session.service.logger.DebugContext(ctx, "chart calculation failed", "symbol", session.symbol, "interval", session.interval, "trigger", trigger, "error", err)
+		if session.calculation.Mark() {
+			session.service.logger.WarnContext(ctx, "chart calculation failed", "symbol", session.symbol, "interval", string(session.interval), "trigger", trigger.String(), "error", err)
+		}
 		return Frame{}, false, nil
 	}
+	session.calculation.Recover(ctx, "chart calculation recovered", "symbol", session.symbol, "interval", string(session.interval))
 	frame = Frame{Page: extended, Snapshot: rebuild}
 	if !rebuild {
 		frame.Page = extended.since(pending.OpenTime)

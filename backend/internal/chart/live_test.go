@@ -1,13 +1,18 @@
 package chart_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"crypto-scanner/internal/chart"
 	"crypto-scanner/internal/indicator"
+	"crypto-scanner/internal/indicator/candle"
 	indicatortalib "crypto-scanner/internal/indicator/talib"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/market/kline"
@@ -102,6 +107,54 @@ func TestLiveSessionReloadsEverythingWhenTheTailIsNotEnough(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A chart whose calculation fails warns once however many trades repeat it,
+// and logs its recovery.
+func TestLiveSessionWarnsAboutFailedCalculations(t *testing.T) {
+	module := &failingModule{Implementation: candle.New()}
+	registry, err := indicator.NewRegistry(module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	store := &historyStub{candles: testCandles(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), 600)}
+	service, err := chart.NewService(store, registry, testDrawers(t, registry), emptyCatalog{}, slog.New(slog.NewTextHandler(&logs, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := service.NewLiveSession("BTCUSDT", market.IntervalHour)
+	next := func() bool {
+		_, ok, err := session.Next(t.Context(), applySnapshot(session, nil), chart.DefaultRange, []indicator.Selection{{Type: candle.Type}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	module.err = errors.New("calculation failed")
+	if next() || next() {
+		t.Fatal("a failed calculation sent a frame")
+	}
+	module.err = nil
+	if !next() || !next() {
+		t.Fatal("no frame after the calculation recovered")
+	}
+	if output := logs.String(); strings.Count(output, "\n") != 2 || strings.Count(output, "level=WARN") != 1 || strings.Count(output, "level=INFO") != 1 {
+		t.Fatalf("logged %q, want one warning and one recovery", output)
+	}
+}
+
+// failingModule fails calculations with err unless it is nil.
+type failingModule struct {
+	indicator.Implementation
+	err error
+}
+
+func (module *failingModule) Calculate(parameters indicator.Parameters, inputs indicator.Inputs) (indicator.Result, error) {
+	if module.err != nil {
+		return indicator.Result{}, module.err
+	}
+	return module.Implementation.Calculate(parameters, inputs)
 }
 
 func applySnapshot(session *chart.LiveSession, _ []market.Candle) chart.Trigger {

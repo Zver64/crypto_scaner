@@ -1,6 +1,6 @@
 // Package opsnotify delivers the process's error log records to the
 // administrator when they recur, so a lasting failure reaches them and a
-// passing one does not.
+// passing one does not. Records marked logging.Urgent need not recur.
 package opsnotify
 
 import (
@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/telegramhtml"
 )
 
@@ -64,7 +65,8 @@ type group struct {
 }
 
 // Notifier sends a record of a module and message when it recurs threshold
-// times within window, at most once per quietPeriod.
+// times within window, or at once when it is urgent, at most once per
+// quietPeriod.
 type Notifier struct {
 	queue  *Queue
 	sender Sender
@@ -134,7 +136,8 @@ func (n *Notifier) Flush(ctx context.Context) {
 }
 
 // receive counts record and returns its message when its group reached
-// threshold within window and was not sent within quietPeriod.
+// threshold within window, or record is urgent, and was not sent within
+// quietPeriod.
 func (n *Notifier) receive(record slog.Record) (string, bool) {
 	key := module(record) + "\x00" + record.Message
 	at := record.Time
@@ -149,7 +152,7 @@ func (n *Notifier) receive(record slog.Record) (string, bool) {
 	current.recent = slices.DeleteFunc(current.recent, func(earlier time.Time) bool { return at.Sub(earlier) >= window })
 	current.recent = append(current.recent, at)
 	current.latest = record
-	if len(current.recent) < threshold {
+	if len(current.recent) < threshold && !urgent(record) {
 		return "", false
 	}
 	current.sent, current.recent = at, nil
@@ -184,6 +187,16 @@ func (n *Notifier) send(ctx context.Context, text string) {
 	}
 }
 
+// urgent reports a record marked logging.Urgent.
+func urgent(record slog.Record) bool {
+	result := false
+	record.Attrs(func(attr slog.Attr) bool {
+		result = attr.Equal(logging.Urgent)
+		return !result
+	})
+	return result
+}
+
 func module(record slog.Record) string {
 	result := ""
 	record.Attrs(func(attr slog.Attr) bool {
@@ -214,6 +227,7 @@ func format(coins telegramhtml.Coins, record slog.Record) string {
 	record.Attrs(func(attr slog.Attr) bool {
 		switch attr.Key {
 		case "module": // in the title
+		case logging.Urgent.Key: // for the notifier only
 		case "symbol":
 			lines = append(lines, "symbol: "+coins.Symbol(attr.Value.String()))
 		default:

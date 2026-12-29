@@ -36,7 +36,7 @@ func (service *Service) seed(ctx context.Context, key kline.Key) {
 	defer cancel()
 	candle, err := service.current.CurrentCandle(ctx, key.Symbol, key.Interval)
 	if err != nil {
-		service.logger.InfoContext(ctx, "live candle seed failed", "module", "market_live", "operation", "seed", "symbol", key.Symbol, "interval", key.Interval, "error", err)
+		service.logger.InfoContext(ctx, "live candle seed failed", "module", "market_live", "operation", "seed", "symbol", key.Symbol, "interval", string(key.Interval), "error", err)
 		return
 	}
 	service.mu.Lock()

@@ -94,6 +94,10 @@ func (f *Failure) Error(ctx context.Context, msg string, args ...any) {
 	f.failures.Error(ctx, struct{}{}, msg, args...)
 }
 
+// Mark records a failure without logging and reports whether the operation
+// starts failing, for callers that log only the first of its failures.
+func (f *Failure) Mark() bool { return f.failures.Mark(struct{}{}) }
+
 // Recover forgets the failure and, when the operation was failing, logs msg
 // at INFO.
 func (f *Failure) Recover(ctx context.Context, msg string, args ...any) {

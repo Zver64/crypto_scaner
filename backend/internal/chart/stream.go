@@ -183,7 +183,7 @@ func (stream *liveStream) run(service *Service) {
 		if !sent {
 			return
 		}
-		attributes := []any{"operation", "chart_frame", "symbol", stream.key.Symbol, "interval", stream.key.Interval,
+		attributes := []any{"operation", "chart_frame", "symbol", stream.key.Symbol, "interval", string(stream.key.Interval),
 			"limit", limit, "snapshot", frame.Snapshot, "events", len(events), "build_duration", time.Since(started)}
 		switch {
 		case frame.Snapshot && !delivered:

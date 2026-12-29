@@ -47,13 +47,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	secrets := []string{cfg.DatabaseURL, cfg.TelegramBotToken, cfg.CoinGeckoDemoAPIKey}
-	if parsed, err := url.Parse(cfg.DatabaseURL); err == nil {
-		// Errors may quote the database password raw or URL-escaped.
-		if password, ok := parsed.User.Password(); ok {
-			secrets = append(secrets, password, url.QueryEscape(password))
-		}
-	}
+	secrets := logSecrets(cfg)
 	queue := opsnotify.NewQueue()
 	logger := logging.New(os.Stdout, cfg.LogLevel, logging.Options{Forward: queue.Forward}, secrets...)
 	// The notifier logs its own failures without forwarding them back.
@@ -61,6 +55,18 @@ func main() {
 	if err := run(ctx, cfg, logger, queue, notifierLogger); err != nil {
 		os.Exit(1)
 	}
+}
+
+// logSecrets lists the configured secrets that logs must not contain.
+func logSecrets(cfg config.ServerConfig) []string {
+	secrets := []string{cfg.DatabaseURL, cfg.TelegramBotToken, cfg.TelegramOIDCClientSecret, cfg.CoinGeckoDemoAPIKey}
+	if parsed, err := url.Parse(cfg.DatabaseURL); err == nil {
+		// Errors may quote the database password raw or URL-escaped.
+		if password, ok := parsed.User.Password(); ok {
+			secrets = append(secrets, password, url.QueryEscape(password))
+		}
+	}
+	return secrets
 }
 
 func validateArgs(args []string) error {

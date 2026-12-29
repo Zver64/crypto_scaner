@@ -371,7 +371,7 @@ func (tracker *Tracker) fill(ctx context.Context, loads map[historyKey]load, due
 		return false
 	}
 	for at, err := range failed {
-		tracker.logger.ErrorContext(ctx, "load closed indicator history failed", "module", "closed_indicator", "interval", at.interval, "error", err)
+		tracker.logger.ErrorContext(ctx, "load closed indicator history failed", "module", "closed_indicator", "interval", string(at.interval), "error", err)
 	}
 	tracker.mu.Lock()
 	defer tracker.mu.Unlock()

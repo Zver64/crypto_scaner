@@ -2,12 +2,14 @@ package opsnotify
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"crypto-scanner/internal/platform/logging"
 	"crypto-scanner/internal/telegramhtml"
 )
 
@@ -47,6 +49,27 @@ func TestRecordsSentWhenRecurring(t *testing.T) {
 	}
 	if want := []time.Duration{11 * time.Minute, 74 * time.Minute}; !slices.Equal(sent, want) {
 		t.Fatalf("sent at %v, want %v", sent, want)
+	}
+}
+
+// An urgent record is sent at its first occurrence, without the mark, and then
+// not again within quietPeriod.
+func TestUrgentRecordsAreSentAtOnce(t *testing.T) {
+	queue := NewQueue()
+	notifier, err := New(queue, &recordingSender{}, telegramhtml.Coins{}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger := logging.New(io.Discard, "info", logging.Options{Forward: queue.Forward}).With("module", "binance_exchange")
+	var texts []string
+	for range 2 {
+		logger.Error("banned", "status", 418, logging.Urgent)
+		if text, ok := notifier.receive(<-queue.records); ok {
+			texts = append(texts, text)
+		}
+	}
+	if want := []string{"<b>🛑 ERROR · binance_exchange</b>\nbanned\nstatus: <code>418</code>"}; !slices.Equal(texts, want) {
+		t.Fatalf("sent %q, want %q", texts, want)
 	}
 }
 

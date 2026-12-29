@@ -1,10 +1,18 @@
 import { notifications } from "@mantine/notifications";
-import type { QueryMeta } from "@tanstack/react-query";
+import { type QueryMeta, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getGetCurrentUserQueryKey } from "@/api/generated/api";
 import { createQueryClient } from "@/app/query-client";
-import { scopedUserQueryKey } from "@/features/favorites/user-query-scope";
+import {
+	isUserAccessBlocked,
+	subscribeToUserAccess,
+} from "@/features/favorites/access-block";
+import {
+	scopedUserQueryKey,
+	telegramUserScope,
+} from "@/features/favorites/user-query-scope";
+import { priceAlertsQueryOptions } from "@/features/price-alerts/query-options";
 
 vi.mock("@mantine/notifications", () => ({
 	notifications: { show: vi.fn<typeof notifications.show>() },
@@ -90,6 +98,37 @@ describe("createQueryClient", () => {
 				.getAll()
 				.map(({ queryKey }) => queryKey),
 		).toEqual([kept]);
+	});
+
+	it("requests the price alerts on screen once per access block", async () => {
+		vi.useFakeTimers();
+		const queryClient = createQueryClient();
+		const scope = telegramUserScope();
+		const queryFn = vi.fn<() => Promise<never>>(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			throw apiError(403);
+		});
+		const options = () => ({
+			...priceAlertsQueryOptions("BTCUSDT", scope, isUserAccessBlocked(scope)),
+			queryFn,
+		});
+		// Like a mounted component, the observer gets its options again after every
+		// result and every change of the access.
+		const observer = new QueryObserver(queryClient, options());
+		const render = () => queueMicrotask(() => observer.setOptions(options()));
+		const stopAccess = subscribeToUserAccess(render);
+		const stopResults = observer.subscribe(render);
+
+		await vi.advanceTimersByTimeAsync(14_000);
+		expect(queryFn).toHaveBeenCalledTimes(1);
+
+		// The block ends after 15 seconds.
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(queryFn).toHaveBeenCalledTimes(2);
+
+		stopResults();
+		stopAccess();
+		await vi.runAllTimersAsync();
 	});
 
 	it("rechecks the current user after a browser request answers 401", async () => {

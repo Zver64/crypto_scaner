@@ -17,7 +17,7 @@ function setBlockedScope(scope: string | undefined) {
 	for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+export function subscribeToUserAccess(listener: () => void) {
 	listeners.add(listener);
 	return () => {
 		listeners.delete(listener);
@@ -29,9 +29,13 @@ function isAccessError(error: unknown): boolean {
 	return status === 401 || status === 403;
 }
 
+export function isUserAccessBlocked(scope: string): boolean {
+	return blockedScope === scope;
+}
+
 // A 401 or 403 of a user-scoped request drops the user's cached data and
-// pauses the favorites list for 15 seconds; repeated failures while it is
-// paused do not extend the pause.
+// pauses the favorites and price alerts for 15 seconds; repeated failures while
+// they are paused do not extend the pause.
 export function handleUserAccessError(
 	queryClient: QueryClient,
 	error: unknown,
@@ -48,8 +52,8 @@ export function handleUserAccessError(
 
 export function useUserAccessBlocked(scope: string): boolean {
 	return useSyncExternalStore(
-		subscribe,
-		() => blockedScope === scope,
+		subscribeToUserAccess,
+		() => isUserAccessBlocked(scope),
 		() => false,
 	);
 }

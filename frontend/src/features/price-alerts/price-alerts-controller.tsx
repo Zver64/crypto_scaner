@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 
 import {
 	getListPriceAlertsQueryKey,
-	type listPriceAlertsResponseSuccess,
 	useCreatePriceAlert,
 	useDeletePriceAlert,
 	useListPriceAlerts,
@@ -14,10 +13,11 @@ import {
 } from "@/api/generated/api";
 import { fieldError, useAppForm } from "@/components/form";
 import { PageBlock } from "@/components/page-block";
+import { useUserAccessBlocked } from "@/features/favorites/access-block";
 import { invalidateFavoriteQueries } from "@/features/favorites/query-cache";
-import { scopedUserQueryKey } from "@/features/favorites/user-query-scope";
 import { PriceAlertForm } from "@/features/price-alerts/price-alert-form";
 import { PriceAlertList } from "@/features/price-alerts/price-alert-list";
+import { priceAlertsQueryOptions } from "@/features/price-alerts/query-options";
 import { priceTargetSchema } from "@/features/price-alerts/schemas";
 import type {
 	CurrentPriceSource,
@@ -39,9 +39,6 @@ function mutationErrorMessage(error: ApiError | null): string {
 	});
 }
 
-const selectAlerts = (response: listPriceAlertsResponseSuccess) =>
-	response.data;
-
 const emptyEditor: PriceAlertEditor = { editingID: undefined, target: "" };
 
 interface PriceAlertsControllerProps {
@@ -58,15 +55,9 @@ export function PriceAlertsController({
 	symbol,
 }: PriceAlertsControllerProps) {
 	const queryClient = useQueryClient();
+	const accessBlocked = useUserAccessBlocked(scope);
 	const query = useListPriceAlerts(symbol, {
-		query: {
-			meta: { userScoped: true },
-			queryKey: scopedUserQueryKey(getListPriceAlertsQueryKey(symbol), scope),
-			refetchInterval: 15_000,
-			refetchOnMount: "always",
-			retry: false,
-			select: selectAlerts,
-		},
+		query: priceAlertsQueryOptions(symbol, scope, accessBlocked),
 	});
 	const form = useAppForm({
 		defaultValues: emptyEditor,
@@ -164,8 +155,10 @@ export function PriceAlertsController({
 					}
 					priceSource={priceSource}
 				/>
-				{query.isPending ? <Text c="dimmed">Loading alerts…</Text> : null}
-				{query.isError ? (
+				{query.isPending && !accessBlocked ? (
+					<Text c="dimmed">Loading alerts…</Text>
+				) : null}
+				{query.isError || accessBlocked ? (
 					<Text c="red" size="sm">
 						Unable to load price alerts.
 					</Text>

@@ -1,5 +1,3 @@
-import { Center, Loader } from "@mantine/core";
-
 import { RefreshingOverlay } from "@/components/refreshing-overlay";
 import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
@@ -30,7 +28,7 @@ export function InstrumentAnalysisScreen({
 	// Wide screens and narrow ones arrange the blocks in layouts of their own.
 	const wide = useWideLayout();
 	const page = useCoinPage(symbol, settings);
-	const { isFetching, result } = page.analysis;
+	const { isFetching } = page.analysis;
 
 	const settingsForm = (
 		<VolatilitySettingsForm
@@ -42,29 +40,14 @@ export function InstrumentAnalysisScreen({
 		/>
 	);
 	const chart = (
-		<>
-			{isFetching && !result ? (
-				<Center mih={180}>
-					<Loader aria-label="Loading Instrument Analysis" />
-				</Center>
-			) : null}
-			{result ? (
-				<RefreshingOverlay
-					fillHeight={wide}
-					label="Refreshing Instrument Analysis"
-					visible={isFetching}
-				>
-					<CoinChart
-						failed={page.indicators.failed}
-						fillHeight={wide}
-						priceLevels={page.gridLevels ?? undefined}
-						ready={page.indicators.catalogs !== undefined}
-						source={page.chartSource}
-						symbol={symbol}
-					/>
-				</RefreshingOverlay>
-			) : null}
-		</>
+		<CoinChart
+			failed={page.indicators.failed}
+			fillHeight={wide}
+			priceLevels={page.gridLevels ?? undefined}
+			ready={page.indicators.catalogs !== undefined}
+			source={page.chartSource}
+			symbol={symbol}
+		/>
 	);
 	const calculator = page.calculatorReady ? (
 		<RefreshingOverlay

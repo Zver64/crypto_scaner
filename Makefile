@@ -17,10 +17,11 @@ generate-frontend:
 	npm -C frontend run generate-api
 	npm -C frontend run generate-routes
 
+# CI passes BACKEND_TEST_FLAGS=-race.
 check:
 	test -z "$$(gofmt -l $$(find backend -type f -name '*.go'))"
 	go -C backend vet ./...
-	go -C backend test ./...
+	go -C backend test $(BACKEND_TEST_FLAGS) ./...
 	npm -C frontend run quality
 	npm -C frontend run test
 
@@ -40,7 +41,7 @@ test-db:
 		docker compose exec -T postgres createdb -U "$$PGUSER" "$$db"; \
 	fi; \
 	db_packages=$$(grep -rl --include='*_test.go' CRYPTO_SCANNER_TEST_DATABASE_URL backend | xargs -n1 dirname | sort -u | sed 's|^backend|crypto-scanner|'); \
-	go -C backend test -count=1 $$(go -C backend list ./... | grep -vxF "$$db_packages"); \
+	go -C backend test $$(go -C backend list ./... | grep -vxF "$$db_packages"); \
 	CRYPTO_SCANNER_TEST_DATABASE_URL="postgres://$$(docker compose port postgres 5432)/$$db?sslmode=disable" \
 	CRYPTO_SCANNER_TEST_DATABASE_RESET_OK=1 \
 	go -C backend test -p 1 -count=1 $$db_packages

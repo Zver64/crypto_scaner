@@ -38,31 +38,41 @@ pre-commit:
             run: npm run typecheck
 
 pre-push:
-  parallel: true
+  piped: true
   jobs:
-    - name: backend tests
-      glob: "backend/**/*"
-      run: make test-db
-
-    # The same check as CI: generated files must match their sources.
+    # The same check as CI: generated files must match their sources. It runs
+    # first, because the other jobs read the files it regenerates.
     - name: generated files
       glob:
         - "backend/**/*"
         - "frontend/src/routes/**/*"
         - "frontend/orval.config.ts"
+        - "frontend/tsr.config.json"
+        - "frontend/package.json"
+        - "frontend/package-lock.json"
       run: >-
-        make generate && git diff --exit-code --
+        make generate &&
+        git status --porcelain --untracked-files=all --
         '*.gen.*' '*_gen.go'
         backend/internal/storage/postgres/sqlc
         frontend/src/api/generated
+        | (! grep .)
 
-    - name: frontend
-      root: "frontend/"
-      glob: "**/*"
+    - name: checks
       group:
-        piped: true
+        parallel: true
         jobs:
-          - name: quality
-            run: npm run quality
-          - name: tests
-            run: npm run test
+          - name: backend tests
+            glob: "backend/**/*"
+            run: make test-db
+
+          - name: frontend
+            root: "frontend/"
+            glob: "**/*"
+            group:
+              piped: true
+              jobs:
+                - name: quality
+                  run: npm run quality
+                - name: tests
+                  run: npm run test

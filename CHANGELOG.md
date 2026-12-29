@@ -1,5 +1,18 @@
 # Changelog
 
+## [10.0.2](https://github.com/Zver64/crypto_scaner/compare/v10.0.1...v10.0.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* ask before leaving a strategy with unsaved changes ([5e4146c](https://github.com/Zver64/crypto_scaner/commit/5e4146cc10b42c8228bec4184fa56b6a7d102636))
+* keep loaded settings and the signed-in user when a request fails ([f22b269](https://github.com/Zver64/crypto_scaner/commit/f22b2695d6cee7b3bc4060e55a8ec25e5aa67fb1))
+* keep Telegram notifications through failures and restarts and declare all API errors ([1e2884f](https://github.com/Zver64/crypto_scaner/commit/1e2884fa7b68cf00cec71a471373a0ab3dc76f1c))
+* load new candles before older history and report Binance rate limits and bans ([eb8a94f](https://github.com/Zver64/crypto_scaner/commit/eb8a94ff41e14860f4504d180754002330dde8a4))
+* pause price alert requests while the user's access is blocked ([8b60554](https://github.com/Zver64/crypto_scaner/commit/8b605544e9190ba0695a8ab7e537eb7735b9dcc2))
+* report urgent errors at once and redact the Telegram OIDC secret in logs ([7b6ebbd](https://github.com/Zver64/crypto_scaner/commit/7b6ebbd453aeeb064c614c7f6dca505541d8114e))
+* show the coin chart without waiting for the analysis ([6c9904b](https://github.com/Zver64/crypto_scaner/commit/6c9904b3e9436a82d645325ebab2af7158289168))
+
 ## [10.0.1](https://github.com/Zver64/crypto_scaner/compare/v10.0.0...v10.0.1) (2026-12-22)
 
 

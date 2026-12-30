@@ -15,7 +15,7 @@ import (
 const (
 	defaultHTTPAddress       = "127.0.0.1:8080"
 	defaultLogLevel          = "info"
-	defaultSyncWorkers       = 4
+	defaultSyncWorkers       = 16
 	defaultSyncRetryAttempts = 5
 	defaultShutdownTimeout   = 15 * time.Second
 	defaultSessionTTL        = 7 * 24 * time.Hour

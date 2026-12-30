@@ -143,6 +143,43 @@ func TestSchedulerDiscardsQueuedHourlyRunOnCancellation(t *testing.T) {
 	}
 }
 
+// Rounds due at the same boundary run in interval order, although startup runs
+// the daily one first.
+func TestSchedulerRunsRoundsDueTogetherInIntervalOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Every interval opens on Monday the first of a month.
+		boundary := time.Date(2000, time.May, 1, 0, 0, 0, 0, time.UTC)
+		time.Sleep(time.Until(boundary))
+		var rounds []market.CandleInterval
+		profiles := map[market.CandleInterval]marketsync.Runner{}
+		for _, interval := range market.CandleIntervals() {
+			profiles[interval] = syncFunc(func() {
+				if time.Now().After(boundary) {
+					rounds = append(rounds, interval)
+				}
+			})
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		result := make(chan error, 1)
+		go func() { result <- marketsync.NewScheduler(profiles, slog.New(slog.DiscardHandler)).Run(ctx) }()
+		time.Sleep(time.Minute)
+		cancel()
+		if err := <-result; err != nil {
+			t.Fatal(err)
+		}
+		if want := market.CandleIntervals(); !slices.Equal(rounds, want) {
+			t.Fatalf("rounds = %v, want %v", rounds, want)
+		}
+	})
+}
+
+// syncFunc is a runner whose synchronization calls it and leaves no backfill.
+type syncFunc func()
+
+func (sync syncFunc) Sync(context.Context) error { sync(); return nil }
+
+func (syncFunc) Backfill(context.Context) (bool, error) { return false, nil }
+
 // Older history waits until every interval has its new candles and reported
 // them, gives way to a synchronization due meanwhile after one request, and
 // reports the candles it loads.

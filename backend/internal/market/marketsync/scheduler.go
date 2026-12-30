@@ -116,7 +116,7 @@ func NextRun(interval market.CandleInterval, now time.Time) time.Time {
 }
 
 // Run starts catch-up work without blocking startup, schedules UTC-boundary
-// work, and waits for its worker and timer goroutines during cancellation.
+// work, and waits for its worker and timer goroutine during cancellation.
 func (scheduler *Scheduler) Run(ctx context.Context) error {
 	queue := newJobQueue()
 	var runs sync.WaitGroup
@@ -125,32 +125,46 @@ func (scheduler *Scheduler) Run(ctx context.Context) error {
 	worker := &worker{scheduler: scheduler, queue: queue, order: startupOrder, backfills: map[market.CandleInterval]finishedRun{}}
 	runs.Go(func() { worker.run(ctx) })
 	for _, interval := range startupOrder {
-		runner := scheduler.profiles[interval]
-		if runner == nil {
-			continue
-		}
-		profile := string(interval)
-		queue.enqueue(profile, runner)
-		runs.Add(1)
-		go func() {
-			defer runs.Done()
-			timer := time.NewTimer(time.Until(NextRun(interval, time.Now())))
-			defer timer.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-timer.C:
-					queue.enqueue(profile, runner)
-					timer.Reset(time.Until(NextRun(interval, time.Now())))
-				}
-			}
-		}()
+		scheduler.enqueue(queue, interval)
 	}
+	runs.Go(func() { scheduler.enqueueDue(ctx, queue) })
 
 	<-ctx.Done()
 	runs.Wait()
 	return nil
+}
+
+// enqueueDue enqueues the profiles at their interval boundaries until ctx is
+// done. Profiles due at the same boundary are enqueued in interval order, the
+// hourly one first: strategy messages of the longer intervals take their price
+// range from the latest hourly candles, which must be loaded by then.
+func (scheduler *Scheduler) enqueueDue(ctx context.Context, queue *jobQueue) {
+	from := time.Now()
+	for {
+		var next time.Time
+		for interval := range scheduler.profiles {
+			if run := NextRun(interval, from); next.IsZero() || run.Before(next) {
+				next = run
+			}
+		}
+		if next.IsZero() || backoff.Sleep(ctx, time.Until(next)) != nil {
+			return
+		}
+		now := time.Now()
+		for _, interval := range market.CandleIntervals() {
+			if !NextRun(interval, from).After(now) {
+				scheduler.enqueue(queue, interval)
+			}
+		}
+		from = now
+	}
+}
+
+// enqueue queues a synchronization of interval if it is scheduled.
+func (scheduler *Scheduler) enqueue(queue *jobQueue, interval market.CandleInterval) {
+	if runner := scheduler.profiles[interval]; runner != nil {
+		queue.enqueue(string(interval), runner)
+	}
 }
 
 // worker runs the queued synchronizations one at a time and, while none

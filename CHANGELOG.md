@@ -1,5 +1,13 @@
 # Changelog
 
+## [10.0.3](https://github.com/Zver64/crypto_scaner/compare/v10.0.2...v10.0.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep the calculator grid from changing the chart scale ([039dbda](https://github.com/Zver64/crypto_scaner/commit/039dbdacfcc0e9b0a9c9c1cffe4b79bea49023e1))
+* load closed candles faster and in a fixed interval order ([4042c0e](https://github.com/Zver64/crypto_scaner/commit/4042c0e6e13d335c7206d2f4a36f020c52cbd8e1))
+
 ## [10.0.2](https://github.com/Zver64/crypto_scaner/compare/v10.0.1...v10.0.2) (2026-12-29)
 
 

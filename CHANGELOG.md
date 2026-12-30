@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.0.5](https://github.com/Zver64/crypto_scaner/compare/v10.0.4...v10.0.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* calculate grid liquidation with the margin rate of each contract ([3944ca5](https://github.com/Zver64/crypto_scaner/commit/3944ca59d34ec511454fd68688d9fce829e10cd3))
+
 ## [10.0.4](https://github.com/Zver64/crypto_scaner/compare/v10.0.3...v10.0.4) (2026-12-30)
 
 

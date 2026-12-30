@@ -1,5 +1,16 @@
 # Changelog
 
+## [10.0.4](https://github.com/Zver64/crypto_scaner/compare/v10.0.3...v10.0.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* calculate only the newest chart candle with the native TA-Lib ([238bd6d](https://github.com/Zver64/crypto_scaner/commit/238bd6db5be1710ccd8d4fb24874e6479d8c76e9))
+* keep deep candle history only for favorites and strategy coins ([e004068](https://github.com/Zver64/crypto_scaner/commit/e004068ab2be8be189ae7dfd4ce591c5165730e7))
+* let the chart scroll back to the oldest stored candle ([fe2cb59](https://github.com/Zver64/crypto_scaner/commit/fe2cb59052e0f0dfece19dd39d6c507978390939))
+* say that deeper candle history is also for charts ([36b6977](https://github.com/Zver64/crypto_scaner/commit/36b697731b2eb47a89cbe4706b5c68db404ff29f))
+* stop reprocessing the whole chart on every price update ([57aa06e](https://github.com/Zver64/crypto_scaner/commit/57aa06ec812db47ea7177b198e4141b37c7c7a0c))
+
 ## [10.0.3](https://github.com/Zver64/crypto_scaner/compare/v10.0.2...v10.0.3) (2026-12-30)
 
 

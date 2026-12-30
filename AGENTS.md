@@ -8,6 +8,7 @@ Telegram Mini App for scanning cryptocurrency markets and analyzing instruments.
 - `frontend/`: React Telegram Mini App built with Vite and TanStack Router.
 - `backend/cmd/scanner`: the `scanner` CLI for creating strategies and backtesting saved or unsaved ones against a running backend (see CLI below).
 - `docs/strategy-language.md`: reference of the strategy expression language.
+- `docs/research/`: facts that were hard to find, one Markdown file per topic, such as `exchanges.md` (coin selection, bot availability, and API differences of Binance, Bybit, and others) and `grid-bots.md` (grid bot formulas). Read the matching file before researching a topic, and add new findings to it.
 - `docs/plans/`: local plans (gitignored), one Markdown file per task, written in Russian: `# Title`, then `## Цель` (the result the user wants), `## Контекст` (what exists, with paths), `## Что сделать` (steps as Markdown checkboxes, `- [ ]`, which the executing agent ticks `- [x]` as it completes them). A plan holds only decided work: ask the user every open question before writing it, and never leave questions or undecided options in a plan. Add a plan there when the user postpones a task or when subagents execute a task; delete it once the task is done.
 - `compose.yaml`: local PostgreSQL, migrations, and backend development stack (frontend runs on the host).
 - `compose.production.yaml`: production deployment stack.

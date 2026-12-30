@@ -215,13 +215,14 @@ func (store *Store) ListLatestCandles(ctx context.Context, instrumentIDs []int64
 
 func compareOpenTime(left, right market.Candle) int { return left.OpenTime.Compare(right.OpenTime) }
 
-// PruneCandles keeps the newest keep candles of interval per instrument and
-// returns how many were deleted.
-func (store *Store) PruneCandles(ctx context.Context, interval market.CandleInterval, keep int) (int64, error) {
-	if !interval.Valid() || keep < 1 || int64(keep) > math.MaxInt32 {
+// PruneCandles keeps the newest candles of interval per instrument, deepKeep
+// of an instrument that is anyone's favorite or chosen for a strategy, enabled
+// or not, and keep of any other, and returns how many were deleted.
+func (store *Store) PruneCandles(ctx context.Context, interval market.CandleInterval, keep, deepKeep int) (int64, error) {
+	if !interval.Valid() || keep < 1 || deepKeep < keep || int64(deepKeep) > math.MaxInt32 {
 		return 0, fmt.Errorf("invalid candle retention")
 	}
-	deleted, err := store.queries.PruneCandles(ctx, generated.PruneCandlesParams{Interval: string(interval), KeepCount: int32(keep)})
+	deleted, err := store.queries.PruneCandles(ctx, generated.PruneCandlesParams{Interval: string(interval), KeepCount: int32(keep), DeepKeepCount: int32(deepKeep)})
 	if err != nil {
 		return 0, fmt.Errorf("prune %s candles: %w", interval, err)
 	}

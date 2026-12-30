@@ -215,30 +215,41 @@ func (q *Queries) ListLatestCandles(ctx context.Context, arg ListLatestCandlesPa
 const pruneCandles = `-- name: PruneCandles :execrows
 DELETE FROM binance_spot.candles AS candle
 USING (
-    SELECT instrument.id AS instrument_id, cutoff.open_time
-    FROM binance_spot.instruments AS instrument
+    SELECT kept.instrument_id, cutoff.open_time
+    FROM (
+        SELECT instrument.id AS instrument_id,
+               CASE WHEN EXISTS (SELECT FROM app.favorites AS favorite WHERE favorite.instrument_id = instrument.id)
+                      OR EXISTS (SELECT FROM app.strategy_coins AS coin WHERE coin.instrument_id = instrument.id)
+                    THEN $1::int
+                    ELSE $2::int
+               END AS candle_count
+        FROM binance_spot.instruments AS instrument
+    ) AS kept
     CROSS JOIN LATERAL (
         SELECT recent.open_time
         FROM binance_spot.candles AS recent
-        WHERE recent.instrument_id = instrument.id AND recent.interval = $1
+        WHERE recent.instrument_id = kept.instrument_id AND recent.interval = $3
         ORDER BY recent.open_time DESC
-        OFFSET $2::int
+        OFFSET kept.candle_count
         LIMIT 1
     ) AS cutoff
 ) AS bound
 WHERE candle.instrument_id = bound.instrument_id
-  AND candle.interval = $1
+  AND candle.interval = $3
   AND candle.open_time <= bound.open_time
 `
 
 type PruneCandlesParams struct {
-	Interval  string
-	KeepCount int32
+	DeepKeepCount int32
+	KeepCount     int32
+	Interval      string
 }
 
-// Keeps the newest keep_count candles of the interval per instrument.
+// Keeps the newest candles of the interval per instrument: deep_keep_count of
+// an instrument that is anyone's favorite or chosen for a strategy, enabled or
+// not, and keep_count of any other.
 func (q *Queries) PruneCandles(ctx context.Context, arg PruneCandlesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, pruneCandles, arg.Interval, arg.KeepCount)
+	result, err := q.db.Exec(ctx, pruneCandles, arg.DeepKeepCount, arg.KeepCount, arg.Interval)
 	if err != nil {
 		return 0, err
 	}

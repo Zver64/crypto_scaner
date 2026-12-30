@@ -1,6 +1,7 @@
-// Package retention bounds stored market history. It keeps a fixed number of
-// the newest candles per instrument and interval, and removes instruments the
-// exchange no longer trades once nobody has them as a favorite.
+// Package retention bounds stored market history. It keeps the newest
+// candles per instrument and interval, more of them for favorites and coins of
+// strategies, and removes instruments the exchange no longer trades once
+// nobody has them as a favorite.
 package retention
 
 import (
@@ -26,23 +27,26 @@ const (
 
 // Store is the persistence boundary required by the pruner.
 type Store interface {
-	// PruneCandles keeps the newest keep candles of an interval per instrument.
-	PruneCandles(context.Context, market.CandleInterval, int) (int64, error)
+	// PruneCandles keeps the newest candles of an interval per instrument:
+	// deepKeep of an instrument that is anyone's favorite or chosen for a
+	// strategy, enabled or not, and keep of any other.
+	PruneCandles(ctx context.Context, interval market.CandleInterval, keep, deepKeep int) (int64, error)
 	// DeleteDelistedInstruments removes, with their candles, instruments
 	// inactive since before the given time that nobody has favorited.
-	DeleteDelistedInstruments(context.Context, time.Time) ([]string, error)
+	DeleteDelistedInstruments(ctx context.Context, inactiveBefore time.Time) ([]string, error)
 }
 
 // Pruner deletes history beyond the kept depth once a week.
 type Pruner struct {
-	store  Store
-	logger *slog.Logger
-	keep   int
+	store          Store
+	logger         *slog.Logger
+	keep, deepKeep int
 }
 
-// New creates a pruner that keeps keep candles per instrument and interval.
-func New(store Store, logger *slog.Logger, keep int) *Pruner {
-	return &Pruner{store: store, logger: logger.With("module", "market_retention"), keep: keep}
+// New creates a pruner that keeps, per interval, deepKeep candles of favorites
+// and coins of strategies and keep candles of other instruments.
+func New(store Store, logger *slog.Logger, keep, deepKeep int) *Pruner {
+	return &Pruner{store: store, logger: logger.With("module", "market_retention"), keep: keep, deepKeep: deepKeep}
 }
 
 // Run prunes shortly after startup and then weekly until ctx is cancelled.
@@ -72,7 +76,7 @@ func (pruner *Pruner) Prune(ctx context.Context) error {
 	}
 	var candles int64
 	for _, interval := range market.CandleIntervals() {
-		deleted, err := pruner.store.PruneCandles(ctx, interval, pruner.keep)
+		deleted, err := pruner.store.PruneCandles(ctx, interval, pruner.keep, pruner.deepKeep)
 		if err != nil {
 			return err
 		}

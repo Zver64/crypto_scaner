@@ -234,7 +234,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 		{"coin metadata synchronizer", coinMetadataSynchronizer},
 		{"COIN-M perpetuals synchronizer", coinMPerpetuals},
 		{"market history loader", historyLoader},
-		{"market retention", retention.New(store, logger, market.RetentionDepth)},
+		{"market retention", retention.New(store, logger, market.SyncDepth, market.RetentionDepth)},
 		{"session pruner", sessions},
 	}}, nil
 }

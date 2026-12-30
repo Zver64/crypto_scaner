@@ -878,8 +878,10 @@ paths:
         Starts a background job that extends the stored closed history of
         each coin on each interval backwards to `depth` candles, or to the
         oldest candle Binance has, and returns at once. Synchronization keeps
-        only the latest 2,000 candles complete; deeper candles serve backtests
-        and stay until the retention pruner removes those beyond 20,000.
+        only the latest 2,000 candles complete; deeper candles serve backtests.
+        A weekly cleanup keeps up to 20,000 candles of coins that are any
+        user's favorite or chosen for any strategy, enabled or not, and only
+        the latest 2,000 of every other coin, including those loaded here.
         Histories already deep enough cost nothing, and a history that
         synchronization has not filled yet is skipped as `not_ready` while
         the job goes on. Pages are fetched at most

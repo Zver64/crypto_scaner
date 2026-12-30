@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -651,35 +652,75 @@ func TestPostgresStoreContracts(t *testing.T) {
 		}
 	})
 
-	t.Run("candle pruning keeps the newest candles per instrument and interval", func(t *testing.T) {
-		instruments, err := store.ListActiveInstruments(ctx)
-		if err != nil || len(instruments) < 2 {
-			t.Fatalf("list active instruments = %v, %v", instruments, err)
+	t.Run("candle pruning keeps more of favorites and coins of strategies", func(t *testing.T) {
+		active, err := store.ListActiveInstruments(ctx)
+		if err != nil {
+			t.Fatal(err)
 		}
-		many, few := instruments[0].ID, instruments[1].ID
+		symbols := []string{"PLAINUSDT", "SHORTUSDT", "FAVORITEUSDT", "STRATEGYUSDT"}
+		listed := slices.Clone(active)
+		for _, symbol := range symbols {
+			listed = append(listed, market.Instrument{Symbol: symbol, BaseAsset: strings.TrimSuffix(symbol, "USDT"), QuoteAsset: "USDT", Status: "TRADING", Active: true})
+		}
+		if err := store.ApplyInstrumentSnapshot(ctx, listed); err != nil {
+			t.Fatal(err)
+		}
+		owner, err := store.FindByTelegramID(ctx, 202)
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Cleanup(func() {
-			if _, err := db.Exec(ctx, `DELETE FROM binance_spot.candles WHERE interval = '1M'`); err != nil {
-				t.Errorf("clean monthly candles: %v", err)
+			for _, cleanup := range []string{
+				`DELETE FROM app.strategies WHERE name = 'Pruning'`,
+				`DELETE FROM app.favorites WHERE instrument_id IN (SELECT id FROM binance_spot.instruments WHERE symbol = 'FAVORITEUSDT')`,
+				`DELETE FROM binance_spot.candles WHERE interval = '1M'`,
+				`DELETE FROM binance_spot.instruments WHERE symbol IN ('PLAINUSDT', 'SHORTUSDT', 'FAVORITEUSDT', 'STRATEGYUSDT')`,
+			} {
+				if _, err := db.Exec(ctx, cleanup); err != nil {
+					t.Errorf("clean pruning fixtures: %v", err)
+				}
 			}
 		})
+		if _, err := store.AddFavorite(ctx, owner.ID, "FAVORITEUSDT"); err != nil {
+			t.Fatal(err)
+		}
+		// A created strategy is disabled.
+		if _, err := store.CreateStrategy(ctx, strategy.Strategy{Name: "Pruning", Direction: strategy.DirectionLong, Expression: `close("1h") > 1`, Coins: []string{"STRATEGYUSDT"}, CoinSource: strategy.CoinsSelected}); err != nil {
+			t.Fatal(err)
+		}
 		month := func(index int) time.Time {
 			return time.Date(2020, time.January, 1, 0, 0, 0, 0, time.UTC).AddDate(0, index, 0)
 		}
-		for instrumentID, count := range map[int64]int{many: 5, few: 2} {
-			for index := range count {
-				candle := market.Candle{InstrumentID: instrumentID, Interval: market.IntervalMonth, OpenTime: month(index), CloseTime: month(index + 1).Add(-time.Millisecond), Open: 1, High: 1, Low: 1, Close: 1}
+		const stored = 6
+		ids := make([]int64, len(symbols))
+		for i, symbol := range symbols {
+			instrument, err := store.GetActiveInstrumentBySymbol(ctx, symbol)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids[i] = instrument.ID
+			first := 0
+			if symbol == "SHORTUSDT" {
+				first = stored - 2
+			}
+			for index := first; index < stored; index++ {
+				candle := market.Candle{InstrumentID: instrument.ID, Interval: market.IntervalMonth, OpenTime: month(index), CloseTime: month(index + 1).Add(-time.Millisecond), Open: 1, High: 1, Low: 1, Close: 1}
 				if _, err := store.UpsertCandlesWithChanges(ctx, []market.Candle{candle}); err != nil {
 					t.Fatal(err)
 				}
 			}
 		}
-		deleted, err := store.PruneCandles(ctx, market.IntervalMonth, 3)
-		if err != nil || deleted != 2 {
-			t.Fatalf("PruneCandles() = %d, %v; want 2", deleted, err)
+		if _, err := store.PruneCandles(ctx, market.IntervalMonth, 3, 5); err != nil {
+			t.Fatal(err)
 		}
-		kept, err := store.ListLatestCandles(ctx, []int64{many, few}, market.IntervalMonth, 10)
-		if err != nil || len(kept[many]) != 3 || !kept[many][0].OpenTime.Equal(month(2)) || len(kept[few]) != 2 {
-			t.Fatalf("kept candles = %+v, %v; want the 3 newest and both of the shorter history", kept, err)
+		kept, err := store.ListLatestCandles(ctx, ids, market.IntervalMonth, stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, want := range []int{3, 2, 5, 5} {
+			if candles := kept[ids[i]]; len(candles) != want || !candles[0].OpenTime.Equal(month(stored-want)) {
+				t.Errorf("%s keeps %+v; want the %d newest", symbols[i], candles, want)
+			}
 		}
 		var otherIntervals int
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM binance_spot.candles WHERE interval <> '1M'`).Scan(&otherIntervals); err != nil || otherIntervals == 0 {

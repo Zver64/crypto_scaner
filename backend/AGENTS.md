@@ -22,7 +22,7 @@ Packages and dependency direction (domain never imports adapters):
 
 - Candles are written only by the one loader that `marketsync.Synchronizer` and `marketsync.Extender` share, through the one `marketsync.ObservableStore`. Every write of the latest `market.SyncDepth` candles must notify `OnCandlesChanged`: the in-memory windows of `closedindicator` rely on it.
 - Changes travel from their source to subscribers as events; do not poll.
-- `market.SyncDepth` (2,000) bounds synchronization and everything live (the OpenAPI chart `limit` and frontend limits mirror it; change them together); `market.RetentionDepth` (20,000) bounds what is kept and what backtests read. Deeper history comes only from administrator-started history loads. Only `market/retention` and the removal of delisted instruments delete candles.
+- `market.SyncDepth` (2,000) bounds synchronization and everything live (the OpenAPI chart `limit` and frontend limits mirror it; change them together); `market.RetentionDepth` (20,000) bounds history loads and what backtests read. `market/retention` keeps `market.RetentionDepth` candles of coins that are any user's favorite or chosen for any strategy, enabled or not, and `market.SyncDepth` of every other coin. Deeper history comes only from administrator-started history loads. Only `market/retention` and the removal of delisted instruments delete candles.
 - Synchronization processes instruments by descending market cap, those without one last. It loads only new candles and gaps; older history up to `market.SyncDepth` is loaded by `marketsync.Synchronizer.Backfill`, one exchange request at a time and only while no synchronization of any interval waits.
 
 ### Indicators and charts

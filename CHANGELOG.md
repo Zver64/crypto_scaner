@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.2.0](https://github.com/Zver64/crypto_scaner/compare/v10.1.0...v10.2.0) (2026-12-30)
+
+
+### Features
+
+* draw on the coin chart on phones ([b66e2b1](https://github.com/Zver64/crypto_scaner/commit/b66e2b1b81a4ab0ec031703147d72e5d70b6be6b))
+
 ## [10.1.0](https://github.com/Zver64/crypto_scaner/compare/v10.0.5...v10.1.0) (2026-12-30)
 
 

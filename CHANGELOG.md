@@ -1,5 +1,18 @@
 # Changelog
 
+## [10.1.0](https://github.com/Zver64/crypto_scaner/compare/v10.0.5...v10.1.0) (2026-12-30)
+
+
+### Features
+
+* add drawing tools to the coin chart ([f5159bb](https://github.com/Zver64/crypto_scaner/commit/f5159bbe59f5bbaf261973b1d4f7948753fd46ea))
+* choose the timeframes that show a chart drawing ([ad1f935](https://github.com/Zver64/crypto_scaner/commit/ad1f93579db0fd14ac982b8e780fa30c34f59a07))
+
+
+### Bug Fixes
+
+* move the ruler to the drawing strip and shorten timeframe buttons ([3f69f45](https://github.com/Zver64/crypto_scaner/commit/3f69f45a354d702f0312f2d5ae69bd53b7afb88a))
+
 ## [10.0.5](https://github.com/Zver64/crypto_scaner/compare/v10.0.4...v10.0.5) (2026-12-30)
 
 

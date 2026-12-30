@@ -85,7 +85,7 @@ type Dependencies struct {
 	Users Users
 	// Strategies serves the administrator's strategies.
 	Strategies Strategies
-	// HistoryLoads loads deeper candle history for backtests.
+	// HistoryLoads loads deeper candle history for charts and backtests.
 	HistoryLoads HistoryLoads
 }
 

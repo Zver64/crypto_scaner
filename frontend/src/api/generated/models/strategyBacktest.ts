@@ -66,7 +66,7 @@ export interface StrategyBacktest {
   to: string | null;
   /** Current outputs of all local indicator dependencies; excludes candle fields, functions, and `Of` reads. */
   indicator_columns: BacktestIndicatorColumn[];
-  /** Immutable closed history over the evaluated period, finest interval first. Empty unless chart was requested. No live updates or 2000-candle display limit. */
+  /** Immutable closed history over the evaluated period, finest interval first. Empty unless chart was requested. No live updates. */
   charts: BacktestChart[];
   summary: BacktestSummary;
   /** Trades, oldest first; the last one is open when the history ends before its sell. */

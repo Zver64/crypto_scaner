@@ -18,10 +18,6 @@ type history struct {
 	candles []market.Candle
 	// warmup is how many of candles precede the range.
 	warmup int
-	// origin is the index of the oldest candle the range has had. Indicators
-	// settle on the candles before it, so a candle leaving the range does not
-	// change where they start.
-	origin int
 	// limit is the range the client asked for.
 	limit int
 	// olderStored reports that storage holds candles older than candles.
@@ -33,12 +29,6 @@ func (history *history) shown() []market.Candle { return history.candles[history
 
 // hasMore reports closed candles older than the range.
 func (history *history) hasMore() bool { return history.warmup > 0 || history.olderStored }
-
-// keepNewest moves candles of the range beyond the newest count into the
-// warm-up.
-func (history *history) keepNewest(count int) {
-	history.warmup = max(history.warmup, len(history.candles)-count)
-}
 
 // index returns the index of the first candle opened at or after open, and
 // whether it opened then.
@@ -72,14 +62,15 @@ func (history *history) extend(older *history) {
 	if kept, _ := older.index(history.candles[0].OpenTime); kept > 0 {
 		history.candles = slices.Concat(older.candles[:kept], history.candles)
 		history.warmup += kept
-		history.olderStored = older.olderStored
+		// A read of everything stored shows that storage deleted what was
+		// older than older.
+		history.olderStored = history.olderStored && older.olderStored
 	}
 	oldest, _ := history.index(older.shown()[0].OpenTime)
 	if len(older.shown()) < history.limit {
-		oldest = min(oldest, history.warmup)
+		oldest = min(oldest, max(0, len(history.candles)-history.limit))
 	}
-	origin, _ := history.index(older.candles[older.origin].OpenTime)
-	history.warmup, history.origin = oldest, min(oldest, origin)
+	history.warmup = oldest
 }
 
 // replaceTail replaces the candles from the open time of the first of tail

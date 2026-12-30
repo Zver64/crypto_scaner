@@ -878,7 +878,8 @@ paths:
         Starts a background job that extends the stored closed history of
         each coin on each interval backwards to `depth` candles, or to the
         oldest candle Binance has, and returns at once. Synchronization keeps
-        only the latest 2,000 candles complete; deeper candles serve backtests.
+        only the latest 2,000 candles complete; deeper candles serve charts and
+        backtests.
         A weekly cleanup keeps up to 20,000 candles of coins that are any
         user's favorite or chosen for any strategy, enabled or not, and only
         the latest 2,000 of every other coin, including those loaded here.
@@ -2209,8 +2210,7 @@ components:
         limit:
           type: integer
           minimum: 1
-          maximum: 2000
-          description: Closed-candle range for this chart subscription; subscribing again with a larger value extends the range.
+          description: Closed-candle range for this chart subscription; subscribing again with a larger value extends the range. A range longer than the stored history gets all of it.
         indicators:
           type: array
           maxItems: 8
@@ -2491,7 +2491,7 @@ components:
           items: { $ref: "#/components/schemas/BacktestIndicatorColumn" }
         charts:
           type: array
-          description: Immutable closed history over the evaluated period, finest interval first. Empty unless chart was requested. No live updates or 2000-candle display limit.
+          description: Immutable closed history over the evaluated period, finest interval first. Empty unless chart was requested. No live updates.
           items: { $ref: "#/components/schemas/BacktestChart" }
         summary: { $ref: "#/components/schemas/BacktestSummary" }
         trades:

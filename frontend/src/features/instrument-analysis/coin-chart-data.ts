@@ -8,6 +8,7 @@ import type {
 	PriceHistorySource,
 } from "@/features/candle-chart";
 import {
+	candleIntervals,
 	chartIntervals,
 	defaultChartInterval,
 } from "@/features/candle-chart/intervals";
@@ -22,6 +23,7 @@ import {
 	createLiveStore,
 	type LiveCandlesState,
 } from "@/features/instrument-analysis/live-candle-store";
+import { utcUnitsBetween } from "@/utils/date-time-format";
 
 // A line missing from a snapshot, such as one still loading, draws nothing.
 const emptyChartLine: ChartLineData = {
@@ -44,8 +46,8 @@ export interface CoinChartData extends PriceHistorySource {
 	comparison?: PriceComparison;
 }
 
-const initialLimit = 200;
-const maxLimit = 2000;
+// The candles a chart opens with and every scroll back adds.
+const limitStep = 200;
 const comparisonSymbol = "BTCUSDT";
 const comparisonLabel = "BTC";
 // The backend owns each chart range: it sends a full snapshot whenever closed
@@ -96,29 +98,46 @@ export function createCoinChartData(
 	const intervals = new Map<CandleInterval, IntervalState>(
 		chartIntervals.map((interval) => [
 			interval,
-			{ limit: initialLimit, loadingMore: false },
+			{ limit: limitStep, loadingMore: false },
 		]),
 	);
 	let unsubscribeLive: (() => void) | undefined;
 	let shown: CandleInterval = defaultChartInterval;
-	const subscriptions = () => {
-		const limit = intervals.get(shown)?.limit ?? initialLimit;
-		return [
-			{
-				symbol: upper,
-				interval: shown,
-				limit,
-				indicators:
-					catalogs?.[shown].items.map(({ parameters, type }) => ({
-						parameters,
-						type,
-					})) ?? [],
-			},
-			...(comparing
-				? [{ symbol: comparisonSymbol, interval: shown, limit }]
-				: []),
-		];
+	// The ranges subscribed to. An open chart keeps the candles that close
+	// beyond its range, so a range is renewed only when a chart is requested.
+	const ranges = { coin: limitStep, comparison: limitStep };
+	// Covers every candle on the chart, including those that closed since the
+	// chart asked for its range.
+	const chartRange = () =>
+		Math.max(
+			intervals.get(shown)?.limit ?? limitStep,
+			closedCandleCount(live.getSnapshot(shown), shown),
+		);
+	const requestCharts = () => {
+		ranges.coin = ranges.comparison = chartRange();
+		connection?.setSubscriptions(subscriptions());
 	};
+	const subscriptions = () => [
+		{
+			symbol: upper,
+			interval: shown,
+			limit: ranges.coin,
+			indicators:
+				catalogs?.[shown].items.map(({ parameters, type }) => ({
+					parameters,
+					type,
+				})) ?? [],
+		},
+		...(comparing
+			? [
+					{
+						symbol: comparisonSymbol,
+						interval: shown,
+						limit: ranges.comparison,
+					},
+				]
+			: []),
+	];
 	const recompute = (interval: CandleInterval, force = false) => {
 		const current = intervals.get(interval);
 		if (!current) return;
@@ -141,12 +160,16 @@ export function createCoinChartData(
 						interval,
 						current.snapshot?.series,
 					);
+		const changed = current.input !== state;
 		current.input = state;
 		const candleCount = state.chart
 			? state.chart.history.candles.length + state.chart.end.candles.length
 			: 0;
 		const hasOlder = Boolean(state.chart?.history.has_more);
+		// Only a new state answers the request for older candles: an error left
+		// from an earlier request does not.
 		if (
+			changed &&
 			current.loadingMore &&
 			(state.error ||
 				(state.chart && (!hasOlder || candleCount >= current.limit)))
@@ -161,7 +184,7 @@ export function createCoinChartData(
 			error: state.error,
 			isLoading: !state.chart && !state.error,
 			isLoadingMore: current.loadingMore,
-			hasMore: hasOlder && current.limit < maxLimit,
+			hasMore: hasOlder,
 		};
 		notify();
 	};
@@ -179,6 +202,7 @@ export function createCoinChartData(
 		setEnabled(enabled) {
 			if (comparing === enabled) return;
 			comparing = enabled;
+			ranges.comparison = chartRange();
 			connection?.setSubscriptions(subscriptions());
 			notify();
 		},
@@ -209,13 +233,16 @@ export function createCoinChartData(
 				getToken: getSessionToken,
 				invalidateToken: invalidateSessionToken,
 				checkSession,
-				onConnectionChange: setConnection,
+				onConnectionChange(next) {
+					// Candles may have closed since the last connection.
+					if (next === "connecting") requestCharts();
+					setConnection(next);
+				},
 				onMessage(message) {
 					live.message(message);
 					compared?.message(message);
 				},
 			});
-			connection.setSubscriptions(subscriptions());
 			connection.connect();
 		},
 		stop() {
@@ -244,7 +271,7 @@ export function createCoinChartData(
 			const selected = chartIntervals.find((item) => item === interval);
 			if (!selected || selected === shown) return;
 			shown = selected;
-			connection?.setSubscriptions(subscriptions());
+			requestCharts();
 		},
 		loadOlder(interval) {
 			const selected = chartIntervals.find((item) => item === interval);
@@ -258,14 +285,37 @@ export function createCoinChartData(
 				!connection
 			)
 				return;
-			current.limit = Math.min(maxLimit, current.limit + initialLimit);
+			// Candles that closed while the chart was open are on it beyond the
+			// range asked for, so the next range counts from the chart.
+			const limit = current.snapshot.candleCount + limitStep;
 			current.loadingMore = true;
-			// Subscribing with a larger range makes the backend recalculate the
-			// indicators over the whole extended range and send a new snapshot.
-			connection.setSubscriptions(subscriptions());
+			if (limit === current.limit) {
+				// The request for this range failed; ask for it again.
+				for (const subscription of subscriptions()) {
+					connection.resync(subscription.symbol, selected);
+				}
+			} else {
+				current.limit = limit;
+				// Subscribing with a larger range makes the backend recalculate the
+				// indicators over the whole extended range and send a new snapshot.
+				requestCharts();
+			}
 			recompute(selected, true);
 		},
 	};
+}
+
+// How many candles have closed by now from the oldest one on the chart on.
+function closedCandleCount(
+	{ chart }: LiveCandlesState,
+	interval: CandleInterval,
+): number {
+	const last = chart?.end.candles.at(-1);
+	if (!chart || !last) return 0;
+	const count = chart.history.candles.length + chart.end.candles.length;
+	const { unit } = candleIntervals[interval];
+	const closedSince = utcUnitsBetween(last.open_time, Date.now(), unit);
+	return count - 1 + Math.max(0, closedSince);
 }
 
 const emptySnapshot: PriceHistorySnapshot = {

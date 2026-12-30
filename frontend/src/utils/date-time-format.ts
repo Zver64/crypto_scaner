@@ -34,3 +34,12 @@ export function shiftedUtcTime(
 ): number {
 	return dayjs.utc(value).add(amount, unit).valueOf();
 }
+
+// The number of whole calendar units in UTC from one time to another.
+export function utcUnitsBetween(
+	from: number | string,
+	to: number,
+	unit: ManipulateType,
+): number {
+	return dayjs.utc(to).diff(dayjs.utc(from), unit);
+}

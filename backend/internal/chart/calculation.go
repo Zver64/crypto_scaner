@@ -17,14 +17,14 @@ type calculation struct {
 	indicators []Calculated
 	// streams continue each of the indicators after candles.
 	streams []*indicator.CandleStream
-	// candles are the calculated candles, and origin and warmup those of
-	// their history: the series start at the first candle of the range.
-	candles        []market.Candle
-	origin, warmup int
+	// candles are the calculated candles, and warmup is that of their history:
+	// the series start at the first candle of the range.
+	candles []market.Candle
+	warmup  int
 }
 
 // calculate runs each indicator over its own Window of warm-up before the
-// origin of closed, so its values do not depend on the other indicators. The
+// range of closed, so its values do not depend on the other indicators. The
 // indicators are named by their position.
 func (service *Service) calculate(interval market.CandleInterval, closed *history, configs []indicator.Selection) (*calculation, error) {
 	// The indicators share the history, which converts each candle field once
@@ -32,14 +32,14 @@ func (service *Service) calculate(interval market.CandleInterval, closed *histor
 	prepared := indicator.NewHistory(interval, closed.candles)
 	result := &calculation{
 		interval: interval, indicators: make([]Calculated, len(configs)), streams: make([]*indicator.CandleStream, len(configs)),
-		candles: closed.candles, origin: closed.origin, warmup: closed.warmup,
+		candles: closed.candles, warmup: closed.warmup,
 	}
 	for index, config := range configs {
 		window, err := service.indicators.Window(config)
 		if err != nil {
 			return nil, err
 		}
-		outputs, stream, err := service.indicators.OpenRange(prepared, max(0, closed.origin-(window-1)), config)
+		outputs, stream, err := service.indicators.OpenRange(prepared, max(0, closed.warmup-(window-1)), config)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +73,7 @@ func aligned(runs []indicator.Series, first, count int) []float64 {
 // followed by others without a gap, and configs are the calculated indicators.
 func (calculated *calculation) continuedBy(closed *history, configs []indicator.Selection) bool {
 	count := len(calculated.candles)
-	if count > len(closed.candles) || calculated.origin != closed.origin || calculated.warmup > closed.warmup ||
+	if count > len(closed.candles) || calculated.warmup != closed.warmup ||
 		!slices.EqualFunc(calculated.candles, closed.candles[:count], sameInputs) ||
 		!slices.EqualFunc(calculated.indicators, configs, func(item Calculated, config indicator.Selection) bool { return sameSelection(item.Selection, config) }) {
 		return false
@@ -109,11 +109,8 @@ func (calculated *calculation) advance(closed *history) error {
 				series[name] = append(series[name], value)
 			}
 		}
-		for name, values := range series {
-			series[name] = values[closed.warmup-calculated.warmup:]
-		}
 	}
-	calculated.candles, calculated.warmup = closed.candles, closed.warmup
+	calculated.candles = closed.candles
 	return nil
 }
 

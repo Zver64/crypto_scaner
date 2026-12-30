@@ -1,13 +1,17 @@
 package httpapi
 
 import (
+	"bufio"
 	"cmp"
 	"context"
+	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"crypto-scanner/internal/auth"
@@ -85,6 +89,114 @@ func TestDeliverWritesFramesOfAKey(t *testing.T) {
 			t.Fatalf("message = %+v, want %s version %d", got, want, version)
 		}
 	}
+}
+
+// slowConn reads bytesPerSecond.
+type slowConn struct {
+	net.Conn
+	bytesPerSecond int
+}
+
+func (connection *slowConn) Read(buffer []byte) (int, error) {
+	count, err := connection.Conn.Read(buffer)
+	if connection.bytesPerSecond > 0 {
+		time.Sleep(time.Duration(count) * time.Second / time.Duration(connection.bytesPerSecond))
+	}
+	return count, err
+}
+
+// pipeResponse hands the handler its end of a pipe.
+type pipeResponse struct {
+	http.ResponseWriter
+	connection net.Conn
+}
+
+func (response pipeResponse) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return response.connection, bufio.NewReadWriter(bufio.NewReader(response.connection), bufio.NewWriter(response.connection)), nil
+}
+
+// capturedCharts hands the transport of a connection to the test.
+type capturedCharts struct {
+	liveTestCharts
+	transports chan chart.LiveTransport
+}
+
+func (charts capturedCharts) NewLiveClient(live chart.LiveCandles, transport chart.LiveTransport) (*chart.LiveClient, bool) {
+	charts.transports <- transport
+	return charts.liveTestCharts.NewLiveClient(live, transport)
+}
+
+// A slow client gets the long charts of a coin and its comparison and every
+// update that came meanwhile, and keeps its connection, also when the ping and
+// the updates after the charts wait for the network.
+func TestLiveCandlesReachASlowClient(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const snapshots, updates, snapshotSeconds, stall = 3, 80, 25, 20 * time.Second
+		charts := capturedCharts{transports: make(chan chart.LiveTransport, 1)}
+		handler := newLiveCandleHandler(liveTestAuthenticator{}, liveTestService{}, charts, slog.New(slog.DiscardHandler))
+		serverEnd, clientEnd := net.Pipe()
+		served := make(chan struct{})
+		go func() {
+			defer close(served)
+			request, err := http.ReadRequest(bufio.NewReader(serverEnd))
+			if err != nil {
+				t.Errorf("read the handshake: %v", err)
+				return
+			}
+			handler.ServeHTTP(pipeResponse{ResponseWriter: httptest.NewRecorder(), connection: serverEnd}, request)
+		}()
+		slow := &slowConn{Conn: clientEnd}
+		dialer := websocket.Dialer{Subprotocols: []string{liveCandleProtocol, "valid"}, NetDial: func(string, string) (net.Conn, error) { return slow, nil }}
+		connection, _, err := dialer.Dial("ws://scanner.example", http.Header{"Origin": {"https://scanner.example"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { connection.Close(); <-served }()
+		transport := <-charts.transports
+
+		key := kline.Key{Symbol: "BTCUSDT", Interval: market.IntervalHour}
+		candles := make([]market.Candle, 2000)
+		for index := range candles {
+			candles[index] = market.Candle{OpenTime: time.Now().Add(time.Duration(index) * time.Hour), Open: 1, High: 1, Low: 1, Close: 1}
+		}
+		page, err := chartWirePage(chart.Page{Symbol: key.Symbol, Candles: candles}, key.Interval)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slow.bytesPerSecond = len(encoded) / snapshotSeconds
+		go func() {
+			for range snapshots {
+				transport.Deliver(key, chart.Output{Frame: &chart.Frame{Snapshot: true, Page: chart.Page{Symbol: key.Symbol, Candles: candles}}})
+			}
+			for range updates {
+				time.Sleep(time.Second)
+				transport.Deliver(key, chart.Output{Frame: &chart.Frame{Page: chart.Page{Symbol: key.Symbol, Candles: candles[:1]}}})
+			}
+		}()
+		started := time.Now()
+		for index := range snapshots + updates {
+			if index == snapshots {
+				time.Sleep(stall)
+			}
+			// ReadJSON may leave the end of a message unread, and the stall
+			// must come after the whole of it.
+			_, data, err := connection.ReadMessage()
+			if err != nil {
+				t.Fatalf("message %d after %v: %v", index, time.Since(started), err)
+			}
+			var message LiveCandleServerMessage
+			if err := json.Unmarshal(data, &message); err != nil {
+				t.Fatal(err)
+			}
+			if snapshot := message.Type == Snapshot; snapshot != (index < snapshots) {
+				t.Fatalf("message %d is %s", index, message.Type)
+			}
+		}
+	})
 }
 
 // The handshake authenticates the session token offered after the live

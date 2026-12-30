@@ -1814,7 +1814,7 @@ type StrategyBacktest struct {
 	// Baselines References over the same evaluated period, net of the same fees; null for a signal and for a short strategy.
 	Baselines BacktestBaselines `json:"baselines"`
 
-	// Charts Immutable closed history over the evaluated period, finest interval first. Empty unless chart was requested. No live updates or 2000-candle display limit.
+	// Charts Immutable closed history over the evaluated period, finest interval first. Empty unless chart was requested. No live updates.
 	Charts []BacktestChart `json:"charts"`
 
 	// Direction How a strategy trades, long or short, or the price move a signal

@@ -27,16 +27,25 @@ import (
 
 const (
 	maxLiveConnections        = 128
-	maxLiveConnectionsPerUser = 4
+	maxLiveConnectionsPerUser = 8
 	// liveCandleProtocol is the WebSocket subprotocol of live candles. The
 	// client offers it followed by its session token, or alone to use the
 	// session cookie, and the handshake authenticates the session, so no
 	// unauthenticated socket is ever upgraded and the token never appears in
 	// the URL. The server selects only this protocol.
 	liveCandleProtocol = "crypto-scanner.live.v1"
-	clientWriteTimeout = 5 * time.Second
-	clientPongTimeout  = 60 * time.Second
+	// clientWriteTimeout bounds the write of any one message. A snapshot may
+	// hold the whole stored history, and a small message after it waits until
+	// the network has taken it.
+	clientWriteTimeout = 30 * time.Second
 	clientPingPeriod   = 25 * time.Second
+	// clientPongTimeout must exceed clientPingPeriod and two of
+	// clientWriteTimeout together: a ping waits for the message being written
+	// and may be as slow itself, and its pong comes after that.
+	clientPongTimeout = 120 * time.Second
+	// clientQueueSize holds the updates of a coin and its comparison, about
+	// one a second, while the snapshots of both are written.
+	clientQueueSize = 128
 	// sessionCheckPeriod bounds how long a connection outlives its session,
 	// for example after the user is deleted.
 	sessionCheckPeriod  = time.Minute
@@ -142,7 +151,7 @@ func (handler *liveCandleHandler) ServeHTTP(response http.ResponseWriter, reques
 			if message.Limit != nil {
 				limit = *message.Limit
 			}
-			if limit < 1 || limit > chart.MaxRange {
+			if limit < 1 {
 				client.enqueueKeyError(key, LiveCandleServerMessageCodeInvalidArgument, "Invalid chart range")
 				continue
 			}
@@ -300,7 +309,7 @@ type liveSocketClient struct {
 }
 
 func newLiveSocketClient(id string, connection *websocket.Conn, logger *slog.Logger) *liveSocketClient {
-	return &liveSocketClient{id: id, connection: connection, logger: logger, queue: make(chan LiveCandleServerMessage, 32), done: make(chan struct{})}
+	return &liveSocketClient{id: id, connection: connection, logger: logger, queue: make(chan LiveCandleServerMessage, clientQueueSize), done: make(chan struct{})}
 }
 func (client *liveSocketClient) ID() string { return client.id }
 func (client *liveSocketClient) enqueueWire(message LiveCandleServerMessage) bool {
@@ -333,32 +342,43 @@ func keyErrorMessage(key kline.Key, code LiveCandleServerMessageCode, message st
 func (client *liveSocketClient) writeError(code LiveCandleServerMessageCode, message string) {
 	client.writeMu.Lock()
 	defer client.writeMu.Unlock()
-	_ = client.connection.SetWriteDeadline(time.Now().Add(clientWriteTimeout))
+	deadline := time.Now().Add(clientWriteTimeout)
+	_ = client.connection.SetWriteDeadline(deadline)
 	_ = client.connection.WriteJSON(LiveCandleServerMessage{Type: Error, Code: &code, Message: &message})
-	_ = client.connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, message), time.Now().Add(clientWriteTimeout))
+	_ = client.connection.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, message), deadline)
 }
 func (client *liveSocketClient) writeLoop() {
 	ticker := time.NewTicker(clientPingPeriod)
 	defer ticker.Stop()
+	defer client.Close()
 	for {
+		// A ping that is due goes before the queued messages, so slow ones in
+		// a row do not hold it back.
+		select {
+		case <-ticker.C:
+			if !client.ping() {
+				return
+			}
+		default:
+		}
 		select {
 		case <-client.done:
 			return
 		case message := <-client.queue:
 			if !client.write(message) {
-				client.Close()
 				return
 			}
 		case <-ticker.C:
-			client.writeMu.Lock()
-			err := client.connection.WriteControl(websocket.PingMessage, nil, time.Now().Add(clientWriteTimeout))
-			client.writeMu.Unlock()
-			if err != nil {
-				client.Close()
+			if !client.ping() {
 				return
 			}
 		}
 	}
+}
+func (client *liveSocketClient) ping() bool {
+	client.writeMu.Lock()
+	defer client.writeMu.Unlock()
+	return client.connection.WriteControl(websocket.PingMessage, nil, time.Now().Add(clientWriteTimeout)) == nil
 }
 func (client *liveSocketClient) write(message LiveCandleServerMessage) bool {
 	client.writeMu.Lock()

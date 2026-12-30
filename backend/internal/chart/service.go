@@ -19,9 +19,6 @@ var ErrInvalidRequest = errors.New("invalid chart request")
 const (
 	// DefaultRange is the initial chart range; larger ranges come from scroll-back.
 	DefaultRange = 200
-	// MaxRange bounds the number of closed candles in one chart to the
-	// history synchronization keeps complete.
-	MaxRange = market.SyncDepth
 	// MaxIndicators bounds the indicator selection of one chart.
 	MaxIndicators        = 8
 	maxIndicatorLookback = 5000
@@ -113,9 +110,6 @@ func (service *Service) load(ctx context.Context, instrument *market.Instrument,
 	if service == nil || symbol == "" || !request.Interval.Valid() || request.Limit <= 0 {
 		return history{}, fmt.Errorf("%w: symbol, interval, and limit are required", ErrInvalidRequest)
 	}
-	if request.Limit > MaxRange {
-		return history{}, fmt.Errorf("%w: chart range exceeds limit", ErrInvalidRequest)
-	}
 	warmup, err := service.warmup(request.Indicators)
 	if err != nil {
 		return history{}, err
@@ -136,7 +130,7 @@ func (service *Service) load(ctx context.Context, instrument *market.Instrument,
 	split := max(0, len(stored.Candles)-request.Limit)
 	service.logger.DebugContext(ctx, "chart range loaded", "symbol", instrument.Symbol, "interval", string(request.Interval), "limit", request.Limit, "warmup", warmup,
 		"candles", len(stored.Candles), "load_duration", loadDuration)
-	return history{instrument: *instrument, candles: stored.Candles, warmup: split, origin: split, limit: request.Limit, olderStored: stored.HasMore}, nil
+	return history{instrument: *instrument, candles: stored.Candles, warmup: split, limit: request.Limit, olderStored: stored.HasMore}, nil
 }
 
 // Validate checks an indicator selection before any history is loaded.

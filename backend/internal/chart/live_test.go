@@ -258,8 +258,8 @@ func TestLiveSessionCalculatesOnlyTheNewestCandle(t *testing.T) {
 	}
 }
 
-// A chart keeps its oldest candle when others close, up to MaxRange, also after
-// storage deleted it, and indicators go on from where they started.
+// A chart keeps its oldest candle when others close, also after storage deleted
+// it, and indicators go on from where they started.
 func TestLiveSessionKeepsItsOldestCandle(t *testing.T) {
 	const count = 2600
 	all := testCandles(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), count)
@@ -273,7 +273,7 @@ func TestLiveSessionKeepsItsOldestCandle(t *testing.T) {
 		{name: "initial range", opened: 600, limit: chart.DefaultRange},
 		{name: "whole stored history", opened: 150, limit: chart.DefaultRange},
 		{name: "deleted oldest candles", opened: 700, deleted: 300, limit: 600},
-		{name: "maximum range", opened: 2500, limit: chart.MaxRange - 10},
+		{name: "range beyond the synchronized history", opened: 2500, limit: market.SyncDepth + 100},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -300,7 +300,7 @@ func TestLiveSessionKeepsItsOldestCandle(t *testing.T) {
 			store.candles = slices.Clone(store.candles)
 			store.candles[len(store.candles)-1].Close++
 			corrected := next(applySnapshot(session, nil))
-			shown := min(len(first.Candles)+closes, chart.MaxRange)
+			shown := len(first.Candles) + closes
 			want := all[test.opened+closes-shown : test.opened+closes]
 			if !slices.Equal(last.Candles, want) {
 				t.Fatalf("the chart has %d candles from %v, want %d from %v", len(last.Candles), last.Candles[0].OpenTime, shown, want[0].OpenTime)
@@ -320,8 +320,47 @@ func TestLiveSessionKeepsItsOldestCandle(t *testing.T) {
 	}
 }
 
+// A chart scrolls back to the oldest candle there is, and reports older ones
+// until then, also when storage deletes some that the chart has or has not read.
+func TestLiveSessionScrollsBackToTheOldestCandle(t *testing.T) {
+	all := testCandles(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), market.SyncDepth+600)
+	selections := []indicator.Selection{{Type: indicatortalib.EMAType, Parameters: indicator.Parameters{"period": 30}}}
+	for _, test := range []struct {
+		name string
+		// kept is how many candles storage keeps after the chart read some,
+		// and shown how many the chart has in the end.
+		kept, shown int
+	}{
+		{name: "whole history", kept: len(all), shown: len(all)},
+		// The chart has read 600 candles and 299 of warm-up.
+		{name: "deleted oldest candles", kept: 700, shown: 899},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			store := &historyStub{candles: all}
+			session := newLiveTestService(t, store).NewLiveSession("BTCUSDT", market.IntervalHour)
+			var page chart.Page
+			for limit := chart.DefaultRange; limit == chart.DefaultRange || page.HasMore; limit += 400 {
+				if limit > len(all) {
+					t.Fatalf("the chart of %d candles still reports older ones", len(page.Candles))
+				}
+				frame, ok, err := session.Next(t.Context(), chart.TriggerRange, limit, selections)
+				if err != nil || !ok {
+					t.Fatalf("Next(%d) ok=%v error=%v", limit, ok, err)
+				}
+				page = frame.Page
+				if limit == 600 {
+					store.candles = all[len(all)-test.kept:]
+				}
+			}
+			if !slices.Equal(page.Candles, all[len(all)-test.shown:]) {
+				t.Fatalf("the chart ends with %d candles, want the newest %d", len(page.Candles), test.shown)
+			}
+		})
+	}
+}
+
 // More candles may close while the stream is away than one load reads. The chart
-// then has every one of them from its oldest candle on, or starts anew.
+// then has every one of them from its oldest candle on.
 func TestLiveSessionHasNoHoleAfterALongOutage(t *testing.T) {
 	const opened, closes = 1000, 30
 	all := testCandles(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), 4000)
@@ -330,16 +369,11 @@ func TestLiveSessionHasNoHoleAfterALongOutage(t *testing.T) {
 		name          string
 		limit, outage int
 		selections    []indicator.Selection
-		// shown is the length of the range after the outage.
-		shown int
 	}{
-		{name: "initial range", limit: chart.DefaultRange, outage: 400, shown: chart.DefaultRange},
-		{name: "initial range with warm-up", limit: chart.DefaultRange, outage: 700, selections: warmed, shown: chart.DefaultRange},
-		{name: "initial range, outage beyond the maximum", limit: chart.DefaultRange, outage: 2600, selections: warmed, shown: chart.DefaultRange},
-		{name: "longer range", limit: 600, outage: 700, shown: 600 + closes + 700},
-		{name: "longer range with warm-up", limit: 600, outage: 1000, selections: warmed, shown: 600 + closes + 1000},
-		{name: "longer range, outage beyond the maximum", limit: 600, outage: 2600, shown: chart.MaxRange},
-		{name: "longer range with warm-up, outage beyond the maximum", limit: 600, outage: 2600, selections: warmed, shown: chart.MaxRange},
+		{name: "initial range", limit: chart.DefaultRange, outage: 400},
+		{name: "initial range with warm-up", limit: chart.DefaultRange, outage: 700, selections: warmed},
+		{name: "longer range", limit: 600, outage: 700},
+		{name: "longer range with warm-up, outage beyond the synchronized history", limit: 600, outage: 2600, selections: warmed},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -370,11 +404,10 @@ func TestLiveSessionHasNoHoleAfterALongOutage(t *testing.T) {
 				next(applyClose(session, store.candles))
 			}
 			store.candles = all[:len(store.candles)+test.outage]
-			requireRange(next(applySnapshot(session, nil)), test.shown)
-			if test.shown < chart.MaxRange {
-				store.candles = all[:len(store.candles)+1]
-				requireRange(next(applyClose(session, store.candles)), test.shown+1)
-			}
+			shown := test.limit + closes + test.outage
+			requireRange(next(applySnapshot(session, nil)), shown)
+			store.candles = all[:len(store.candles)+1]
+			requireRange(next(applyClose(session, store.candles)), shown+1)
 		})
 	}
 }

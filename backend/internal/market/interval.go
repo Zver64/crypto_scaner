@@ -18,16 +18,17 @@ const (
 
 // SyncDepth is the number of closed candles synchronization backfills and
 // keeps complete per instrument and interval; the retention pruner deletes
-// older ones, except those RetentionDepth keeps. It bounds chart ranges,
-// indicator warm-ups and parameters, analysis periods, and what strategies
-// read, so everything live works on the synchronized history alone.
+// older ones, except those RetentionDepth keeps. It bounds indicator
+// warm-ups and parameters, analysis periods, and what strategies read live, so
+// they work on the synchronized history alone. Charts have no bound of their
+// own and show every stored candle.
 const SyncDepth = 2000
 
 // RetentionDepth is the number of closed candles the retention pruner keeps
 // per interval of an instrument that is anyone's favorite or chosen for a
 // strategy, enabled or not; it also bounds history loads and what backtests
 // read. Candles beyond SyncDepth come from on-demand history loads and from
-// synchronized candles accumulating, and serve backtests.
+// synchronized candles accumulating, and serve charts and backtests.
 const RetentionDepth = 20000
 
 // CandleIntervals returns the supported intervals in increasing granularity.

@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type {
 	Candle,
@@ -46,18 +46,23 @@ class FakeSocket {
 	sent: LiveCandleClientMessage[] = [];
 	private onMessage?: (event: { data: string }) => void;
 	private onOpen?: () => void;
+	private onClose?: () => void;
 	constructor() {
 		FakeSocket.current = this;
 	}
 	addEventListener(type: string, callback: (event: { data: string }) => void) {
 		if (type === "message") this.onMessage = callback;
 		if (type === "open") this.onOpen = () => callback({ data: "" });
+		if (type === "close") this.onClose = () => callback({ data: "" });
 	}
 	send(data: string) {
 		this.sent.push(JSON.parse(data));
 	}
 	emitOpen() {
 		this.onOpen?.();
+	}
+	emitClose() {
+		this.onClose?.();
 	}
 	emitMessage(message: unknown) {
 		this.onMessage?.({ data: JSON.stringify(message) });
@@ -67,7 +72,13 @@ class FakeSocket {
 	}
 }
 
+// The candle opened at hour 2 is the forming one.
+beforeEach(() => {
+	vi.useFakeTimers({ now: Date.UTC(2026, 7, 27, 2, 30) });
+});
+
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	FakeSocket.current = undefined;
 });
@@ -178,7 +189,7 @@ it("renders backend snapshots, merges current-candle tails, and extends the rang
 		expect(socket.sent.at(-1)).toMatchObject({
 			type: "subscribe",
 			interval: "1h",
-			limit: 400,
+			limit: 202,
 		});
 		expect(source.getSnapshot("1h").isLoadingMore).toBe(true);
 		// The extended range replaces every RSI point with a full recalculation.
@@ -191,6 +202,68 @@ it("renders backend snapshots, merges current-candle tails, and extends the rang
 		expect(rsiValues(source)).toEqual([50, 61, 73]);
 		expect(source.getSnapshot("1d")).toBe(daily);
 		expect(fetch).not.toHaveBeenCalled();
+	} finally {
+		source.stop();
+	}
+});
+
+it("counts each older range from the candles on the chart, without a limit, and repeats a failed one", async () => {
+	vi.stubGlobal("window", {
+		location: { href: "https://example.com/coin" },
+		Telegram: { WebApp: { initData: "signed-data" } },
+	});
+	vi.stubGlobal("WebSocket", FakeSocket);
+	const source = createCoinChartData("btcusdt", checkSession);
+	try {
+		source.show("1h");
+		source.start();
+		await vi.waitFor(() => expect(FakeSocket.current).toBeDefined());
+		const socket = FakeSocket.current;
+		if (!socket) throw new Error("Missing socket");
+		socket.emitOpen();
+		const base = { symbol: "BTCUSDT", interval: "1h" };
+		const emitSnapshot = (version: number, count: number, hasMore: boolean) =>
+			socket.emitMessage({
+				...base,
+				type: "snapshot",
+				version,
+				chart: chart(
+					Array.from({ length: count }, (_, index) => candle(index - count)),
+					[],
+					hasMore,
+				),
+			});
+		const limits = () => socket.sent.map(({ limit }) => limit);
+
+		// Many candles closed since the chart asked for its first range.
+		emitSnapshot(1, 2_300, true);
+		source.loadOlder("1h");
+		expect(limits()).toEqual([200, 2_500]);
+
+		const fail = () =>
+			socket.emitMessage({ ...base, type: "error", message: "Unavailable" });
+		fail();
+		expect(source.getSnapshot("1h").isLoadingMore).toBe(false);
+		// The error stays until the next answer, but one request at a time waits.
+		source.loadOlder("1h");
+		source.loadOlder("1h");
+		expect(limits()).toEqual([200, 2_500, 2_500]);
+		expect(source.getSnapshot("1h").isLoadingMore).toBe(true);
+
+		emitSnapshot(2, 2_500, true);
+		expect(source.getSnapshot("1h")).toMatchObject({
+			candleCount: 2_500,
+			hasMore: true,
+			isLoadingMore: false,
+		});
+		source.loadOlder("1h");
+		emitSnapshot(3, 2_600, false);
+		expect(source.getSnapshot("1h")).toMatchObject({
+			hasMore: false,
+			isLoadingMore: false,
+		});
+		source.loadOlder("1h");
+		expect(limits()).toEqual([200, 2_500, 2_500, 2_700]);
 	} finally {
 		source.stop();
 	}
@@ -310,13 +383,13 @@ it("streams Bitcoin for comparison only while enabled, with the interval and ran
 
 		source.loadOlder("1h");
 		expect(sent().slice(-2)).toEqual([
-			["subscribe", "ETHUSDT", "1h", 400],
-			["subscribe", "BTCUSDT", "1h", 400],
+			["subscribe", "ETHUSDT", "1h", 202],
+			["subscribe", "BTCUSDT", "1h", 202],
 		]);
 		source.show("1d");
 		expect(sent().slice(-4)).toEqual([
-			["unsubscribe", "ETHUSDT", "1h", 400],
-			["unsubscribe", "BTCUSDT", "1h", 400],
+			["unsubscribe", "ETHUSDT", "1h", 202],
+			["unsubscribe", "BTCUSDT", "1h", 202],
 			["subscribe", "ETHUSDT", "1d", 200],
 			["subscribe", "BTCUSDT", "1d", 200],
 		]);
@@ -324,6 +397,98 @@ it("streams Bitcoin for comparison only while enabled, with the interval and ran
 		comparison.setEnabled(false);
 		expect(sent().at(-1)).toEqual(["unsubscribe", "BTCUSDT", "1d", 200]);
 		expect(lineValues()).toEqual([]);
+	} finally {
+		source.stop();
+	}
+});
+
+// An open hourly chart of 299 closed candles and the forming one, which asked
+// for 200: the others closed since.
+async function openLongChart() {
+	vi.stubGlobal("window", {
+		location: { href: "https://example.com/coin" },
+		Telegram: { WebApp: { initData: "signed-data" } },
+	});
+	vi.stubGlobal("WebSocket", FakeSocket);
+	const source = createCoinChartData("ethusdt", checkSession);
+	source.show("1h");
+	source.start();
+	await vi.waitFor(() => expect(FakeSocket.current).toBeDefined());
+	const socket = FakeSocket.current;
+	if (!socket) throw new Error("Missing socket");
+	socket.emitOpen();
+	socket.emitMessage({
+		type: "snapshot",
+		symbol: "ETHUSDT",
+		interval: "1h",
+		version: 1,
+		chart: {
+			...chart(
+				Array.from({ length: 300 }, (_, index) => candle(index - 297)),
+				[],
+				true,
+			),
+			symbol: "ETHUSDT",
+		},
+	});
+	return { socket, source };
+}
+
+const sentRanges = ({ sent }: FakeSocket) =>
+	sent.map(({ limit, symbol, type }) => [type, symbol, limit]);
+
+it("asks for the comparison over the whole chart when it is enabled after candles closed", async () => {
+	const { socket, source } = await openLongChart();
+	try {
+		// Only Bitcoin is requested: the coin already has its whole chart.
+		source.comparison?.setEnabled(true);
+		source.comparison?.setEnabled(false);
+		expect(sentRanges(socket)).toEqual([
+			["subscribe", "ETHUSDT", 200],
+			["subscribe", "BTCUSDT", 299],
+			["unsubscribe", "BTCUSDT", 299],
+		]);
+	} finally {
+		source.stop();
+	}
+});
+
+it("repeats a failed older range for the comparison too", async () => {
+	const { socket, source } = await openLongChart();
+	try {
+		source.comparison?.setEnabled(true);
+		source.loadOlder("1h");
+		const older = [
+			["subscribe", "ETHUSDT", 500],
+			["subscribe", "BTCUSDT", 500],
+		];
+		expect(sentRanges(socket).slice(-2)).toEqual(older);
+		socket.emitMessage({
+			type: "error",
+			symbol: "ETHUSDT",
+			interval: "1h",
+			message: "Unavailable",
+		});
+		socket.sent = [];
+		source.loadOlder("1h");
+		expect(sentRanges(socket)).toEqual(older);
+	} finally {
+		source.stop();
+	}
+});
+
+it("keeps every candle of the chart in the range after a reconnect", async () => {
+	const { socket, source } = await openLongChart();
+	try {
+		// Three candles close while the connection is down.
+		vi.setSystemTime(Date.UTC(2026, 7, 27, 5, 30));
+		socket.emitClose();
+		await vi.advanceTimersByTimeAsync(1_000);
+		const reconnected = FakeSocket.current;
+		if (!reconnected || reconnected === socket)
+			throw new Error("Missing socket");
+		reconnected.emitOpen();
+		expect(sentRanges(reconnected)).toEqual([["subscribe", "ETHUSDT", 302]]);
 	} finally {
 		source.stop();
 	}

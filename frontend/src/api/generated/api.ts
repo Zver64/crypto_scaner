@@ -5383,7 +5383,8 @@ export const getStartCandleHistoryLoadUrl = () => {
  * Starts a background job that extends the stored closed history of
  * each coin on each interval backwards to `depth` candles, or to the
  * oldest candle Binance has, and returns at once. Synchronization keeps
- * only the latest 2,000 candles complete; deeper candles serve backtests.
+ * only the latest 2,000 candles complete; deeper candles serve charts and
+ * backtests.
  * A weekly cleanup keeps up to 20,000 candles of coins that are any
  * user's favorite or chosen for any strategy, enabled or not, and only
  * the latest 2,000 of every other coin, including those loaded here.
@@ -5450,7 +5451,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Starts a background job that extends the stored closed history of
  * each coin on each interval backwards to `depth` candles, or to the
  * oldest candle Binance has, and returns at once. Synchronization keeps
- * only the latest 2,000 candles complete; deeper candles serve backtests.
+ * only the latest 2,000 candles complete; deeper candles serve charts and
+ * backtests.
  * A weekly cleanup keeps up to 20,000 candles of coins that are any
  * user's favorite or chosen for any strategy, enabled or not, and only
  * the latest 2,000 of every other coin, including those loaded here.

@@ -43,9 +43,8 @@ export interface LiveCandleClientMessage {
   symbol?: string;
   interval?: CandleInterval;
   /**
-     * Closed-candle range for this chart subscription; subscribing again with a larger value extends the range.
+     * Closed-candle range for this chart subscription; subscribing again with a larger value extends the range. A range longer than the stored history gets all of it.
      * @minimum 1
-     * @maximum 2000
      */
   limit?: number;
   /** @maxItems 8 */

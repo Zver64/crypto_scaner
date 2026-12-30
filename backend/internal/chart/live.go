@@ -175,7 +175,6 @@ func (session *LiveSession) Next(ctx context.Context, trigger Trigger, limit int
 	}
 	closed := session.closed
 	pending, extended := session.merge(closed)
-	closed.keepNewest(MaxRange)
 	if rebuild || extended {
 		session.continueCalculation(configs)
 	}
@@ -241,9 +240,8 @@ func (session *LiveSession) forgetStored() {
 }
 
 // load reads the closed range. The range keeps its oldest candle however many
-// candles close, up to MaxRange, unless the client asks for a smaller one.
-// After an outage longer than one read, the initial range starts anew with the
-// newest candles, and a longer one is read again back to its oldest candle.
+// candles close, unless the client asks for a smaller one. After an outage
+// longer than one read, it is read again back to its oldest candle.
 func (session *LiveSession) load(ctx context.Context, limit int, configs []indicator.Selection, cached *history) (history, error) {
 	ctx, cancel := context.WithTimeout(ctx, liveBuildTimeout)
 	defer cancel()
@@ -257,12 +255,8 @@ func (session *LiveSession) load(ctx context.Context, limit int, configs []indic
 		return loaded, err
 	}
 	if !loaded.meets(cached, session.interval) {
-		if limit <= DefaultRange {
-			request.Limit = limit
-			return session.read(ctx, request)
-		}
 		cursor, first := cached.shown()[0].OpenTime, loaded.shown()[0].OpenTime
-		for ; cursor.Before(first) && request.Limit < MaxRange; request.Limit++ {
+		for ; cursor.Before(first); request.Limit++ {
 			cursor = session.interval.NextOpenTime(cursor)
 		}
 		if loaded, err = session.read(ctx, request); err != nil {
@@ -292,7 +286,7 @@ func (session *LiveSession) read(ctx context.Context, request Request) (history,
 func (session *LiveSession) reloadTail(ctx context.Context, limit int, configs []indicator.Selection, cached *history) (history, error) {
 	warmup, err := session.service.warmup(configs)
 	if err != nil || session.instrument == nil || len(cached.shown()) < max(limit, tailReloadSize) ||
-		cached.origin < warmup || !cached.contiguous(session.interval) {
+		cached.warmup < warmup || !cached.contiguous(session.interval) {
 		return session.load(ctx, limit, configs, cached)
 	}
 	loadCtx, cancel := context.WithTimeout(ctx, liveBuildTimeout)

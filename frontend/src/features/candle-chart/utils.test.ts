@@ -9,12 +9,14 @@ import type {
 	ChartSegmentsShape,
 	ChartShape,
 } from "@/api/generated/models";
+import { seriesItems, type SeriesItems } from "@/components/lightweight-chart";
+import type { ChartParts } from "@/features/candle-chart/types";
 import {
 	areaFillPoints,
 	createCandleMarkers,
 	createCandlestickData,
 	createChartSeriesData,
-	createIndicatorData,
+	createComparisonLineSelector,
 	createIndicatorLegend,
 	createMarkerDataSelector,
 	fitScaleToLevels,
@@ -29,10 +31,15 @@ import {
 	lineSeriesData,
 	nearestCandlePrice,
 	nextCandleOpen,
+	valueResolution,
 	withMinMaxMarkers,
 } from "@/features/candle-chart/utils";
 
 const from = "2026-08-26T23:00:00Z";
+
+function allItems<T>({ end, history }: SeriesItems<T>): T[] {
+	return [...history, ...end];
+}
 
 function candle(slot: number, close: number) {
 	return {
@@ -54,22 +61,6 @@ describe("price history chart data", () => {
 				{ close: 12, high: 13, low: 11, open: 11.5, time: 1_787_792_400 },
 			],
 		);
-	});
-
-	it("aligns an indicator on the existing grid, including gaps and warm-up slots", () => {
-		const candles = [candle(0, 10), candle(2, 12), candle(3, 13)];
-		const data = createCandlestickData(candles, "1h");
-		expect(
-			createIndicatorData(data, [
-				{ time: candles[1].open_time, value: 45 },
-				{ time: candles[2].open_time, value: 55 },
-			]),
-		).toEqual([
-			{ time: 1_787_785_200 },
-			{ time: 1_787_788_800 },
-			{ time: 1_787_792_400, value: 45 },
-			{ time: 1_787_796_000, value: 55 },
-		]);
 	});
 
 	it("marks the loaded candles containing the trade times and counts several", () => {
@@ -311,7 +302,12 @@ describe("shape data", () => {
 		shapes: ChartShape[],
 		panes: ChartPane[] = [rsiPane],
 		previous?: ReturnType<typeof createChartSeriesData>,
-	) => createChartSeriesData(candles, { panes, shapes }, "1h", previous);
+	) =>
+		createChartSeriesData(
+			{ history: { candles, panes, shapes } },
+			"1h",
+			previous,
+		);
 
 	it("places shapes in their panes, and the first line of a pane draws its levels", () => {
 		const { panes, shapes } = series([
@@ -356,7 +352,7 @@ describe("shape data", () => {
 			{ ...line("rsi", [{ time: at(0), value: 3 }]), indicator: "1" },
 		]);
 		expect(
-			createIndicatorLegend({ candles: slots, shapes }, 0).map(
+			createIndicatorLegend({ candles: seriesItems(slots), shapes }, 0).map(
 				({ indicator, items }) => [indicator, items.map(({ key }) => key)],
 			),
 		).toEqual([
@@ -375,7 +371,7 @@ describe("shape data", () => {
 			]),
 		]).shapes;
 		if (shape?.kind !== "line") throw new Error("Missing line");
-		expect(lineSeriesData(shape, color)).toEqual([
+		expect(lineSeriesData(allItems(shape.data), color)).toEqual([
 			{ color: "resolved green.5", time: times[0], value: 1 },
 			{ color: "transparent", time: times[1], value: 2 },
 			{ color: "resolved red.5", time: times[2], value: 3 },
@@ -386,8 +382,10 @@ describe("shape data", () => {
 		expect(
 			times.map(
 				(_, slot) =>
-					createIndicatorLegend({ candles: slots, shapes: [shape] }, slot)[0]
-						?.items[0],
+					createIndicatorLegend(
+						{ candles: seriesItems(slots), shapes: [shape] },
+						slot,
+					)[0]?.items[0],
 			),
 		).toEqual([
 			{
@@ -437,14 +435,14 @@ describe("shape data", () => {
 			},
 		]).shapes;
 		if (shape?.kind !== "area") throw new Error("Missing area");
-		expect(areaFillPoints(shape.points, (token) => token)).toEqual([
+		expect(areaFillPoints(allItems(shape.points), (token) => token)).toEqual([
 			{ time: times[0] },
 			{ base: 5, color: "rgba(0, 255, 0, 0.1)", time: times[1], value: 8 },
 			{ base: 5, color: "rgba(255, 0, 0, 0.1)", time: times[2], value: 9 },
 			{ time: times[3] },
 			{ time: times[4] },
 		]);
-		expect(shape.values[1]).toEqual({ time: times[1], value: 8 });
+		expect(allItems(shape.values)[1]).toEqual({ time: times[1], value: 8 });
 	});
 
 	describe("markers", () => {
@@ -497,14 +495,16 @@ describe("shape data", () => {
 			expect(
 				times.map(
 					(_, slot) =>
-						createIndicatorLegend({ candles: slots, shapes: [shape] }, slot)[0]
-							?.items[0]?.value,
+						createIndicatorLegend(
+							{ candles: seriesItems(slots), shapes: [shape] },
+							slot,
+						)[0]?.items[0]?.value,
 				),
 			).toEqual(["11", null, "12", null, null]);
 		});
 
 		it("keeps the markers of the source without markers on the candles", () => {
-			const shapes = series([markers([])]).shapes;
+			const { markers: shapes } = series([markers([])]);
 			expect(createCandleMarkers([trade], shapes, color)).toEqual([trade]);
 		});
 	});
@@ -526,7 +526,7 @@ describe("shape data", () => {
 		});
 		const data = (items: [from: number, to: number][]) => {
 			const [shape] = series([segments(items)]).shapes;
-			return shape?.kind === "segments" ? shape.data : undefined;
+			return shape?.kind === "segments" ? allItems(shape.data) : undefined;
 		};
 
 		it("joins segments sharing a point and leaves out the gaps between others", () => {
@@ -571,6 +571,308 @@ describe("shape data", () => {
 	});
 });
 
+describe("live chart data", () => {
+	const at = (slot: number) => candle(slot, 0).open_time;
+	const panes = [{ key: "rsi", scale: { levels: [] } }];
+	const base = { color: "blue.5", indicator: "0" };
+	const green = "green.5";
+	const red = "red.5";
+	// The candles of the slots and the shapes they draw: an overlay line broken
+	// where its color changes, its fill, and markers and segments the later
+	// candles calculate on earlier ones.
+	const part = (
+		candles: [slot: number, close: number][],
+		{
+			breaks = [],
+			markers = [],
+			segments = [],
+		}: {
+			breaks?: number[];
+			markers?: [calculated: number, slot: number][];
+			segments?: [from: number, to: number][];
+		} = {},
+	): ChartParts["history"] => ({
+		candles: candles.map(([slot, close]) => candle(slot, close)),
+		panes,
+		shapes: [
+			{
+				...base,
+				id: "line",
+				kind: "line",
+				placement: "overlay",
+				points: candles.map(([slot, value]) => ({
+					...(breaks.includes(slot) ? { break: true } : {}),
+					color: breaks.includes(slot) ? red : green,
+					time: at(slot),
+					value,
+				})),
+				title: "LINE",
+			},
+			{
+				...base,
+				id: "rsi",
+				kind: "line",
+				pane: "rsi",
+				placement: "pane",
+				points: candles.map(([slot, close]) => ({
+					time: at(slot),
+					value: close / 1_000,
+				})),
+				title: "RSI",
+			},
+			{
+				id: "fill",
+				indicator: "0",
+				kind: "area",
+				placement: "overlay",
+				points: candles.map(([slot, value]) => ({
+					base: 1,
+					color: green,
+					time: at(slot),
+					value,
+				})),
+			},
+			{
+				...base,
+				id: "pivot",
+				kind: "markers",
+				placement: "overlay",
+				points: markers.map(([calculated, slot]) => ({
+					calculated_time: at(calculated),
+					time: at(slot),
+					value: slot,
+				})),
+				position: "above",
+				title: "PIVOT",
+			},
+			{
+				...base,
+				id: "joined",
+				kind: "segments",
+				placement: "overlay",
+				segments: segments.map(([start, end]) => ({
+					calculated_time: at(end),
+					from: { time: at(start), value: start },
+					to: { time: at(end), value: end },
+				})),
+			},
+		],
+	});
+	const history = part(
+		[
+			[0, 10],
+			[1, 11],
+			[2, 12],
+		],
+		{ markers: [[2, 1]], segments: [[0, 1]] },
+	);
+	// What the chart draws, without how it is split.
+	const drawn = (data: ReturnType<typeof createChartSeriesData>) => ({
+		candles: allItems(data.candles),
+		priceResolution: data.priceResolution,
+		shapes: data.shapes.map((item) => {
+			// Each pane creates its own function.
+			const shape = { ...item, autoscaleInfoProvider: undefined };
+			switch (shape.kind) {
+				case "line":
+					return {
+						...shape,
+						data: lineSeriesData(allItems(shape.data), (token) => token),
+					};
+				case "area":
+					return {
+						...shape,
+						points: allItems(shape.points),
+						values: allItems(shape.values),
+					};
+				case "segments":
+					return { ...shape, data: allItems(shape.data) };
+				case "markers":
+					return shape;
+			}
+			return shape;
+		}),
+		volumes: allItems(data.volumes),
+	});
+
+	it("draws the same as from scratch after ticks, a close, and a missing candle", () => {
+		let live = createChartSeriesData({ end: part([[3, 13]]), history }, "1h");
+		const ticks: [end: ChartParts["history"], whole: ChartParts["history"]][] =
+			[
+				[
+					part([[3, 0.002]], {
+						breaks: [3],
+						markers: [[3, 2]],
+						segments: [[2, 3]],
+					}),
+					part(
+						[
+							[0, 10],
+							[1, 11],
+							[2, 12],
+							[3, 0.002],
+						],
+						{
+							breaks: [3],
+							markers: [
+								[2, 1],
+								[3, 2],
+							],
+							segments: [
+								[0, 1],
+								[2, 3],
+							],
+						},
+					),
+				],
+				[
+					part([[3, 14]]),
+					part(
+						[
+							[0, 10],
+							[1, 11],
+							[2, 12],
+							[3, 14],
+						],
+						{ markers: [[2, 1]], segments: [[0, 1]] },
+					),
+				],
+				// The next candles open, with slot 4 missing.
+				[
+					part(
+						[
+							[3, 14],
+							[5, 15],
+						],
+						{ breaks: [5], segments: [[1, 5]] },
+					),
+					part(
+						[
+							[0, 10],
+							[1, 11],
+							[2, 12],
+							[3, 14],
+							[5, 15],
+						],
+						{
+							breaks: [5],
+							markers: [[2, 1]],
+							segments: [
+								[0, 1],
+								[1, 5],
+							],
+						},
+					),
+				],
+			];
+		for (const [end, whole] of ticks) {
+			live = createChartSeriesData({ end, history }, "1h", live);
+			expect(drawn(live)).toEqual(
+				drawn(createChartSeriesData({ history: whole }, "1h")),
+			);
+		}
+	});
+
+	it("keeps the drawn history, and markers and segments the tick does not change", () => {
+		const first = createChartSeriesData(
+			{ end: part([[3, 13]], { segments: [[2, 3]] }), history },
+			"1h",
+		);
+		const next = createChartSeriesData(
+			{ end: part([[3, 14]], { segments: [[2, 3]] }), history },
+			"1h",
+			first,
+		);
+		expect(next.candles.history).toBe(first.candles.history);
+		expect(next.volumes.history).toBe(first.volumes.history);
+		expect(next.markers).toBe(first.markers);
+		// The drawn history of a line or an area, and a whole other shape.
+		const kept = ({ shapes }: typeof first) =>
+			shapes.flatMap((shape): unknown[] => {
+				if (shape.kind === "line") return [shape.data.history];
+				if (shape.kind === "area")
+					return [shape.points.history, shape.values.history];
+				return [shape];
+			});
+		const before = kept(first);
+		expect(before).toHaveLength(6);
+		expect(kept(next).every((item, index) => item === before[index])).toBe(
+			true,
+		);
+	});
+
+	it("resolves each distinct color once", () => {
+		const resolve = vi.fn<(color: string) => string>(() => "#00ff00");
+		const time = 1 as UTCTimestamp;
+		lineSeriesData(
+			[green, red, green, green].map((color) => ({ color, time, value: 1 })),
+			resolve,
+		);
+		expect(resolve.mock.calls).toEqual([[green], [red]]);
+		resolve.mockClear();
+		areaFillPoints(
+			[green, green, red].map((color) => ({ base: 0, color, time, value: 1 })),
+			resolve,
+		);
+		expect(resolve.mock.calls).toEqual([[green], [red]]);
+	});
+
+	it("finds the resolution of a history of any length", () => {
+		expect(
+			valueResolution(Array.from({ length: 300_000 }, (_, i) => i * -0.01))
+				.fractionDigits,
+		).toBe(9);
+	});
+
+	it("compares another instrument whose end starts at an earlier or later candle", () => {
+		const slots = (split: number, count: number) => {
+			const all = createCandlestickData(
+				Array.from({ length: count }, (_, slot) => candle(slot, 1)),
+				"1h",
+			);
+			return { end: all.slice(split), history: all.slice(0, split) };
+		};
+		const compared = (split: number, closes: number[]) => {
+			const all = closes.map((close, slot) => candle(slot, close));
+			return {
+				end: { candles: all.slice(split) },
+				history: { candles: all.slice(0, split) },
+			};
+		};
+		const values = (line: { data: SeriesItems<object> }) =>
+			allItems(line.data).map((slot) =>
+				"value" in slot ? slot.value : undefined,
+			);
+		const select = createComparisonLineSelector();
+		const coin = slots(3, 4);
+		const before = compared(2, [20, 21, 22]);
+		const first = select(coin, before);
+		expect(values(first)).toEqual([20, 21, 22, undefined]);
+		expect(select(coin, before)).toBe(first);
+		const tick = select(coin, {
+			end: compared(2, [20, 21, 25, 26]).end,
+			history: before.history,
+		});
+		expect(values(tick)).toEqual([20, 21, 25, 26]);
+		expect(tick.data.history).toBe(first.data.history);
+		// The compared candle closed first.
+		expect(values(select(slots(1, 4), compared(3, [20, 21, 25, 27])))).toEqual([
+			20, 21, 25, 27,
+		]);
+		// The compared chart was empty until its first update.
+		const empty = compared(0, []);
+		const all = slots(2, 3);
+		expect(values(select(all, empty))).toEqual([
+			undefined,
+			undefined,
+			undefined,
+		]);
+		expect(
+			values(select(all, { ...empty, end: { candles: [candle(1, 21)] } })),
+		).toEqual([undefined, 21, undefined]);
+	});
+});
+
 describe("fitScaleToLevels", () => {
 	const rsi = {
 		levels: [
@@ -610,12 +912,12 @@ describe("fitScaleToLevels", () => {
 
 describe("visible candles", () => {
 	const at = (time: number) => time as UTCTimestamp;
-	const slots = [
+	const slots = seriesItems([
 		{ close: 5, high: 9, low: 1, open: 5, time: at(1) },
 		{ close: 5, high: 12, low: 4, open: 5, time: at(2) },
 		{ time: at(3) },
 		{ close: 5, high: 8, low: 0.5, open: 5, time: at(4) },
-	];
+	]);
 	const options = {
 		max: { color: "max", position: "aboveBar", shape: "arrowDown" },
 		min: { color: "min", position: "belowBar", shape: "arrowUp" },

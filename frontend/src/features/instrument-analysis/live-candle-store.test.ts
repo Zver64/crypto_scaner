@@ -3,12 +3,12 @@ import { expect, it, vi } from "vitest";
 import type {
 	Candle,
 	CandleInterval,
-	ChartPageResponse,
 	LiveCandleServerMessage,
 } from "@/api/generated/models";
 import {
 	applyServerMessage,
 	createLiveStore,
+	type LiveCandlesState,
 } from "@/features/instrument-analysis/live-candle-store";
 
 function candle(openTime: string): Candle {
@@ -57,8 +57,8 @@ function snapshot(
 		},
 	};
 }
-function lineValue(chart: ChartPageResponse | undefined) {
-	const shape = chart?.shapes[0];
+function lineValue(chart: LiveCandlesState["chart"]) {
+	const shape = chart?.end.shapes[0];
 	return shape?.kind === "line" ? shape.points[0]?.value : undefined;
 }
 

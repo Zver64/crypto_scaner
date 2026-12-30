@@ -15,7 +15,7 @@ import { IconRuler } from "@tabler/icons-react";
 import { type CSSProperties, useState } from "react";
 
 import type { CandleInterval, ChartPlacement } from "@/api/generated/models";
-import { ChartCanvas } from "@/components/lightweight-chart";
+import { ChartCanvas, itemAt, itemIndex } from "@/components/lightweight-chart";
 import { PageBlock } from "@/components/page-block";
 import { AreaShapeSeries } from "@/features/candle-chart/area-shape-series";
 import { CandleSeries } from "@/features/candle-chart/candle-series";
@@ -95,8 +95,9 @@ export function PriceHistoryChart({
 	);
 	const [screenHeight] = useState(() => window.innerHeight);
 	const {
-		candles,
+		candleCount,
 		connection,
+		currentPrice,
 		error,
 		freshness,
 		hasMore,
@@ -107,7 +108,11 @@ export function PriceHistoryChart({
 	} = usePriceHistory(source, interval);
 	const { panes, shapes } = series;
 	const themeColor = useThemeColor();
-	const candleMarkers = createCandleMarkers(markers, shapes, themeColor);
+	const candleMarkers = createCandleMarkers(
+		markers,
+		series.markers,
+		themeColor,
+	);
 	const lines = (placement: ChartPlacement) =>
 		shapes.flatMap((shape) =>
 			shape.kind === "line" && shape.placement === placement ? [shape] : [],
@@ -134,13 +139,13 @@ export function PriceHistoryChart({
 	};
 	// The hovered candle, or else the rightmost visible one.
 	const legendSlotIndex = activeCandle
-		? series.candles.findIndex((slot) => slot.time === activeCandle.time)
+		? itemIndex(series.candles, activeCandle.time)
 		: lastVisibleCandleIndex(series.candles, visibleRange);
-	const legendSlot = series.candles[legendSlotIndex];
+	const legendSlot = itemAt(series.candles, legendSlotIndex);
 	const readoutCandle =
 		legendSlot && isChartCandle(legendSlot) ? legendSlot : undefined;
 	const legendGroups = createIndicatorLegend(series, legendSlotIndex);
-	const hasCandles = candles.length > 0;
+	const hasCandles = candleCount > 0;
 	const candleHeight = compact
 		? Math.max(
 				candlePaneHeight,
@@ -192,7 +197,7 @@ export function PriceHistoryChart({
 					) : null}
 					<ChartCanvas
 						key={`${symbol}:${interval}`}
-						aria-label={`${symbol}: ${interval} candlestick history${live ? " with the current live candle" : " of the completed backtest"}. ${candles.length} candles loaded.${hasMore ? " Scroll left to load older candles." : " Earliest stored candle reached."}`}
+						aria-label={`${symbol}: ${interval} candlestick history${live ? " with the current live candle" : " of the completed backtest"}. ${candleCount} candles loaded.${hasMore ? " Scroll left to load older candles." : " Earliest stored candle reached."}`}
 						onVisibleLogicalRangeChange={onVisibleLogicalRangeChange}
 						options={{
 							...baseOptions,
@@ -225,7 +230,7 @@ export function PriceHistoryChart({
 							onBeforeDataChange={onBeforeDataChange}
 						/>
 						<CandleSeries
-							currentPrice={candles.at(-1)?.close}
+							currentPrice={currentPrice}
 							data={series.candles}
 							markers={candleMarkers}
 							measureArmed={measureArmed}

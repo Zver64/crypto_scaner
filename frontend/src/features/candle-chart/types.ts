@@ -12,9 +12,14 @@ import type {
 	CandleInterval,
 	ChartIndicatorLevel,
 	ChartIndicatorScale,
+	ChartPageResponse,
 	ChartPlacement,
+	ChartShape,
 } from "@/api/generated/models";
-import type { SeriesFillPoint } from "@/components/lightweight-chart";
+import type {
+	SeriesFillPoint,
+	SeriesItems,
+} from "@/components/lightweight-chart";
 
 export interface PriceCandle {
 	open_time: string;
@@ -24,15 +29,28 @@ export interface PriceCandle {
 	close: number;
 	volume: number;
 }
-export interface IndicatorPoint {
-	time: string;
-	value: number;
+// A chart in two parts: the history, which keeps its reference while new
+// prices replace only the end, and the end with the newest candles and what
+// they calculated. A chart that does not change has no end.
+export interface ChartParts {
+	history: ChartEnd & Pick<ChartPageResponse, "panes">;
+	end?: ChartEnd;
 }
+export interface ChartEnd extends Pick<ChartPageResponse, "shapes"> {
+	candles: readonly PriceCandle[];
+}
+// The candles of a chart compared with another one.
+export type ComparedCandles = Record<
+	"history" | "end",
+	Pick<ChartEnd, "candles">
+>;
 export type ChartConnection = "connecting" | "connected" | "disconnected";
 export type ChartFreshness = "waiting" | "fresh" | "stale" | "recovering";
 
 export interface PriceHistorySnapshot {
-	candles: readonly PriceCandle[];
+	candleCount: number;
+	// The close of the latest candle.
+	currentPrice?: number;
 	// The candles and indicator shapes ready to draw, created with the snapshot
 	// so they keep their references until the snapshot data changes.
 	series: ChartSeriesData;
@@ -72,19 +90,46 @@ export interface ValueResolution {
 }
 // A line aligned with the candle slots, such as the compared price.
 export interface ChartLineData {
-	data: readonly ChartIndicatorSlot[];
+	data: SeriesItems<ChartIndicatorSlot>;
 	// The resolution of the line's scale.
 	resolution: ValueResolution;
 }
+// Between data with the same history, only the ends differ.
 export interface ChartSeriesData {
+	history: ChartSeriesHistory;
 	// Candle slots, with whitespace for missing candles.
-	candles: readonly ChartCandleSlot[];
-	volumes: readonly ChartVolumeSlot[];
+	candles: SeriesItems<ChartCandleSlot>;
+	volumes: SeriesItems<ChartVolumeSlot>;
 	priceResolution: ValueResolution;
 	// The panes below the candles, top to bottom.
 	panes: readonly ChartPaneData[];
 	// The shapes the indicators are drawn with, in the order they arrive.
 	shapes: readonly ChartShapeData[];
+	// The markers among the shapes; the list keeps its reference while none of
+	// them changes.
+	markers: readonly ChartMarkersShapeData[];
+}
+// The drawn history of a chart, created once and reused by every end.
+export interface ChartSeriesHistory {
+	source: ChartParts["history"];
+	candles: readonly ChartCandleSlot[];
+	candleTimes: ReadonlySet<UTCTimestamp>;
+	volumes: readonly ChartVolumeSlot[];
+	panes: readonly ChartPaneData[];
+	smallestPrice: number;
+	shapes: readonly ChartShapeHistory[];
+}
+export interface ChartShapeHistory {
+	id: string;
+	// The whole shape with what the end of the chart calculated.
+	draw(end: ChartShapeEnd): ChartShapeData;
+}
+export interface ChartShapeEnd {
+	shape?: ChartShape;
+	slots: readonly ChartCandleSlot[];
+	// Whether the whole chart has a candle at a time.
+	hasCandle(time: UTCTimestamp): boolean;
+	priceResolution: ValueResolution;
 }
 // One pane below the candles.
 export interface ChartPaneData {
@@ -117,9 +162,7 @@ export interface ChartLineShapeData extends ChartShapePlace {
 	color: string;
 	// Aligned with the candle slots; a point with a color of its own carries
 	// it.
-	data: readonly ChartIndicatorSlot[];
-	// The times of the points whose join to the next point is not drawn.
-	gaps: ReadonlySet<UTCTimestamp>;
+	data: SeriesItems<ChartLineSlot>;
 	// The resolution of the line's scale; an overlay shares the candles'.
 	resolution: ValueResolution;
 	// The levels of its pane, drawn by the first line of each pane.
@@ -129,9 +172,9 @@ export interface ChartAreaShapeData extends ChartShapePlace {
 	kind: "area";
 	id: string;
 	// The values of the area, as the data of the series the fill lies on.
-	values: readonly ChartIndicatorSlot[];
+	values: SeriesItems<ChartIndicatorSlot>;
 	// Aligned with the candle slots.
-	points: readonly SeriesFillPoint[];
+	points: SeriesItems<SeriesFillPoint>;
 }
 export interface ChartMarkersShapeData extends ChartShapePlace {
 	kind: "markers";
@@ -155,7 +198,7 @@ export interface ChartSegmentsShapeData extends ChartShapePlace {
 	// The points of the segments in time order as the data of one line
 	// series: segments sharing a point meet there, and the end of a segment
 	// followed by a gap colors the join to the next segment transparent.
-	data: readonly LineData<UTCTimestamp>[];
+	data: SeriesItems<LineData<UTCTimestamp>>;
 }
 // Entry and exit times of trades, arrows under and over their candles, and
 // other marked times, circles over their candles.
@@ -223,6 +266,9 @@ export type ChartVolumeSlot =
 export type ChartIndicatorSlot =
 	| LineData<UTCTimestamp>
 	| WhitespaceData<UTCTimestamp>;
+export type ChartLineSlot =
+	// The join of a point with a gap to the next point is not drawn.
+	(LineData<UTCTimestamp> & { gap?: true }) | WhitespaceData<UTCTimestamp>;
 
 // One entry of the indicator legend over the chart.
 export interface ChartLegendItem {

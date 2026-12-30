@@ -1,7 +1,6 @@
 import type {
 	CandleInterval,
 	ChartIndicatorCatalog,
-	ChartPageResponse,
 	LiveCandleServerMessage,
 } from "@/api/generated/models";
 import { chartIntervals } from "@/features/candle-chart/intervals";
@@ -10,12 +9,14 @@ import type {
 	ChartFreshness,
 } from "@/features/candle-chart/types";
 import {
-	mergeChartTail,
+	applyChartTail,
+	createLiveChart,
+	type LiveChart,
 	validateChartPage,
 } from "@/features/instrument-analysis/chart-page";
 
 export interface LiveCandlesState {
-	chart?: ChartPageResponse;
+	chart?: LiveChart;
 	version?: number;
 	connection: ChartConnection;
 	freshness: ChartFreshness;
@@ -150,15 +151,14 @@ export function applyServerMessage(
 		) {
 			return previous.resyncing ? states : stale;
 		}
-		let chart: ChartPageResponse;
+		let chart: LiveChart;
 		try {
-			chart = validateChartPage(
+			chart =
 				message.type === "update" && previous.chart
-					? mergeChartTail(previous.chart, received)
-					: received,
-				symbol,
-				message.interval,
-			);
+					? applyChartTail(previous.chart, received)
+					: createLiveChart(
+							validateChartPage(received, symbol, message.interval),
+						);
 		} catch {
 			return previous.resyncing ? states : stale;
 		}

@@ -1,11 +1,17 @@
 import type { IRange } from "lightweight-charts";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import type { ChartCanvasHandle } from "@/components/lightweight-chart";
+import {
+	type ChartCanvasHandle,
+	itemAt,
+	itemCount,
+	itemIndex,
+	type SeriesItems,
+} from "@/components/lightweight-chart";
 
 interface ViewportOptions {
 	barWidth: number;
-	data: readonly { time: number }[];
+	data: SeriesItems<{ time: number }>;
 	hasMore: boolean;
 	isLoadingMore: boolean;
 	minVisibleBars: number;
@@ -53,8 +59,9 @@ export function useChartViewport({
 
 	useLayoutEffect(() => {
 		const chartHandle = chartRef.current;
-		if (chartHandle === null || data.length === 0) {
-			if (data.length === 0) {
+		const length = itemCount(data);
+		if (chartHandle === null || length === 0) {
+			if (length === 0) {
 				previousLengthRef.current = 0;
 				previousFirstTimeRef.current = undefined;
 				previousRangeRef.current = null;
@@ -80,19 +87,16 @@ export function useChartViewport({
 				Math.floor(chartHandle.containerWidth() / barWidth),
 			);
 			chartHandle.setVisibleLogicalRange({
-				from: Math.max(0, data.length - visibleBars),
-				to: data.length - 1,
+				from: Math.max(0, length - visibleBars),
+				to: length - 1,
 			});
-		} else if (previousRange && data.length > previousLength) {
+		} else if (previousRange && length > previousLength) {
 			const previousFirst = previousFirstTimeRef.current;
 			const prepended =
 				previousFirst === undefined
 					? 0
-					: Math.max(
-							0,
-							data.findIndex((item) => item.time === previousFirst),
-						);
-			const appended = Math.max(0, data.length - previousLength - prepended);
+					: Math.max(0, itemIndex(data, previousFirst));
+			const appended = Math.max(0, length - previousLength - prepended);
 			const followingLatest = previousRange.to >= previousLength - 1.5;
 			const shift = prepended + (followingLatest ? appended : 0);
 			chartHandle.setVisibleLogicalRange({
@@ -100,8 +104,8 @@ export function useChartViewport({
 				to: previousRange.to + shift,
 			});
 		}
-		previousLengthRef.current = data.length;
-		previousFirstTimeRef.current = data[0]?.time;
+		previousLengthRef.current = length;
+		previousFirstTimeRef.current = itemAt(data, 0)?.time;
 	}, [barWidth, data, minVisibleBars]);
 
 	return {

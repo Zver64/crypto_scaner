@@ -11,16 +11,24 @@ import type {
 
 import {
 	CandleInterval,
+	type ChartAreaPoint,
 	type ChartAreaShape,
 	type ChartIndicatorLevel,
 	type ChartIndicatorScale,
+	type ChartLinePoint,
 	type ChartLineShape,
+	type ChartMarker as ChartMarkerPoint,
 	type ChartMarkersShape,
-	type ChartPageResponse,
 	type ChartPane,
+	type ChartSegment,
 	type ChartSegmentsShape,
 } from "@/api/generated/models";
-import type { SeriesFillPoint } from "@/components/lightweight-chart";
+import {
+	itemAt,
+	itemCount,
+	type SeriesFillPoint,
+	type SeriesItems,
+} from "@/components/lightweight-chart";
 import {
 	areaFillOpacity,
 	entryMarkerOptions,
@@ -40,26 +48,30 @@ import {
 	chartIntervals,
 } from "@/features/candle-chart/intervals";
 import type {
-	ChartAreaShapeData,
 	ChartCandle,
 	ChartCandleSlot,
+	ChartEnd,
 	ChartIndicatorSlot,
 	ChartLegendGroup,
 	ChartLegendItem,
 	ChartLineData,
 	ChartLineShapeData,
+	ChartLineSlot,
 	ChartMarker,
 	ChartMarkersShapeData,
 	ChartMinMax,
 	ChartMinMaxMarkerOptions,
 	ChartPaneData,
+	ChartParts,
 	ChartSegmentsShapeData,
 	ChartSeriesData,
-	ChartShapeData,
+	ChartSeriesHistory,
+	ChartShapeEnd,
+	ChartShapeHistory,
 	ChartShapePlace,
 	ChartTradeMarkers,
 	ChartVolumeSlot,
-	IndicatorPoint,
+	ComparedCandles,
 	PriceCandle,
 	ValueResolution,
 } from "@/features/candle-chart/types";
@@ -69,25 +81,78 @@ import {
 	formatRangePercent,
 } from "@/utils/range-percent";
 
-// The chart-ready data of a snapshot, created once by its source: candle
-// slots with whitespace for missing candles, volume bars, the panes, and every
-// shape aligned with the slots, so what lies before the first candle is
-// dropped. The panes of the previous data keep their autoscale while their
-// scales do not change.
+// The chart-ready data of a chart, created by its source: candle slots with
+// whitespace for missing candles, volume bars, the panes, and every shape
+// aligned with the slots, so what lies before the first candle is dropped. The
+// drawn history of the previous data is reused while the chart keeps its
+// history, so a new price draws only the end. The panes of the previous data
+// keep their autoscale while their scales do not change.
 export function createChartSeriesData(
-	candles: readonly PriceCandle[],
-	chart: Pick<ChartPageResponse, "panes" | "shapes"> | undefined,
+	{ end = emptyEnd(), history: source }: ChartParts,
 	interval: CandleInterval,
-	previous?: Pick<ChartSeriesData, "panes">,
+	previous?: ChartSeriesData,
 ): ChartSeriesData {
-	const slots = createCandlestickData(candles, interval);
-	const priceResolution = chartPriceResolution(slots);
-	const panes = createChartPanes(chart?.panes ?? [], previous?.panes ?? []);
+	const history =
+		previous?.history.source === source
+			? previous.history
+			: createSeriesHistory(source, interval, previous?.panes ?? []);
+	const slots = createCandlestickData(
+		end.candles,
+		interval,
+		source.candles.at(-1)?.open_time,
+	);
+	const priceResolution = resolutionOf(
+		Math.min(history.smallestPrice, smallestPrice(slots)),
+	);
+	const endTimes = candleTimes(slots);
+	const hasCandle = (time: UTCTimestamp) =>
+		endTimes.has(time) || history.candleTimes.has(time);
+	const shapes = history.shapes.map(({ draw, id }) =>
+		draw({
+			hasCandle,
+			priceResolution,
+			shape: end.shapes.find((shape) => shape.id === id),
+			slots,
+		}),
+	);
+	const markers = shapes.flatMap((shape) =>
+		shape.kind === "markers" ? [shape] : [],
+	);
+	const sameMarkers =
+		previous?.markers.length === markers.length &&
+		markers.every((shape, index) => shape === previous.markers[index]);
+	return {
+		candles: { end: slots, history: history.candles },
+		history,
+		markers: sameMarkers ? previous.markers : markers,
+		panes: history.panes,
+		priceResolution,
+		shapes,
+		volumes: {
+			end: createVolumeData(slots, end.candles, volumeColors),
+			history: history.volumes,
+		},
+	};
+}
+
+function emptyEnd(): ChartEnd {
+	return { candles: [], shapes: [] };
+}
+
+function createSeriesHistory(
+	source: ChartParts["history"],
+	interval: CandleInterval,
+	previousPanes: readonly ChartPaneData[],
+): ChartSeriesHistory {
+	const slots = createCandlestickData(source.candles, interval);
+	const times = candleTimes(slots);
+	const panes = createChartPanes(source.panes, previousPanes);
 	// The first line of each pane draws its levels.
 	const leveled = new Set<number>();
-	const shapes = (chart?.shapes ?? []).flatMap((shape): ChartShapeData[] => {
+	const shapes = source.shapes.flatMap((shape): ChartShapeHistory[] => {
 		const place = shapePlace(shape, panes);
 		if (!place) return [];
+		const { id } = shape;
 		switch (shape.kind) {
 			case "line": {
 				const levels =
@@ -95,26 +160,30 @@ export function createChartSeriesData(
 						? (panes[place.pane - 1]?.scale.levels ?? [])
 						: [];
 				leveled.add(place.pane);
-				return [
-					createLineShapeData(slots, shape, place, priceResolution, levels),
-				];
+				return [{ draw: lineShapeDrawer(slots, shape, place, levels), id }];
 			}
 			case "area":
-				return [createAreaShapeData(slots, shape, place)];
+				return [{ draw: areaShapeDrawer(slots, shape, place), id }];
 			case "markers":
-				return [createMarkersShapeData(slots, shape, place)];
+				return [{ draw: markersShapeDrawer(shape, place), id }];
 			case "segments":
-				return [createSegmentsShapeData(slots, shape, place)];
+				return [{ draw: segmentsShapeDrawer(times, shape, place), id }];
 		}
 		return [];
 	});
 	return {
 		candles: slots,
-		volumes: createVolumeData(slots, candles, volumeColors),
-		priceResolution,
+		candleTimes: times,
 		panes,
 		shapes,
+		smallestPrice: smallestPrice(slots),
+		source,
+		volumes: createVolumeData(slots, source.candles, volumeColors),
 	};
+}
+
+function candleTimes(slots: readonly ChartCandleSlot[]): Set<UTCTimestamp> {
+	return new Set(slots.flatMap((slot) => ("open" in slot ? [slot.time] : [])));
 }
 
 // The panes below the candles; a pane of the previous data with the same key
@@ -151,90 +220,139 @@ function shapePlace(
 		: undefined;
 }
 
-// A line aligned with the candle slots. A point that is not joined to the
-// point before leaves out the join from that point.
-function createLineShapeData(
+// Draws a line aligned with the candle slots. The first point of the end may
+// not be joined to the last point of the history, which changes how that point
+// is drawn, so the end starts at it.
+function lineShapeDrawer(
 	slots: readonly ChartCandleSlot[],
 	{ color, id, indicator, points, title }: ChartLineShape,
 	place: ChartShapePlace,
-	priceResolution: ValueResolution,
 	levels: readonly ChartIndicatorLevel[],
-): ChartLineShapeData {
-	const byTime = new Map(
-		points.map((point) => [toUtcTimestamp(point.time), point]),
-	);
-	const data = slots.map(({ time }): ChartIndicatorSlot => {
-		const point = byTime.get(time);
-		if (!point) return { time };
-		return point.color === undefined
-			? { time, value: point.value }
-			: { color: point.color, time, value: point.value };
-	});
-	const gaps = new Set(
-		points.flatMap((point, index) => {
-			const before = points[index - 1];
-			return point.break && before ? [toUtcTimestamp(before.time)] : [];
-		}),
-	);
-	return {
-		...place,
-		color,
-		data,
-		gaps,
-		id,
-		indicator,
-		kind: "line",
-		levels,
-		// Overlays are drawn on the candles' scale, so only other lines have a
-		// resolution of their own.
-		resolution:
-			place.placement === "overlay"
-				? priceResolution
-				: valueResolution(
-						data.flatMap((slot) => ("value" in slot ? [slot.value] : [])),
-					),
-		title,
+): ChartShapeHistory["draw"] {
+	const drawn = lineSlots(slots, points);
+	let last = drawn.length - 1;
+	while (last >= 0 && !("value" in drawn[last])) last--;
+	const history = drawn.slice(0, last < 0 ? drawn.length : last);
+	const [lastPoint, ...rest] = drawn.slice(history.length);
+	const smallest = smallestMagnitude(slotValues(drawn));
+	return ({ priceResolution, shape, slots: endSlots }) => {
+		const endPoints = shape?.kind === "line" ? shape.points : [];
+		const end = lineSlots(endSlots, endPoints);
+		const joined =
+			lastPoint && "value" in lastPoint && endPoints[0]?.break
+				? { ...lastPoint, gap: true as const }
+				: lastPoint;
+		return {
+			...place,
+			color,
+			data: { end: joined ? [joined, ...rest, ...end] : end, history },
+			id,
+			indicator,
+			kind: "line",
+			levels,
+			// Overlays are drawn on the candles' scale, so only other lines have
+			// a resolution of their own.
+			resolution:
+				place.placement === "overlay"
+					? priceResolution
+					: resolutionOf(
+							Math.min(smallest, smallestMagnitude(slotValues(end))),
+						),
+			title,
+		};
 	};
+}
+
+// Points on the candle slots. A point that is not joined to the point before
+// leaves a gap after that point.
+function lineSlots(
+	slots: readonly ChartCandleSlot[],
+	points: readonly ChartLinePoint[],
+): ChartLineSlot[] {
+	const byTime = new Map<UTCTimestamp, ChartLineSlot>();
+	points.forEach(({ color, time, value }, index) => {
+		const slot = { time: toUtcTimestamp(time), value };
+		byTime.set(slot.time, {
+			...slot,
+			...(color === undefined ? {} : { color }),
+			...(points[index + 1]?.break ? { gap: true } : {}),
+		});
+	});
+	return slots.map(({ time }) => byTime.get(time) ?? { time });
+}
+
+function slotValues(slots: readonly ChartIndicatorSlot[]): number[] {
+	return slots.flatMap((slot) => ("value" in slot ? [slot.value] : []));
 }
 
 // The data of a line as drawn: point colors resolved, and the joins it
 // leaves out transparent.
 export function lineSeriesData(
-	{ data, gaps }: Pick<ChartLineShapeData, "data" | "gaps">,
+	slots: readonly ChartLineSlot[],
 	themeColor: (color: string) => string,
 ): ChartIndicatorSlot[] {
-	return data.map((slot) => {
+	const resolved = resolveOnce(themeColor);
+	return slots.map((slot) => {
 		if (!("value" in slot)) return slot;
-		if (gaps.has(slot.time)) return { ...slot, color: lineGapColor };
-		return slot.color === undefined
-			? slot
-			: { ...slot, color: themeColor(slot.color) };
+		const { color, gap, time, value } = slot;
+		if (gap) return { color: lineGapColor, time, value };
+		return color === undefined ? slot : { color: resolved(color), time, value };
 	});
 }
 
-// An area aligned with the candle slots, with its values as the data of the
-// series it lies on.
-function createAreaShapeData(
+// Resolves each distinct color once, since the many points of a shape share a
+// few colors.
+function resolveOnce(
+	resolve: (color: string) => string,
+): (color: string) => string {
+	const resolved = new Map<string, string>();
+	return (color) => {
+		const known = resolved.get(color);
+		if (known !== undefined) return known;
+		const value = resolve(color);
+		resolved.set(color, value);
+		return value;
+	};
+}
+
+// Draws an area aligned with the candle slots, with its values as the data of
+// the series it lies on.
+function areaShapeDrawer(
 	slots: readonly ChartCandleSlot[],
 	{ id, points }: ChartAreaShape,
 	place: ChartShapePlace,
-): ChartAreaShapeData {
+): ChartShapeHistory["draw"] {
+	const history = areaSlots(slots, points);
+	return ({ shape, slots: endSlots }) => {
+		const end = areaSlots(endSlots, shape?.kind === "area" ? shape.points : []);
+		return {
+			...place,
+			id,
+			kind: "area",
+			points: { end: end.points, history: history.points },
+			values: { end: end.values, history: history.values },
+		};
+	};
+}
+
+function areaSlots(
+	slots: readonly ChartCandleSlot[],
+	points: readonly ChartAreaPoint[],
+) {
 	const byTime = new Map(
 		points.map((point) => [toUtcTimestamp(point.time), point]),
 	);
-	const aligned = slots.map(({ time }) => ({ point: byTime.get(time), time }));
 	return {
-		...place,
-		id,
-		kind: "area",
-		points: aligned.map(({ point, time }): SeriesFillPoint =>
-			point
+		points: slots.map(({ time }): SeriesFillPoint => {
+			const point = byTime.get(time);
+			return point
 				? { base: point.base, color: point.color, time, value: point.value }
-				: { time },
-		),
-		values: aligned.map(({ point, time }) =>
-			point ? { time, value: point.value } : { time },
-		),
+				: { time };
+		}),
+		values: slots.map(({ time }): ChartIndicatorSlot => {
+			const point = byTime.get(time);
+			return point ? { time, value: point.value } : { time };
+		}),
 	};
 }
 
@@ -244,46 +362,72 @@ export function areaFillPoints(
 	points: readonly SeriesFillPoint[],
 	themeColor: (color: string) => string,
 ): SeriesFillPoint[] {
+	const fillColor = resolveOnce((color) =>
+		alpha(themeColor(color), areaFillOpacity),
+	);
 	return points.map((point) =>
-		"value" in point
-			? { ...point, color: alpha(themeColor(point.color), areaFillOpacity) }
-			: point,
+		"value" in point ? { ...point, color: fillColor(point.color) } : point,
 	);
 }
 
-// Markers on the candle slots, split into those on a line and those on the
-// candles. A marker on a candle the slots do not have is not drawn.
-function createMarkersShapeData(
-	slots: readonly ChartCandleSlot[],
+// Draws markers on the candle slots, split into those on a line and those on
+// the candles. A marker on a candle the slots do not have is not drawn. The end
+// may add markers to candles of the history, so the lists are created again,
+// but only when the markers of the end change.
+function markersShapeDrawer(
 	{ color, id, indicator, points, position, title }: ChartMarkersShape,
 	place: ChartShapePlace,
-): ChartMarkersShapeData {
-	const candles = new Set(
-		slots.flatMap((slot) => ("open" in slot ? [slot.time] : [])),
+): ChartShapeHistory["draw"] {
+	const history = points.map(markerPoint);
+	const draw = redrawnOnChange(
+		(
+			endPoints: readonly ChartMarkerPoint[],
+			hasCandle: ChartShapeEnd["hasCandle"],
+		): ChartMarkersShapeData => {
+			const values = new Map<UTCTimestamp, number>();
+			const onLine: LineData<UTCTimestamp>[] = [];
+			const onCandles: UTCTimestamp[] = [];
+			for (const point of [...history, ...endPoints.map(markerPoint)]) {
+				const { lineValue, time, value } = point;
+				if (!hasCandle(time) || values.has(time)) continue;
+				values.set(time, value);
+				if (lineValue === undefined) onCandles.push(time);
+				else onLine.push({ time, value: lineValue });
+			}
+			return {
+				...place,
+				color,
+				id,
+				indicator,
+				kind: "markers",
+				onCandles: onCandles.sort((first, second) => first - second),
+				onLine: onLine.sort((first, second) => first.time - second.time),
+				position: shapeMarkerPositions[position],
+				title,
+				values,
+			};
+		},
 	);
-	const values = new Map<UTCTimestamp, number>();
-	const onLine = new Map<UTCTimestamp, number>();
-	const onCandles = new Set<UTCTimestamp>();
-	for (const point of points) {
-		const time = toUtcTimestamp(point.time);
-		if (!candles.has(time) || values.has(time)) continue;
-		values.set(time, point.value);
-		if (point.line_value === undefined) onCandles.add(time);
-		else onLine.set(time, point.line_value);
-	}
-	return {
-		...place,
-		color,
-		id,
-		indicator,
-		kind: "markers",
-		onCandles: [...onCandles].sort((first, second) => first - second),
-		onLine: [...onLine]
-			.map(([time, value]) => ({ time, value }))
-			.sort((first, second) => first.time - second.time),
-		position: shapeMarkerPositions[position],
-		title,
-		values,
+	return ({ hasCandle, shape }) =>
+		draw(shape?.kind === "markers" ? shape.points : [], hasCandle);
+}
+
+function markerPoint({ line_value, time, value }: ChartMarkerPoint) {
+	return { lineValue: line_value, time: toUtcTimestamp(time), value };
+}
+
+// Keeps what was drawn while the items of the end stay equal by value. Items
+// lie on candles of the chart they arrive with, so later candles do not change
+// what they draw.
+function redrawnOnChange<T, R>(
+	draw: (items: readonly T[], hasCandle: ChartShapeEnd["hasCandle"]) => R,
+): typeof draw {
+	let last: { drawn: R; items: readonly T[] } | undefined;
+	return (items, hasCandle) => {
+		if (!last || !equal(last.items, items)) {
+			last = { drawn: draw(items, hasCandle), items };
+		}
+		return last.drawn;
 	};
 }
 
@@ -297,18 +441,42 @@ export function lineMarkers(
 	);
 }
 
-// The segments on the candle slots as the data of one line series. A segment
-// with a point on a candle the slots do not have, or starting before the end
-// of the one before, is not drawn.
-function createSegmentsShapeData(
-	slots: readonly ChartCandleSlot[],
+// Draws segments on the candle slots as the data of one line series. The first
+// segment of the end may leave a gap after the last point of the history, so
+// the end starts at that point.
+function segmentsShapeDrawer(
+	candles: ReadonlySet<UTCTimestamp>,
 	{ color, id, segments }: ChartSegmentsShape,
 	place: ChartShapePlace,
-): ChartSegmentsShapeData {
-	const candles = new Set(
-		slots.flatMap((slot) => ("open" in slot ? [slot.time] : [])),
+): ChartShapeHistory["draw"] {
+	const points = joinSegments([], segments, (time) => candles.has(time));
+	const history = points.slice(0, -1);
+	const last = points.slice(-1);
+	const draw = redrawnOnChange(
+		(
+			endSegments: readonly ChartSegment[],
+			hasCandle: ChartShapeEnd["hasCandle"],
+		): ChartSegmentsShapeData => ({
+			...place,
+			color,
+			data: { end: joinSegments(last, endSegments, hasCandle), history },
+			id,
+			kind: "segments",
+		}),
 	);
-	const data: LineData<UTCTimestamp>[] = [];
+	return ({ hasCandle, shape }) =>
+		draw(shape?.kind === "segments" ? shape.segments : [], hasCandle);
+}
+
+// The line through points continued by segments. A segment with a point on a
+// candle the slots do not have, or starting before the end of the one before,
+// is not drawn.
+function joinSegments(
+	points: readonly LineData<UTCTimestamp>[],
+	segments: readonly ChartSegment[],
+	hasCandle: ChartShapeEnd["hasCandle"],
+): LineData<UTCTimestamp>[] {
+	const data = [...points];
 	for (const segment of segments) {
 		const start = {
 			time: toUtcTimestamp(segment.from.time),
@@ -320,8 +488,8 @@ function createSegmentsShapeData(
 		};
 		const last = data.at(-1);
 		if (
-			!candles.has(start.time) ||
-			!candles.has(end.time) ||
+			!hasCandle(start.time) ||
+			!hasCandle(end.time) ||
 			(last && start.time < last.time)
 		)
 			continue;
@@ -331,26 +499,27 @@ function createSegmentsShapeData(
 		}
 		data.push(end);
 	}
-	return { ...place, color, data, id, kind: "segments" };
+	return data;
 }
 
 export function toUtcTimestamp(value: string): UTCTimestamp {
 	return (Date.parse(value) / 1_000) as UTCTimestamp;
 }
 
+// The slots of candles, with whitespace for the candles missing between them
+// and after the candle opened at after.
 export function createCandlestickData(
 	candles: readonly PriceCandle[],
 	interval: CandleInterval,
+	after?: string,
 ): ChartCandleSlot[] {
 	const data: ChartCandleSlot[] = [];
 	for (let index = 0; index < candles.length; index++) {
 		const candle = candles[index];
 		if (!candle) continue;
-		if (index > 0) {
-			let missing = nextCandleOpen(
-				candles[index - 1]?.open_time ?? "",
-				interval,
-			);
+		const before = index > 0 ? candles[index - 1]?.open_time : after;
+		if (before !== undefined) {
+			let missing = nextCandleOpen(before, interval);
 			for (
 				let count = 0;
 				Date.parse(missing) < Date.parse(candle.open_time) && count < 500;
@@ -371,35 +540,90 @@ export function createCandlestickData(
 	return data;
 }
 
-export function createIndicatorData(
-	data: readonly ChartCandleSlot[],
-	points: readonly IndicatorPoint[],
-): ChartIndicatorSlot[] {
-	const values = new Map(
-		points.map((point) => [toUtcTimestamp(point.time), point.value]),
-	);
-	return data.map(({ time }) => {
-		const value = values.get(time);
-		return value === undefined ? { time } : { time, value };
-	});
+// Selects the close prices of another instrument's candles on the candle slots
+// of the chart; candles without a slot are dropped, so the line adds no bars.
+// The line keeps its reference while the slots and candles do, and the part
+// before the end of both is created once per history and start of the compared
+// end, which an update of an empty chart moves.
+export function createComparisonLineSelector() {
+	let history: ReturnType<typeof createComparisonHistory> | undefined;
+	let last:
+		| {
+				chart: ComparedCandles;
+				line: ChartLineData;
+				slots: SeriesItems<ChartCandleSlot>;
+		  }
+		| undefined;
+	return (
+		slots: SeriesItems<ChartCandleSlot>,
+		chart: ComparedCandles,
+	): ChartLineData => {
+		if (last?.slots === slots && last.chart === chart) return last.line;
+		if (
+			history?.slots !== slots.history ||
+			history.candles !== chart.history.candles ||
+			history.changing !== chart.end.candles[0]?.open_time
+		) {
+			history = createComparisonHistory(slots.history, chart);
+		}
+		const { closes, data, rest, smallest } = history;
+		const endCloses = closesByTime(chart.end.candles);
+		const line = {
+			data: {
+				end: closeSlots(
+					[...rest, ...slots.end],
+					(time) => endCloses.get(time) ?? closes.get(time),
+				),
+				history: data,
+			},
+			resolution: resolutionOf(
+				Math.min(smallest, smallestMagnitude(endCloses.values())),
+			),
+		};
+		last = { chart, line, slots };
+		return line;
+	};
 }
 
-// The close prices of another instrument's candles on the candle slots of the
-// chart; candles without a slot are dropped, so the line adds no bars.
-export function createComparisonLine(
+// The compared prices on the slots of the history. The ends of the two charts
+// may start at different candles, so rest holds the slots of the history the
+// end of the compared candles may still change.
+function createComparisonHistory(
 	slots: readonly ChartCandleSlot[],
-	candles: readonly PriceCandle[],
-): ChartLineData {
+	{ end, history: { candles } }: ComparedCandles,
+) {
+	const closes = closesByTime(candles);
+	const changing = end.candles[0]?.open_time;
+	const since =
+		changing === undefined
+			? Number.POSITIVE_INFINITY
+			: toUtcTimestamp(changing);
+	const kept = slots.filter(({ time }) => time < since);
 	return {
-		data: createIndicatorData(
-			slots,
-			candles.map(({ close, open_time }) => ({
-				time: open_time,
-				value: close,
-			})),
-		),
-		resolution: valueResolution(candles.map(({ close }) => close)),
+		candles,
+		changing,
+		closes,
+		data: closeSlots(kept, (time) => closes.get(time)),
+		rest: slots.slice(kept.length),
+		slots,
+		smallest: smallestMagnitude(closes.values()),
 	};
+}
+
+function closesByTime(candles: readonly PriceCandle[]) {
+	return new Map(
+		candles.map(({ close, open_time }) => [toUtcTimestamp(open_time), close]),
+	);
+}
+
+function closeSlots(
+	slots: readonly ChartCandleSlot[],
+	closeAt: (time: UTCTimestamp) => number | undefined,
+): ChartIndicatorSlot[] {
+	return slots.map(({ time }) => {
+		const value = closeAt(time);
+		return value === undefined ? { time } : { time, value };
+	});
 }
 
 // Aggregate trades once per selection/interval. Each source interval owns its
@@ -467,15 +691,13 @@ export function createMarkerDataSelector(
 // are.
 export function createCandleMarkers(
 	markers: readonly ChartMarker[] | undefined,
-	shapes: readonly ChartShapeData[],
+	shapes: readonly ChartMarkersShapeData[],
 	themeColor: (color: string) => string,
 ): readonly ChartMarker[] | undefined {
 	const shapeMarkers = shapes.flatMap((shape) =>
-		shape.kind === "markers"
-			? shape.onCandles.map((time) =>
-					shapeMarker(time, shape.color, shape.position, themeColor),
-				)
-			: [],
+		shape.onCandles.map((time) =>
+			shapeMarker(time, shape.color, shape.position, themeColor),
+		),
 	);
 	if (shapeMarkers.length === 0) return markers;
 	return [...(markers ?? []), ...shapeMarkers].sort(
@@ -557,31 +779,31 @@ function createVolumeData(
 // The index of the rightmost visible candle, or of the last candle before the
 // visible range is known; -1 without a candle.
 export function lastVisibleCandleIndex(
-	data: readonly ChartCandleSlot[],
+	data: SeriesItems<ChartCandleSlot>,
 	range: IRange<number> | null,
 ): number {
-	const last = data.length - 1;
+	const last = itemCount(data) - 1;
 	for (
 		let index = range === null ? last : Math.min(last, Math.floor(range.to));
 		index >= 0;
 		index--
 	) {
-		const slot = data[index];
+		const slot = itemAt(data, index);
 		if (slot && "open" in slot) return index;
 	}
 	return -1;
 }
 
 export function getVisibleMinMax(
-	data: readonly ChartCandleSlot[],
+	data: SeriesItems<ChartCandleSlot>,
 	range: IRange<number> | null,
 ): ChartMinMax | null {
 	if (range === null) return null;
 	const from = Math.max(0, Math.floor(range.from));
-	const to = Math.min(data.length - 1, Math.ceil(range.to));
+	const to = Math.min(itemCount(data) - 1, Math.ceil(range.to));
 	let minMax: ChartMinMax | null = null;
 	for (let index = from; index <= to; index++) {
-		const candle = data[index];
+		const candle = itemAt(data, index);
 		if (!candle || !("low" in candle)) continue;
 		const { high, low, time } = candle;
 		minMax = {
@@ -678,23 +900,33 @@ export function isChartCandle(value: unknown): value is ChartCandle {
 	);
 }
 
-function chartPriceResolution(
-	data: readonly ChartCandleSlot[],
-): ValueResolution {
-	return valueResolution(
-		data.flatMap((item) =>
-			"open" in item ? [item.open, item.high, item.low, item.close] : [],
+// The smallest non-zero magnitude of the prices of the candles.
+function smallestPrice(slots: readonly ChartCandleSlot[]): number {
+	return smallestMagnitude(
+		slots.flatMap((slot) =>
+			"open" in slot ? [slot.open, slot.high, slot.low, slot.close] : [],
 		),
 	);
+}
+
+export function valueResolution(values: Iterable<number>): ValueResolution {
+	return resolutionOf(smallestMagnitude(values));
+}
+
+// The smallest non-zero magnitude of values, infinite without one.
+function smallestMagnitude(values: Iterable<number>): number {
+	let smallest = Number.POSITIVE_INFINITY;
+	for (const value of values) {
+		const magnitude = Math.abs(value);
+		if (magnitude > 0 && magnitude < smallest) smallest = magnitude;
+	}
+	return smallest;
 }
 
 // Eight significant digits (at least cents) of the smallest non-zero magnitude,
 // with a valid decimal tick base. Indicator panes use it too, so tiny values
 // such as MACD of a low-priced coin keep their digits.
-export function valueResolution(values: readonly number[]): ValueResolution {
-	const smallest = Math.min(
-		...values.map(Math.abs).filter((value) => value > 0),
-	);
+function resolutionOf(smallest: number): ValueResolution {
 	const exponent = Number.isFinite(smallest)
 		? Math.min(308, Math.max(2, 7 - Math.floor(Math.log10(smallest))))
 		: 2;
@@ -771,7 +1003,7 @@ export function createIndicatorLegend(
 	{ candles, shapes }: Pick<ChartSeriesData, "candles" | "shapes">,
 	slotIndex: number,
 ): ChartLegendGroup[] {
-	const time = candles[slotIndex]?.time;
+	const time = itemAt(candles, slotIndex)?.time;
 	const groups: { indicator: string; items: ChartLegendItem[] }[] = [];
 	for (const shape of shapes) {
 		if (shape.kind !== "line" && shape.kind !== "markers") continue;
@@ -803,7 +1035,7 @@ function legendItem(
 			value: format(time === undefined ? undefined : shape.values.get(time)),
 		};
 	}
-	const slot = shape.data[slotIndex];
+	const slot = itemAt(shape.data, slotIndex);
 	return {
 		color: (slot && "color" in slot ? slot.color : undefined) ?? color,
 		key: id,

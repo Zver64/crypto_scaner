@@ -48,12 +48,13 @@ func applicationDrawers(t *testing.T, registry *indicator.Registry) *chart.Drawe
 // drawn calculates each selection over candles under its id and draws them.
 func drawn(t *testing.T, registry *indicator.Registry, drawers *chart.Drawers, candles []market.Candle, ids []string, selections []indicator.Selection, scales ...chart.IndicatorScale) chart.Drawing {
 	t.Helper()
-	calculations, err := registry.CalculateCandles(market.IntervalHour, candles, selections)
-	if err != nil {
-		t.Fatal(err)
-	}
-	items := make([]chart.Calculated, len(calculations))
-	for i, calculation := range calculations {
+	history := indicator.NewHistory(market.IntervalHour, candles)
+	items := make([]chart.Calculated, len(selections))
+	for i, selection := range selections {
+		calculation, err := registry.CalculateCandles(history, 0, 0, selection)
+		if err != nil {
+			t.Fatal(err)
+		}
 		items[i] = chart.Calculated{ID: ids[i], Calculation: calculation}
 		if i < len(scales) {
 			items[i].Scale = scales[i]

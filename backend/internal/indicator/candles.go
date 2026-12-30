@@ -54,38 +54,29 @@ type Calculation struct {
 	Series     []NamedSeries
 }
 
-// CalculateCandles calculates named series over contiguous candle runs, so no
-// warm-up spans a gap; empty values of sparse outputs have no point. The same
-// method handles closed history and a private extension with the current
-// candle.
-func (r *Registry) CalculateCandles(interval market.CandleInterval, candles []market.Candle, selections []Selection) ([]Calculation, error) {
-	history := NewHistory(interval, candles)
-	results := make([]Calculation, 0, len(selections))
-	for _, selection := range selections {
-		outputs, err := r.CalculateRange(history, 0, len(candles), selection)
-		if err != nil {
-			return nil, err
-		}
-		series := make([]NamedSeries, len(outputs))
-		for index, output := range outputs {
-			count := 0
-			for _, run := range output.Runs {
-				count += len(run.Values)
-			}
-			points := make([]Point, 0, count)
-			for _, run := range output.Runs {
-				for i, value := range run.Values {
-					if Empty(value) {
-						continue
-					}
-					points = append(points, Point{Time: candles[run.Offset+i].OpenTime.UTC(), Value: value})
+// CalculateCandles calculates selection over the candles of history from
+// index from on, each contiguous run on its own, so no warm-up spans a gap,
+// and returns the points of the candles from index shown on; empty values of
+// sparse outputs have no point. The same method handles closed history and a
+// history ending with the current candle.
+func (r *Registry) CalculateCandles(history *History, from, shown int, selection Selection) (Calculation, error) {
+	outputs, err := r.CalculateRange(history, from, len(history.candles), selection)
+	if err != nil {
+		return Calculation{}, err
+	}
+	series := make([]NamedSeries, len(outputs))
+	for index, output := range outputs {
+		points := make([]Point, 0, len(history.candles)-shown)
+		for _, run := range output.Runs {
+			for i := max(0, shown-run.Offset); i < len(run.Values); i++ {
+				if !Empty(run.Values[i]) {
+					points = append(points, Point{Time: history.OpenTime(run.Offset + i).UTC(), Value: run.Values[i]})
 				}
 			}
-			series[index] = NamedSeries{Name: output.Name, Points: points}
 		}
-		results = append(results, Calculation{Type: selection.Type, Parameters: selection.Parameters, Series: series})
+		series[index] = NamedSeries{Name: output.Name, Points: points}
 	}
-	return results, nil
+	return Calculation{Type: selection.Type, Parameters: selection.Parameters, Series: series}, nil
 }
 
 // History is a chronological candle history of one interval prepared for

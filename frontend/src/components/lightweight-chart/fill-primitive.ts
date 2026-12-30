@@ -6,10 +6,14 @@ import type {
 	Time,
 } from "lightweight-charts";
 
-import type { SeriesFillPoint } from "@/components/lightweight-chart/types";
+import type {
+	SeriesFillPoint,
+	SeriesItems,
+} from "@/components/lightweight-chart/types";
+import { itemsInRange } from "@/components/lightweight-chart/utils";
 
 export interface FillPrimitive extends ISeriesPrimitive<Time> {
-	setPoints(points: readonly SeriesFillPoint[]): void;
+	setPoints(points: SeriesItems<SeriesFillPoint>): void;
 }
 
 interface FillPolygon {
@@ -20,9 +24,10 @@ interface FillPolygon {
 
 // Fills the area between the values and bases of points on the price scale of
 // the series it is attached to, behind the series. Neighbouring points of the
-// same color are joined; a gap or a change of color breaks the fill.
+// same color are joined; a gap or a change of color breaks the fill. Only the
+// visible points are drawn.
 export function createFillPrimitive(
-	initialPoints: readonly SeriesFillPoint[],
+	initialPoints: SeriesItems<SeriesFillPoint>,
 ): FillPrimitive {
 	let points = initialPoints;
 	let host: SeriesAttachedParameter<Time> | null = null;
@@ -61,6 +66,15 @@ export function createFillPrimitive(
 			if (host === null || !host.series.options().visible) return;
 			const { chart, series } = host;
 			const timeScale = chart.timeScale();
+			const range = timeScale.getVisibleLogicalRange();
+			if (range === null) return;
+			const visible = itemsInRange(
+				points,
+				({ time }) => timeScale.timeToIndex(time, true) ?? 0,
+				// The range ends at the centers of bars, while the canvas reaches half
+				// a bar and a pixel further: within a whole bar from 2 pixels a bar.
+				{ from: range.from - 1, to: range.to + 1 },
+			);
 			let values: { x: number; y: number }[] = [];
 			let bases: { x: number; y: number }[] = [];
 			let color = "";
@@ -71,7 +85,7 @@ export function createFillPrimitive(
 				values = [];
 				bases = [];
 			};
-			for (const point of points) {
+			for (const point of visible) {
 				const x = timeScale.timeToCoordinate(point.time);
 				if (!("value" in point) || x === null) {
 					close();

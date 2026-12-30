@@ -26,7 +26,9 @@ const rsiValues = (source: ReturnType<typeof createCoinChartData>) =>
 		.getSnapshot("1h")
 		.series.shapes.flatMap((shape) =>
 			shape.kind === "line"
-				? shape.data.flatMap((slot) => ("value" in slot ? [slot.value] : []))
+				? [...shape.data.history, ...shape.data.end].flatMap((slot) =>
+						"value" in slot ? [slot.value] : [],
+					)
 				: [],
 		);
 
@@ -158,9 +160,10 @@ it("renders backend snapshots, merges current-candle tails, and extends the rang
 			version: 2,
 			chart: chart([candle(2, 15)], [72], true),
 		});
-		expect(source.getSnapshot("1h").candles.map((c) => c.close)).toEqual([
-			12, 15,
-		]);
+		expect(source.getSnapshot("1h")).toMatchObject({
+			candleCount: 2,
+			currentPrice: 15,
+		});
 		expect(rsiValues(source)).toEqual([60, 72]);
 		// An update without its preceding version is never applied.
 		socket.emitMessage({
@@ -232,7 +235,7 @@ it("streams only the interval on screen and keeps the last chart of others as st
 			interval: "1h",
 		});
 		const hourly = source.getSnapshot("1h");
-		expect(hourly.candles).toHaveLength(2);
+		expect(hourly.candleCount).toBe(2);
 		expect(hourly.freshness).toBe("stale");
 		// A freshness change keeps the chart-ready data, so nothing is redrawn.
 		expect(hourly.series).toBe(series);
@@ -254,10 +257,12 @@ it("streams Bitcoin for comparison only while enabled, with the interval and ran
 	source.setCatalogs(rsiCatalogs);
 	const comparison = source.comparison;
 	if (!comparison) throw new Error("Missing comparison");
-	const lineValues = () =>
-		comparison
-			.getLine("1h")
-			.data.map((slot) => ("value" in slot ? slot.value : null));
+	const lineValues = () => {
+		const { end, history } = comparison.getLine("1h").data;
+		return [...history, ...end].map((slot) =>
+			"value" in slot ? slot.value : null,
+		);
+	};
 	try {
 		source.show("1h");
 		source.start();
@@ -300,7 +305,7 @@ it("streams Bitcoin for comparison only while enabled, with the interval and ran
 			},
 		});
 		expect(lineValues()).toEqual([21, null, 23]);
-		expect(source.getSnapshot("1h").candles).toHaveLength(2);
+		expect(source.getSnapshot("1h").candleCount).toBe(2);
 		expect(comparison.getLine("1h")).toBe(comparison.getLine("1h"));
 
 		source.loadOlder("1h");

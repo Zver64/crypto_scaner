@@ -16,10 +16,11 @@ import {
 	type SeriesLifecycle,
 	useChartLifecycle,
 } from "@/components/lightweight-chart/context";
-import { dataChange } from "@/components/lightweight-chart/utils";
+import type { SeriesItems } from "@/components/lightweight-chart/types";
+import { itemUpdates, seriesItems } from "@/components/lightweight-chart/utils";
 
 interface UseSeriesOptions<T extends SeriesType> {
-	data: readonly SeriesDataItemTypeMap<Time>[T][];
+	data: SeriesItems<SeriesDataItemTypeMap<Time>[T]>;
 	definition: SeriesDefinition<T>;
 	onBeforeDataChange?(): void;
 	onCrosshairMove?(value: SeriesDataItemTypeMap<Time>[T] | undefined): void;
@@ -98,14 +99,16 @@ export function useSeries<T extends SeriesType>({
 
 	// Data and price scale options applied to the current series; a recreated
 	// series starts empty and with the default price scale.
-	const appliedDataRef = useRef<readonly SeriesDataItemTypeMap<Time>[T][]>([]);
+	const appliedDataRef = useRef<SeriesItems<SeriesDataItemTypeMap<Time>[T]>>(
+		seriesItems([]),
+	);
 	const appliedPriceScaleRef =
 		useRef<DeepPartial<PriceScaleOptions>>(undefined);
 	useLayoutEffect(() => {
 		binding.series();
 		return () => {
 			binding.context.destroy();
-			appliedDataRef.current = [];
+			appliedDataRef.current = seriesItems([]);
 			appliedPriceScaleRef.current = undefined;
 		};
 	}, [binding]);
@@ -117,28 +120,22 @@ export function useSeries<T extends SeriesType>({
 	});
 
 	// Data is compared by reference first: the data boundary creates a new
-	// array only when the data changes, so large histories are compared only
-	// then, in the same pass that detects a live tick.
+	// history only when it changes, so a live tick compares and updates only the
+	// end, whatever the length of the loaded history.
 	useLayoutEffect(() => {
 		const applied = appliedDataRef.current;
-		if (applied === data) return;
+		if (applied.history === data.history && applied.end === data.end) return;
 		beforeDataChangeRef.current?.();
 		appliedDataRef.current = data;
-		const change = dataChange(applied, data);
-		if (change === "none") return;
-		const series = binding.series();
-		const last = data.at(-1);
-		// Live ticks only touch the last point; redrawing the whole series on
-		// every trade would scale with the loaded history.
-		if (change === "tail" && last !== undefined) {
-			try {
-				series.update(last);
-			} catch {
-				// update() rejects a point older than the current last one.
-				series.setData(Array.from(data));
-			}
-		} else {
-			series.setData(Array.from(data));
+		const updates = itemUpdates(applied, data);
+		if (updates === null) {
+			binding.series().setData([...data.history, ...data.end]);
+			return;
+		}
+		for (const { historical, item } of updates) {
+			// The library adds a property to the item it receives, which would
+			// make it differ from an equal new one.
+			binding.series().update({ ...item }, historical);
 		}
 	});
 

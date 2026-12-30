@@ -46,11 +46,6 @@ type Page struct {
 	Panes      []Pane
 	HasMore    bool
 	NextBefore *time.Time
-	// warmup holds the closed candles before Candles that indicators need to
-	// settle. They are calculated over but never returned to clients.
-	warmup []market.Candle
-	// instrument lets live sessions rebuild without resolving the symbol again.
-	instrument market.Instrument
 }
 type Service struct {
 	store      Store
@@ -96,53 +91,48 @@ func indicatorID(position int) string { return strconv.Itoa(position) }
 
 // Build resolves the symbol and loads the chart range with indicator warm-up.
 func (service *Service) Build(ctx context.Context, request Request) (Page, error) {
-	return service.build(ctx, nil, request, true)
+	loaded, err := service.load(ctx, nil, request)
+	if err != nil {
+		return Page{}, err
+	}
+	page, err := service.draw(&loaded, request.Interval, nil, request.Indicators)
+	if err != nil {
+		return Page{}, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
+	}
+	return page, nil
 }
 
-// build loads the chart range. A resolved instrument skips the symbol lookup;
-// live sessions skip indicators here because extend calculates them per frame.
-func (service *Service) build(ctx context.Context, instrument *market.Instrument, request Request, indicators bool) (Page, error) {
+// load reads the closed candles of the chart range and its indicator
+// warm-up. A resolved instrument skips the symbol lookup.
+func (service *Service) load(ctx context.Context, instrument *market.Instrument, request Request) (history, error) {
 	symbol := market.NormalizeSymbol(request.Symbol)
 	if service == nil || symbol == "" || !request.Interval.Valid() || request.Limit <= 0 {
-		return Page{}, fmt.Errorf("%w: symbol, interval, and limit are required", ErrInvalidRequest)
+		return history{}, fmt.Errorf("%w: symbol, interval, and limit are required", ErrInvalidRequest)
 	}
 	if request.Limit > MaxRange {
-		return Page{}, fmt.Errorf("%w: chart range exceeds limit", ErrInvalidRequest)
+		return history{}, fmt.Errorf("%w: chart range exceeds limit", ErrInvalidRequest)
 	}
 	warmup, err := service.warmup(request.Indicators)
 	if err != nil {
-		return Page{}, err
+		return history{}, err
 	}
 	if instrument == nil {
 		resolved, err := service.store.GetActiveInstrumentBySymbol(ctx, symbol)
 		if err != nil {
-			return Page{}, fmt.Errorf("resolve chart instrument: %w", err)
+			return history{}, fmt.Errorf("resolve chart instrument: %w", err)
 		}
 		instrument = &resolved
 	}
 	started := time.Now()
 	stored, err := service.store.ListCandlePage(ctx, instrument.ID, request.Interval, nil, request.Limit+warmup)
 	if err != nil {
-		return Page{}, fmt.Errorf("list chart candles: %w", err)
+		return history{}, fmt.Errorf("list chart candles: %w", err)
 	}
 	loadDuration := time.Since(started)
 	split := max(0, len(stored.Candles)-request.Limit)
-	page := Page{
-		Symbol:     instrument.Symbol,
-		Candles:    stored.Candles[split:],
-		HasMore:    stored.HasMore || split > 0,
-		warmup:     stored.Candles[:split],
-		instrument: *instrument,
-	}
-	page.NextBefore = market.CandlePage{Candles: page.Candles, HasMore: page.HasMore}.NextBefore()
-	if indicators {
-		if page, err = service.draw(page, request.Interval, request.Indicators); err != nil {
-			return Page{}, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
-		}
-	}
-	service.logger.DebugContext(ctx, "chart range loaded", "symbol", page.Symbol, "interval", string(request.Interval), "limit", request.Limit, "warmup", warmup,
+	service.logger.DebugContext(ctx, "chart range loaded", "symbol", instrument.Symbol, "interval", string(request.Interval), "limit", request.Limit, "warmup", warmup,
 		"candles", len(stored.Candles), "load_duration", loadDuration)
-	return page, nil
+	return history{instrument: *instrument, candles: stored.Candles, warmup: split, hasMore: stored.HasMore || split > 0}, nil
 }
 
 // Validate checks an indicator selection before any history is loaded.
@@ -180,58 +170,32 @@ func (service *Service) warmup(configs []indicator.Selection) (int, error) {
 }
 
 // calculate runs each indicator over its own Window of warm-up before the
-// visible candles, so its points do not depend on the other indicators, and
-// keeps only the points of visible candles.
-func (service *Service) calculate(interval market.CandleInterval, warmup, candles []market.Candle, configs []indicator.Selection) ([]indicator.Calculation, error) {
+// range, the candles from index first, so its points do not depend on the
+// other indicators, and keeps only the points of the range.
+func (service *Service) calculate(interval market.CandleInterval, candles []market.Candle, first int, configs []indicator.Selection) ([]indicator.Calculation, error) {
+	// The indicators share the history, which converts each candle field once
+	// for all of them.
+	prepared := indicator.NewHistory(interval, candles)
 	results := make([]indicator.Calculation, len(configs))
 	for index, config := range configs {
 		window, err := service.indicators.Window(config)
 		if err != nil {
 			return nil, err
 		}
-		own := warmup[max(0, len(warmup)-(window-1)):]
-		all := append(append([]market.Candle(nil), own...), candles...)
-		calculated, err := service.indicators.CalculateCandles(interval, all, []indicator.Selection{config})
-		if err != nil {
+		if results[index], err = service.indicators.CalculateCandles(prepared, max(0, first-(window-1)), first, config); err != nil {
 			return nil, err
-		}
-		results[index] = calculated[0]
-		if len(own) == 0 {
-			continue
-		}
-		for j := range results[index].Series {
-			points := results[index].Series[j].Points
-			first := len(points)
-			if len(candles) > 0 {
-				first, _ = slices.BinarySearchFunc(points, candles[0].OpenTime, func(point indicator.Point, target time.Time) int {
-					return point.Time.Compare(target)
-				})
-			}
-			results[index].Series[j].Points = points[first:]
 		}
 	}
 	return results, nil
 }
 
-// extend calculates a private live context. It never mutates closed history.
-func (service *Service) extend(page Page, interval market.CandleInterval, live *market.Candle, configs []indicator.Selection) (Page, error) {
-	candles := append([]market.Candle(nil), page.Candles...)
-	if live != nil {
-		if len(candles) > 0 && candles[len(candles)-1].OpenTime.Equal(live.OpenTime) {
-			candles[len(candles)-1] = *live
-		} else if len(candles) == 0 || interval.NextOpenTime(candles[len(candles)-1].OpenTime).Equal(live.OpenTime) {
-			candles = append(candles, *live)
-		}
-	}
-	page.Candles = candles
-	return service.draw(page, interval, configs)
-}
-
-// draw calculates the indicators over the candles of page and draws them. A
-// pane takes the scale of the catalog indicator with its selection; the
-// indicators are named by their position.
-func (service *Service) draw(page Page, interval market.CandleInterval, configs []indicator.Selection) (Page, error) {
-	calculations, err := service.calculate(interval, page.warmup, page.Candles, configs)
+// draw calculates the indicators over the candles of closed, followed by the
+// forming one unless it is nil, and draws them. A pane takes the scale of the
+// catalog indicator with its selection; the indicators are named by their
+// position. The candles of the page are those of closed, not copies.
+func (service *Service) draw(closed *history, interval market.CandleInterval, forming *market.Candle, configs []indicator.Selection) (Page, error) {
+	candles := closed.withForming(forming)
+	calculations, err := service.calculate(interval, candles, closed.warmup, configs)
 	if err != nil {
 		return Page{}, err
 	}
@@ -245,10 +209,13 @@ func (service *Service) draw(page Page, interval market.CandleInterval, configs 
 			}
 		}
 	}
-	drawing, err := service.drawers.Draw(page.Candles, indicators)
+	shown := candles[closed.warmup:]
+	drawing, err := service.drawers.Draw(shown, indicators)
 	if err != nil {
 		return Page{}, err
 	}
-	page.Shapes, page.Panes = drawing.Shapes, drawing.Panes
-	return page, nil
+	return Page{
+		Symbol: closed.instrument.Symbol, Candles: shown, Shapes: drawing.Shapes, Panes: drawing.Panes, HasMore: closed.hasMore,
+		NextBefore: market.CandlePage{Candles: shown, HasMore: closed.hasMore}.NextBefore(),
+	}, nil
 }

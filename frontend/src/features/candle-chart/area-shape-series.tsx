@@ -26,7 +26,12 @@ export function AreaShapeSeries({
 			}}
 			pane={pane}
 		>
-			<SeriesFill points={areaFillPoints(points, themeColor)} />
+			<SeriesFill
+				points={{
+					end: areaFillPoints(points.end, themeColor),
+					history: areaFillPoints(points.history, themeColor),
+				}}
+			/>
 		</Series>
 	);
 }

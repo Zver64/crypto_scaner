@@ -22,11 +22,21 @@ export function LineShapeSeries({ shape }: LineShapeSeriesProps) {
 	const levelOptions =
 		paneIndicatorLevelOptions[useComputedColorScheme("dark")];
 	const themeColor = useThemeColor();
-	const { autoscaleInfoProvider, color, levels, pane, placement, resolution } =
-		shape;
+	const {
+		autoscaleInfoProvider,
+		color,
+		data,
+		levels,
+		pane,
+		placement,
+		resolution,
+	} = shape;
 	return (
 		<Series
-			data={lineSeriesData(shape, themeColor)}
+			data={{
+				end: lineSeriesData(data.end, themeColor),
+				history: lineSeriesData(data.history, themeColor),
+			}}
 			definition={LineSeries}
 			options={{
 				...lineShapeSeriesOptions[placement],

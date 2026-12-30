@@ -7,6 +7,7 @@ import {
 	ChartCanvas,
 	type ChartCanvasHandle,
 	Series,
+	seriesItems,
 } from "@/components/lightweight-chart";
 import { PageBlock } from "@/components/page-block";
 import { timeChartOptions } from "@/features/candle-chart/chart-options";
@@ -57,7 +58,7 @@ export function BacktestEquityChart({
 					style={{ height: equityChartHeight, width: "100%" }}
 				>
 					<Series
-						data={from ? createEquityData(from, equity) : []}
+						data={seriesItems(from ? createEquityData(from, equity) : [])}
 						definition={LineSeries}
 						options={equitySeriesOptions}
 					/>

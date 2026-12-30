@@ -7,7 +7,8 @@ import type {
 	ChartShape,
 } from "@/api/generated/models";
 import {
-	mergeChartTail,
+	applyChartTail,
+	createLiveChart,
 	validateChartPage,
 } from "@/features/instrument-analysis/chart-page";
 
@@ -130,7 +131,7 @@ describe("chart tail", () => {
 			},
 		],
 	};
-	const base = response({
+	const page = response({
 		candles: [candle(0), candle(1), candle(2)],
 		has_more: false,
 		next_before: null,
@@ -146,39 +147,97 @@ describe("chart tail", () => {
 	});
 	const tail = (shapes: ChartShape[]) =>
 		response({
-			candles: [{ ...candle(2), close: 15 }],
+			candles: [{ ...candle(2), close: 15, high: 15 }],
 			has_more: false,
 			next_before: null,
 			shapes,
 		});
 
+	const chart = createLiveChart(page);
+
 	it("replaces what the current candle calculated, wherever it is drawn", () => {
-		const merged = mergeChartTail(
-			base,
+		const { end, history } = applyChartTail(
+			chart,
 			tail([
 				rsi([{ hour: 2, value: 72 }]),
 				{ ...bull, points: [] },
 				{ ...bullCandles, segments: [] },
 			]),
 		);
-		expect(merged.candles.map(({ close }) => close)).toEqual([12, 12, 15]);
-		expect(merged.shapes).toEqual([
+		expect(history).toBe(chart.history);
+		expect(history.candles).toEqual([candle(0), candle(1)]);
+		expect(history.shapes).toEqual([
 			rsi([
 				{ hour: 0, value: 50 },
 				{ hour: 1, value: 60 },
-				{ hour: 2, value: 72 },
 			]),
 			{ ...bull, points: bull.points.slice(0, 1) },
 			{ ...bullCandles, segments: [] },
 		]);
+		expect(end).toEqual({
+			candles: [{ ...candle(2), close: 15, high: 15 }],
+			shapes: [
+				rsi([{ hour: 2, value: 72 }]),
+				{ ...bull, points: [] },
+				{ ...bullCandles, segments: [] },
+			],
+		});
 	});
 
-	it("rejects a tail with other shapes", () => {
-		expect(() =>
-			mergeChartTail(
-				base,
-				tail([rsi([]), { ...bull, id: "bear" }, bullCandles]),
-			),
-		).toThrow("An unexpected error occurred. Please try again.");
+	it("keeps the closed candle when the next one opens", () => {
+		const opened = applyChartTail(chart, {
+			...tail([
+				rsi([{ hour: 3, value: 75 }]),
+				{ ...bull, points: [] },
+				{ ...bullCandles, segments: [] },
+			]),
+			candles: [candle(3)],
+		});
+		expect(opened.history).toBe(chart.history);
+		expect(opened.end).toEqual({
+			candles: [candle(2), candle(3)],
+			shapes: [
+				rsi([
+					{ hour: 2, value: 70 },
+					{ hour: 3, value: 75 },
+				]),
+				{ ...bull, points: bull.points.slice(1) },
+				bullCandles,
+			],
+		});
+	});
+
+	it.each([
+		["other shapes", tail([rsi([]), { ...bull, id: "bear" }, bullCandles])],
+		[
+			"candles of the history",
+			{ ...tail([rsi([]), bull, bullCandles]), candles: [candle(1)] },
+		],
+		[
+			"an invalid candle",
+			{
+				...tail([rsi([]), bull, bullCandles]),
+				candles: [{ ...candle(2), high: 1 }],
+			},
+		],
+		[
+			"a line point on a closed candle",
+			tail([rsi([{ hour: 1, value: 61 }]), bull, bullCandles]),
+		],
+		[
+			"a marker on a missing candle",
+			tail([
+				rsi([]),
+				{
+					...bull,
+					points: [{ calculated_time: time(2), time: time(9), value: 1 }],
+				},
+				bullCandles,
+			]),
+		],
+	])("rejects a tail with %s", (_, update) => {
+		expect(() => applyChartTail(chart, update)).toThrow(
+			"An unexpected error occurred. Please try again.",
+		);
 	});
 });

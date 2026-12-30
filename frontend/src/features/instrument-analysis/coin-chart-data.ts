@@ -1,6 +1,7 @@
 import { CandleInterval } from "@/api/generated/models";
 import { LiveCandlesClient } from "@/api/live-candles";
 import { getSessionToken, invalidateSessionToken } from "@/api/session";
+import { seriesItems } from "@/components/lightweight-chart";
 import type {
 	PriceComparison,
 	PriceHistorySnapshot,
@@ -13,7 +14,7 @@ import {
 import type { ChartLineData } from "@/features/candle-chart/types";
 import {
 	createChartSeriesData,
-	createComparisonLine,
+	createComparisonLineSelector,
 	valueResolution,
 } from "@/features/candle-chart/utils";
 import {
@@ -24,7 +25,7 @@ import {
 
 // A line missing from a snapshot, such as one still loading, draws nothing.
 const emptyChartLine: ChartLineData = {
-	data: [],
+	data: seriesItems([]),
 	resolution: valueResolution([]),
 };
 
@@ -71,10 +72,7 @@ export function createCoinChartData(
 					connection?.resync(comparisonSymbol, interval),
 				);
 	let comparing = false;
-	// The line of the last coin slots and comparison chart it was read for.
-	let comparisonLine:
-		| { slots: unknown; chart: unknown; line: ChartLineData }
-		| undefined;
+	const selectComparisonLine = createComparisonLineSelector();
 	const listeners = new Set<() => void>();
 	const notify = () => {
 		for (const listener of listeners) listener();
@@ -133,31 +131,37 @@ export function createCoinChartData(
 			current.snapshot && current.input?.chart === state.chart
 				? current.snapshot.series
 				: createChartSeriesData(
-						state.chart?.candles ?? [],
 						state.chart ?? {
-							panes: catalogs?.[interval].panes ?? [],
-							shapes: [],
+							history: {
+								candles: [],
+								panes: catalogs?.[interval].panes ?? [],
+								shapes: [],
+							},
 						},
 						interval,
 						current.snapshot?.series,
 					);
 		current.input = state;
-		const closed = state.chart?.candles.length ?? 0;
+		const candleCount = state.chart
+			? state.chart.history.candles.length + state.chart.end.candles.length
+			: 0;
+		const hasOlder = Boolean(state.chart?.history.has_more);
 		if (
 			current.loadingMore &&
 			(state.error ||
-				(state.chart && (!state.chart.has_more || closed >= current.limit)))
+				(state.chart && (!hasOlder || candleCount >= current.limit)))
 		)
 			current.loadingMore = false;
 		current.snapshot = {
-			candles: state.chart?.candles ?? [],
+			candleCount,
+			currentPrice: state.chart?.end.candles.at(-1)?.close,
 			series,
 			connection: state.connection,
 			freshness: state.freshness,
 			error: state.error,
 			isLoading: !state.chart && !state.error,
 			isLoadingMore: current.loadingMore,
-			hasMore: Boolean(state.chart?.has_more) && current.limit < maxLimit,
+			hasMore: hasOlder && current.limit < maxLimit,
 		};
 		notify();
 	};
@@ -169,14 +173,7 @@ export function createCoinChartData(
 				selected && intervals.get(selected)?.snapshot?.series.candles;
 			const chart = selected && compared.getSnapshot(selected).chart;
 			if (!comparing || !slots || !chart) return emptyChartLine;
-			if (comparisonLine?.slots !== slots || comparisonLine.chart !== chart) {
-				comparisonLine = {
-					slots,
-					chart,
-					line: createComparisonLine(slots, chart.candles),
-				};
-			}
-			return comparisonLine.line;
+			return selectComparisonLine(slots, chart);
 		},
 		subscribe,
 		setEnabled(enabled) {
@@ -194,7 +191,7 @@ export function createCoinChartData(
 			return (selected && intervals.get(selected)?.snapshot) ?? emptySnapshot;
 		},
 		getCurrentPrice() {
-			return intervals.get(shown)?.snapshot?.candles.at(-1)?.close;
+			return intervals.get(shown)?.snapshot?.currentPrice;
 		},
 		subscribe,
 		start() {
@@ -272,8 +269,11 @@ export function createCoinChartData(
 }
 
 const emptySnapshot: PriceHistorySnapshot = {
-	candles: [],
-	series: createChartSeriesData([], undefined, CandleInterval["1h"]),
+	candleCount: 0,
+	series: createChartSeriesData(
+		{ history: { candles: [], panes: [], shapes: [] } },
+		CandleInterval["1h"],
+	),
 	connection: "connecting",
 	freshness: "waiting",
 	isLoading: true,

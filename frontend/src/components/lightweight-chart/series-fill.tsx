@@ -5,11 +5,14 @@ import {
 	createFillPrimitive,
 	type FillPrimitive,
 } from "@/components/lightweight-chart/fill-primitive";
-import type { SeriesFillPoint } from "@/components/lightweight-chart/types";
+import type {
+	SeriesFillPoint,
+	SeriesItems,
+} from "@/components/lightweight-chart/types";
 
 interface SeriesFillProps {
-	// Applied when the reference changes.
-	points: readonly SeriesFillPoint[];
+	// Applied when the reference of either part changes.
+	points: SeriesItems<SeriesFillPoint>;
 }
 
 // A translucent area on the price scale of the series, behind it.
@@ -31,7 +34,9 @@ export function SeriesFill({ points }: SeriesFillProps) {
 	}, [parent]);
 
 	useLayoutEffect(() => {
-		if (pointsRef.current === points) return;
+		const applied = pointsRef.current;
+		if (applied.history === points.history && applied.end === points.end)
+			return;
 		pointsRef.current = points;
 		primitiveRef.current?.setPoints(points);
 	});

@@ -14,30 +14,30 @@ func TestCalculateCandlesKeepsClosedHistoryIndependentOfLiveContext(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	selections := []indicator.Selection{{Type: talib.RSIType, Parameters: indicator.Parameters{"period": 14}}}
+	selection := indicator.Selection{Type: talib.RSIType, Parameters: indicator.Parameters{"period": 14}}
 	candles := make([]market.Candle, 200)
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i := range candles {
 		candles[i] = market.Candle{OpenTime: start.AddDate(0, 0, i), Close: float64(i + 1)}
 	}
-	closed, err := registry.CalculateCandles(market.IntervalDay, candles, selections)
+	closed, err := registry.CalculateCandles(indicator.NewHistory(market.IntervalDay, candles), 0, 0, selection)
 	if err != nil {
 		t.Fatal(err)
 	}
 	live := append(append([]market.Candle(nil), candles...), market.Candle{OpenTime: start.AddDate(0, 0, 200), Close: 500})
-	extended, err := registry.CalculateCandles(market.IntervalDay, live, selections)
+	extended, err := registry.CalculateCandles(indicator.NewHistory(market.IntervalDay, live), 0, 0, selection)
 	if err != nil {
 		t.Fatal(err)
 	}
-	points := closed[0].Series[0].Points
+	points := closed.Series[0].Points
 	if len(points) != 186 {
 		t.Fatalf("closed points = %d, want 186", len(points))
 	}
-	if len(extended[0].Series[0].Points) != len(points)+1 {
+	if len(extended.Series[0].Points) != len(points)+1 {
 		t.Fatal("live point missing")
 	}
 	for i, point := range points {
-		if point != extended[0].Series[0].Points[i] {
+		if point != extended.Series[0].Points[i] {
 			t.Fatalf("closed point %d changed with live price", i)
 		}
 	}
@@ -57,11 +57,11 @@ func TestCalculateCandlesDoesNotWarmAcrossGaps(t *testing.T) {
 		}
 		candles[i] = market.Candle{OpenTime: start.AddDate(0, 0, offset), Close: float64(i + 1)}
 	}
-	result, err := registry.CalculateCandles(market.IntervalDay, candles, []indicator.Selection{{Type: talib.RSIType, Parameters: indicator.Parameters{"period": 14}}})
+	result, err := registry.CalculateCandles(indicator.NewHistory(market.IntervalDay, candles), 0, 0, indicator.Selection{Type: talib.RSIType, Parameters: indicator.Parameters{"period": 14}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result[0].Series[0].Points) != 0 {
+	if len(result.Series[0].Points) != 0 {
 		t.Fatal("RSI warmed across missing day")
 	}
 }

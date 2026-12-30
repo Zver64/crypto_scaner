@@ -46,16 +46,18 @@ export function createBacktestChartData(
 	): PriceHistorySnapshot => {
 		const { interval } = chart.page;
 		const candles = chart.page.candles.slice(-count);
+		const { panes, shapes } = chart.page;
+		// The run is over, so all of it is history.
 		const series = createChartSeriesData(
-			candles,
-			chart.page,
+			{ history: { candles, panes, shapes } },
 			interval,
 			previous?.series,
 		);
 		return {
-			candles,
+			candleCount: candles.length,
+			currentPrice: candles.at(-1)?.close,
 			series,
-			markers: selectMarkers?.(series.candles),
+			markers: selectMarkers?.(series.candles.history),
 			connection: "disconnected",
 			freshness: "fresh",
 			hasMore: candles.length < chart.page.candles.length,
@@ -74,8 +76,11 @@ export function createBacktestChartData(
 		});
 	}
 	const empty: PriceHistorySnapshot = {
-		candles: [],
-		series: createChartSeriesData([], undefined, CandleInterval["1h"]),
+		candleCount: 0,
+		series: createChartSeriesData(
+			{ history: { candles: [], panes: [], shapes: [] } },
+			CandleInterval["1h"],
+		),
 		connection: "disconnected",
 		freshness: "fresh",
 		hasMore: false,

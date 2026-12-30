@@ -53,22 +53,24 @@ describe("backtest snapshot source", () => {
 		source.show("1h");
 		const day = source.getSnapshot("1d");
 		const initial = source.getSnapshot("1h");
-		expect(initial.candles.at(-1)).toEqual(hourly.page.candles.at(-1));
-		expect(initial.candles.length).toBeLessThan(hourly.page.candles.length);
+		expect(initial.currentPrice).toBe(hourly.page.candles.at(-1)?.close);
+		expect(initial.candleCount).toBeLessThan(hourly.page.candles.length);
 		while (source.getSnapshot("1h").hasMore) source.loadOlder("1h");
 		const full = source.getSnapshot("1h");
-		expect(full.candles).toEqual(hourly.page.candles);
+		expect(full.candleCount).toBe(hourly.page.candles.length);
 		const [rsi] = full.series.shapes;
 		expect(
 			rsi?.kind === "line"
-				? rsi.data.map((slot) => ("value" in slot ? slot.value : undefined))
+				? [...rsi.data.history, ...rsi.data.end].map((slot) =>
+						"value" in slot ? slot.value : undefined,
+					)
 				: undefined,
 		).toEqual(hourly.page.candles.map((c) => c.close));
 		// The panes keep their autoscale while older candles are revealed.
 		expect(full.series.panes).toHaveLength(1);
 		expect(full.series.panes[0]).toBe(initial.series.panes[0]);
 		expect(source.getSnapshot("1d")).toBe(day);
-		expect(initial.candles.length).toBeLessThan(full.candles.length);
+		expect(initial.candleCount).toBeLessThan(full.candleCount);
 		expect(changes).toBeGreaterThan(0);
 		const completed = changes;
 		source.loadOlder("1h");
@@ -79,12 +81,12 @@ describe("backtest snapshot source", () => {
 	it("handles an empty run without loading or claiming older history", () => {
 		const source = createBacktestChartData([]);
 		expect(source.getSnapshot("1h")).toMatchObject({
-			candles: [],
-			series: { candles: [], panes: [], shapes: [] },
+			candleCount: 0,
+			series: { candles: { end: [], history: [] }, panes: [], shapes: [] },
 			isLoading: false,
 			hasMore: false,
 		});
 		source.loadOlder("1h");
-		expect(source.getSnapshot("1h").candles).toEqual([]);
+		expect(source.getSnapshot("1h").candleCount).toBe(0);
 	});
 });

@@ -1,6 +1,10 @@
 import { LineSeries } from "lightweight-charts";
 
-import { Series, SeriesMarkers } from "@/components/lightweight-chart";
+import {
+	Series,
+	seriesItems,
+	SeriesMarkers,
+} from "@/components/lightweight-chart";
 import { carrierSeriesOptions } from "@/features/candle-chart/config";
 import type { ChartMarkersShapeData } from "@/features/candle-chart/types";
 import { useThemeColor } from "@/features/candle-chart/use-theme-color";
@@ -17,7 +21,7 @@ export function MarkersShapeSeries({ shape }: MarkersShapeSeriesProps) {
 	const { autoscaleInfoProvider, onLine, pane, placement } = shape;
 	return (
 		<Series
-			data={onLine}
+			data={seriesItems(onLine)}
 			definition={LineSeries}
 			options={{
 				...carrierSeriesOptions[placement],

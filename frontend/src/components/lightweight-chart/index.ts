@@ -7,4 +7,11 @@ export { SeriesMarkers } from "@/components/lightweight-chart/series-markers";
 export type {
 	ChartCanvasHandle,
 	SeriesFillPoint,
+	SeriesItems,
 } from "@/components/lightweight-chart/types";
+export {
+	itemAt,
+	itemCount,
+	itemIndex,
+	seriesItems,
+} from "@/components/lightweight-chart/utils";

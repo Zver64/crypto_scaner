@@ -1,6 +1,6 @@
 import { HistogramSeries } from "lightweight-charts";
 
-import { Series } from "@/components/lightweight-chart";
+import { Series, type SeriesItems } from "@/components/lightweight-chart";
 import {
 	volumePriceScaleOptions,
 	volumeSeriesOptions,
@@ -8,7 +8,7 @@ import {
 import type { ChartVolumeSlot } from "@/features/candle-chart/types";
 
 interface VolumeSeriesProps {
-	data: readonly ChartVolumeSlot[];
+	data: SeriesItems<ChartVolumeSlot>;
 	onBeforeDataChange(): void;
 }
 

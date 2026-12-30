@@ -14,7 +14,7 @@ import (
 
 type Drawings interface {
 	List(ctx context.Context, userID int64, symbol string) ([]drawings.Drawing, error)
-	Save(ctx context.Context, userID int64, symbol string, drawing drawings.Drawing) error
+	Save(ctx context.Context, userID int64, symbol string, drawing drawings.Drawing) (drawings.Drawing, error)
 	Delete(ctx context.Context, userID int64, symbol string, id uuid.UUID) error
 }
 
@@ -23,9 +23,13 @@ func drawingDTO(drawing drawings.Drawing) ChartDrawing {
 	for i, point := range drawing.Points {
 		points[i] = ChartDrawingPoint{Time: point.Time.UTC(), Price: point.Price}
 	}
+	intervals := make([]CandleInterval, len(drawing.Intervals))
+	for i, interval := range drawing.Intervals {
+		intervals[i] = CandleInterval(interval)
+	}
 	return ChartDrawing{
 		Id: drawing.ID, Kind: ChartDrawingKind(drawing.Kind), Points: points, Color: ChartDrawingColor(drawing.Color),
-		Width: drawing.Width,
+		Width: drawing.Width, Intervals: intervals,
 	}
 }
 
@@ -34,9 +38,13 @@ func drawingFromInput(id uuid.UUID, input ChartDrawingInput) drawings.Drawing {
 	for i, point := range input.Points {
 		points[i] = drawings.Point{Time: point.Time, Price: point.Price}
 	}
+	intervals := make([]market.CandleInterval, len(input.Intervals))
+	for i, interval := range input.Intervals {
+		intervals[i] = market.CandleInterval(interval)
+	}
 	return drawings.Drawing{
 		ID: id, Kind: drawings.Kind(input.Kind), Points: points, Color: drawings.Color(input.Color),
-		Width: input.Width,
+		Width: input.Width, Intervals: intervals,
 	}
 }
 
@@ -53,12 +61,11 @@ func (api *api) ListChartDrawings(ctx context.Context, request ListChartDrawings
 }
 
 func (api *api) SaveChartDrawing(ctx context.Context, request SaveChartDrawingRequestObject) (SaveChartDrawingResponseObject, error) {
-	drawing := drawingFromInput(request.DrawingId, *request.Body)
-	err := api.Drawings.Save(ctx, currentUserID(ctx), request.Symbol, drawing)
+	saved, err := api.Drawings.Save(ctx, currentUserID(ctx), request.Symbol, drawingFromInput(request.DrawingId, *request.Body))
 	var invalid *drawings.InvalidError
 	switch {
 	case err == nil:
-		return SaveChartDrawing200JSONResponse(drawingDTO(drawing)), nil
+		return SaveChartDrawing200JSONResponse(drawingDTO(saved)), nil
 	case errors.As(err, &invalid):
 		return SaveChartDrawing400JSONResponse{invalidArgument(ctx, "Invalid drawing: "+invalid.Reason).badRequest()}, nil
 	case errors.Is(err, market.ErrInstrumentNotFound):

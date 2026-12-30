@@ -1,13 +1,14 @@
 import equal from "fast-deep-equal";
 
 import type {
+	CandleInterval,
 	ChartDrawing,
 	ChartDrawingKind,
 	ChartDrawingPoint,
 } from "@/api/generated/models";
 import {
 	drawingDragDistance,
-	newDrawingStyle,
+	newDrawingSettings,
 } from "@/features/candle-chart/drawings/config";
 import {
 	clampToPane,
@@ -20,11 +21,15 @@ import type {
 	DrawingCommand,
 	DrawingHit,
 	DrawingScene,
+	DrawingSettings,
 	DrawingViewport,
 	DrawnDrawing,
 	ScreenPoint,
 } from "@/features/candle-chart/drawings/types";
-import { withDrawing } from "@/features/candle-chart/drawings/utils";
+import {
+	withDrawing,
+	withToggledInterval,
+} from "@/features/candle-chart/drawings/utils";
 import {
 	drawingBox,
 	drawnDrawing,
@@ -46,6 +51,8 @@ interface DrawingEditorInput {
 	// Without drawings there is only the ruler.
 	drawings?: ChartDrawings;
 	editable: boolean;
+	// The interval of the chart, null until it is drawn.
+	interval: CandleInterval | null;
 }
 
 interface Press {
@@ -66,7 +73,7 @@ export interface DrawingEditor {
 	selectTool(tool: ChartTool | null): void;
 	// While the ruler measures, clicks belong to it.
 	setMeasuring(measuring: boolean): void;
-	change(style: Partial<Pick<ChartDrawing, "color" | "width">>): void;
+	change(settings: Partial<DrawingSettings>): void;
 	remove(): void;
 	// Whether the last click was made with a drawing tool, or for a double
 	// click, either of its clicks.
@@ -89,7 +96,7 @@ export interface DrawingEditor {
 export function createDrawingEditor(): DrawingEditor {
 	const listeners = new Set<() => void>();
 	let state: DrawingEditorState = { grab: null, selectedId: null, tool: null };
-	let input: DrawingEditorInput = { editable: false };
+	let input: DrawingEditorInput = { editable: false, interval: null };
 	let measuring = false;
 	// The placed points of the unfinished drawing and the one that follows the
 	// pointer.
@@ -115,10 +122,14 @@ export function createDrawingEditor(): DrawingEditor {
 		input.editable
 			? items().find(({ id }) => id === state.selectedId)
 			: undefined;
-	// A dragged drawing stays in hand whatever happens to the saved one.
+	// The drawings visible on the interval of the chart. A dragged one stays in
+	// hand whatever happens to the saved one.
 	const drawn = (viewport: DrawingViewport): DrawnDrawing[] =>
 		(dragged === null ? items() : withDrawing(items(), dragged)).flatMap(
-			(item) => drawnDrawing(viewport, item) ?? [],
+			(item) =>
+				item.intervals.includes(viewport.interval)
+					? (drawnDrawing(viewport, item) ?? [])
+					: [],
 		);
 	const dropUnfinished = () => {
 		placed = [];
@@ -142,7 +153,7 @@ export function createDrawingEditor(): DrawingEditor {
 			return;
 		}
 		create({
-			...newDrawingStyle,
+			...newDrawingSettings,
 			id: crypto.randomUUID(),
 			kind,
 			points: placed,
@@ -158,10 +169,10 @@ export function createDrawingEditor(): DrawingEditor {
 
 	return {
 		cancelPress,
-		change(style) {
+		change(settings) {
 			const before = selected();
 			if (before === undefined) return;
-			const after = { ...before, ...style };
+			const after = { ...before, ...settings };
 			if (equal(before, after)) return;
 			input.drawings?.history.commit({ after, before });
 		},
@@ -260,7 +271,13 @@ export function createDrawingEditor(): DrawingEditor {
 					if (copy === null) return false;
 					// The next copy goes further, not on top of this one.
 					copied = copy;
-					create(copy);
+					const { intervals } = copy;
+					create({
+						...copy,
+						intervals: intervals.includes(viewport.interval)
+							? intervals
+							: withToggledInterval(intervals, viewport.interval),
+					});
 					return true;
 				}
 				case "redo": {
@@ -287,7 +304,7 @@ export function createDrawingEditor(): DrawingEditor {
 			if (kind !== null) {
 				const points = cursor === null ? placed : [...placed, cursor];
 				const unfinished = drawnDrawing(viewport, {
-					...newDrawingStyle,
+					...newDrawingSettings,
 					id: "",
 					kind,
 					points,
@@ -295,21 +312,24 @@ export function createDrawingEditor(): DrawingEditor {
 				return {
 					drawings: unfinished ? [...drawings, unfinished] : drawings,
 					handles: unfinished && {
-						color: newDrawingStyle.color,
+						color: newDrawingSettings.color,
 						points: unfinished.points,
 					},
 					selection: null,
 				};
 			}
-			const id = selected()?.id;
-			const current = drawings.find(({ drawing }) => drawing.id === id);
+			const drawing = selected();
+			const current = drawings.find((item) => item.drawing.id === drawing?.id);
+			// The panel stays at a drawing that it has hidden on this interval.
+			const place =
+				current ?? (drawing ? drawnDrawing(viewport, drawing) : null);
 			return {
 				drawings,
 				handles:
 					current && !locked()
 						? { color: current.drawing.color, points: current.points }
 						: null,
-				selection: current ? drawingBox(current, viewport) : null,
+				selection: place ? drawingBox(place, viewport) : null,
 			};
 		},
 		selectTool(tool) {
@@ -327,6 +347,15 @@ export function createDrawingEditor(): DrawingEditor {
 			}
 			// The lock may close in another tab while a drawing is in hand.
 			if (!wasLocked && locked()) cancelPress();
+			const { interval } = next;
+			if (
+				interval !== null &&
+				interval !== previous.interval &&
+				!selected()?.intervals.includes(interval)
+			) {
+				// An undone drawing may come back where it is not visible.
+				update({ selectedId: null });
+			}
 			if (
 				wasLocked !== locked() ||
 				previous.editable !== next.editable ||

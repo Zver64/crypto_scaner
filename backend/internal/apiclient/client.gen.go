@@ -1191,6 +1191,9 @@ type ChartDrawing struct {
 	// Id UUID the client gives a drawing, unique among the drawings of the user.
 	Id ChartDrawingID `json:"id"`
 
+	// Intervals Timeframes on whose charts the drawing is visible.
+	Intervals ChartDrawingIntervals `json:"intervals"`
+
 	// Kind Shape of a drawing, which sets the number of its points:
 	// `horizontal_line` has 1, `segment` and `ray` have 2,
 	// `triangle_pattern` has 4: its peaks and troughs in turn.
@@ -1209,6 +1212,9 @@ type ChartDrawingID = openapi_types.UUID
 type ChartDrawingInput struct {
 	Color ChartDrawingColor `json:"color"`
 
+	// Intervals Timeframes on whose charts the drawing is visible.
+	Intervals ChartDrawingIntervals `json:"intervals"`
+
 	// Kind Shape of a drawing, which sets the number of its points:
 	// `horizontal_line` has 1, `segment` and `ray` have 2,
 	// `triangle_pattern` has 4: its peaks and troughs in turn.
@@ -1216,6 +1222,9 @@ type ChartDrawingInput struct {
 	Points []ChartDrawingPoint `json:"points"`
 	Width  int                 `json:"width"`
 }
+
+// ChartDrawingIntervals Timeframes on whose charts the drawing is visible.
+type ChartDrawingIntervals = []CandleInterval
 
 // ChartDrawingKind Shape of a drawing, which sets the number of its points:
 // `horizontal_line` has 1, `segment` and `ray` have 2,

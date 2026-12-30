@@ -19,13 +19,13 @@ import (
 
 const (
 	drawingPath = "/api/v1/instruments/BTCUSDT/drawings/01890a5d-ac96-774b-bcce-b302099a8057"
-	segmentBody = `{"kind":"segment","points":[{"time":"2026-03-01T03:00:00+03:00","price":0.1},{"time":"2026-03-02T00:00:00Z","price":-2}],"color":"blue","width":2}`
+	segmentBody = `{"kind":"segment","points":[{"time":"2026-03-01T03:00:00+03:00","price":0.1},{"time":"2026-03-02T00:00:00Z","price":-2}],"color":"blue","width":2,"intervals":["1M","1h"]}`
 )
 
 func TestChartDrawingsRoundTripAndDelete(t *testing.T) {
 	store := &drawingStore{}
 	handler := newDrawingHandler(t, store)
-	const want = `{"id":"01890a5d-ac96-774b-bcce-b302099a8057","kind":"segment","points":[{"time":"2026-03-01T00:00:00Z","price":0.1},{"time":"2026-03-02T00:00:00Z","price":-2}],"color":"blue","width":2}`
+	const want = `{"id":"01890a5d-ac96-774b-bcce-b302099a8057","kind":"segment","points":[{"time":"2026-03-01T00:00:00Z","price":0.1},{"time":"2026-03-02T00:00:00Z","price":-2}],"color":"blue","width":2,"intervals":["1h","1M"]}`
 
 	saved := call(t, handler, http.MethodPut, drawingPath, "user", segmentBody)
 	if saved.Code != http.StatusOK {
@@ -51,7 +51,7 @@ func TestChartDrawingsRoundTripAndDelete(t *testing.T) {
 }
 
 func TestSaveChartDrawingAcceptsTheLongestDrawing(t *testing.T) {
-	const body = `{"kind":"triangle_pattern","points":[{"time":"2026-03-01T00:00:00Z","price":9},{"time":"2026-03-02T00:00:00Z","price":1},{"time":"2026-03-03T00:00:00Z","price":7},{"time":"2026-03-04T00:00:00Z","price":2}],"color":"blue","width":2}`
+	const body = `{"kind":"triangle_pattern","points":[{"time":"2026-03-01T00:00:00Z","price":9},{"time":"2026-03-02T00:00:00Z","price":1},{"time":"2026-03-03T00:00:00Z","price":7},{"time":"2026-03-04T00:00:00Z","price":2}],"color":"blue","width":2,"intervals":["1h","1d","1w","1M"]}`
 	saved := call(t, newDrawingHandler(t, &drawingStore{}), http.MethodPut, drawingPath, "user", body)
 	if saved.Code != http.StatusOK {
 		t.Fatalf("save = %d %s", saved.Code, saved.Body.String())
@@ -68,6 +68,9 @@ func TestSaveChartDrawingReportsWhyItFails(t *testing.T) {
 		{"wrong number of points", strings.Replace(segmentBody, "segment", "triangle_pattern", 1), nil, http.StatusBadRequest, "invalid_argument"},
 		{"unknown kind", strings.Replace(segmentBody, "segment", "circle", 1), nil, http.StatusBadRequest, "invalid_argument"},
 		{"price beyond a double", strings.Replace(segmentBody, "0.1", "1e400", 1), nil, http.StatusBadRequest, "invalid_argument"},
+		{"no intervals", strings.Replace(segmentBody, `"1M","1h"`, "", 1), nil, http.StatusBadRequest, "invalid_argument"},
+		{"unknown interval", strings.Replace(segmentBody, "1M", "4h", 1), nil, http.StatusBadRequest, "invalid_argument"},
+		{"repeated interval", strings.Replace(segmentBody, "1M", "1h", 1), nil, http.StatusBadRequest, "invalid_argument"},
 		{"unknown symbol", segmentBody, market.ErrInstrumentNotFound, http.StatusNotFound, "symbol_not_found"},
 		{"limit", segmentBody, drawings.ErrLimit, http.StatusConflict, "drawing_limit"},
 		{"id on another instrument", segmentBody, drawings.ErrIDTaken, http.StatusConflict, "drawing_id_taken"},

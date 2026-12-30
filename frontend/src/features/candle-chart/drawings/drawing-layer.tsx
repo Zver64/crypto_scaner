@@ -44,7 +44,7 @@ export function DrawingLayer({
 	}, [editor, panelAnchor, parent]);
 
 	useLayoutEffect(() => {
-		editor.setInput({ drawings, editable });
+		editor.setInput({ drawings, editable, interval });
 		primitiveRef.current?.setCandles({ interval, slots });
 	});
 

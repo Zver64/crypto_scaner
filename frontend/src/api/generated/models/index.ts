@@ -79,6 +79,7 @@ export * from './chartDrawingColor.ts';
 export * from './chartDrawingConflictResponse.ts';
 export * from './chartDrawingID.ts';
 export * from './chartDrawingInput.ts';
+export * from './chartDrawingIntervals.ts';
 export * from './chartDrawingKind.ts';
 export * from './chartDrawingPoint.ts';
 export * from './chartDrawingsResponse.ts';

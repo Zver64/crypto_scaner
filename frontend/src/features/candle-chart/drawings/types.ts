@@ -27,6 +27,12 @@ export interface ScreenBox extends ScreenSize {
 // The tool the pointer uses on the chart: the ruler or a drawing.
 export type ChartTool = "measure" | ChartDrawingKind;
 
+// What the panel of a drawing changes.
+export type DrawingSettings = Pick<
+	ChartDrawing,
+	"color" | "intervals" | "width"
+>;
+
 // A created drawing has no before, a deleted one has no after.
 export type DrawingChange =
 	| { before: null; after: ChartDrawing }

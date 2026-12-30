@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { ChartDrawing, ChartDrawingKind } from "@/api/generated/models";
+import type {
+	CandleInterval,
+	ChartDrawing,
+	ChartDrawingKind,
+} from "@/api/generated/models";
 import { seriesItems } from "@/components/lightweight-chart";
 import { createDrawingEditor } from "@/features/candle-chart/drawings/editor";
 import { drawingCommand } from "@/features/candle-chart/drawings/shortcuts";
@@ -9,7 +13,9 @@ import type {
 	DrawingViewport,
 	ScreenPoint,
 } from "@/features/candle-chart/drawings/types";
+import { withToggledInterval } from "@/features/candle-chart/drawings/utils";
 import { labelExtent } from "@/features/candle-chart/drawings/viewport";
+import { chartIntervals } from "@/features/candle-chart/intervals";
 import { toUtcTimestamp } from "@/features/candle-chart/utils";
 import { createDrawingHistory } from "@/features/chart-drawings/drawing-history";
 import {
@@ -50,6 +56,7 @@ function drawing(
 	return {
 		color: "blue",
 		id,
+		intervals: chartIntervals,
 		kind,
 		points: points.map(([date, price]) => ({ price, time: day(date) })),
 		width: 2,
@@ -66,6 +73,7 @@ function setUp(saved: ChartDrawing[] = [], editable = true) {
 	});
 	const history = createDrawingHistory(queue);
 	let locked = false;
+	let current = viewport;
 	const items = () => withPendingWrites(saved, queue.getPending());
 	const sync = () =>
 		editor.setInput({
@@ -77,13 +85,14 @@ function setUp(saved: ChartDrawing[] = [], editable = true) {
 				setLocked() {},
 			},
 			editable,
+			interval: current.interval,
 		});
 	queue.subscribe(sync);
 	sync();
 	return {
 		click(point: ScreenPoint, shiftKey = false) {
-			editor.press(point, viewport, shiftKey);
-			editor.release(point, viewport);
+			editor.press(point, current, shiftKey);
+			editor.release(point, current);
 		},
 		drag(from: ScreenPoint, to: ScreenPoint) {
 			editor.press(from, viewport, false);
@@ -96,7 +105,22 @@ function setUp(saved: ChartDrawing[] = [], editable = true) {
 			locked = closed;
 			sync();
 		},
-		run: (command: DrawingCommand) => editor.run(command, viewport),
+		run: (command: DrawingCommand) => editor.run(command, current),
+		scene: () => editor.scene(current),
+		showInterval(interval: CandleInterval) {
+			current = { ...viewport, interval };
+			sync();
+		},
+		// What a button of the panel does.
+		toggle(interval: CandleInterval) {
+			const selected = items().find(
+				({ id }) => id === editor.getState().selectedId,
+			);
+			if (selected === undefined) throw new Error("Nothing is selected");
+			editor.change({
+				intervals: withToggledInterval(selected.intervals, interval),
+			});
+		},
 		writes: () => queue.getPending().length,
 	};
 }
@@ -133,6 +157,7 @@ describe("drawing", () => {
 		const [created] = items();
 		expect(created).toMatchObject({
 			color: "yellow",
+			intervals: ["1h", "1d", "1w", "1M"],
 			kind,
 			points: [
 				{ price: 100, time: day(1) },
@@ -359,6 +384,7 @@ describe("dragging", () => {
 				setLocked() {},
 			},
 			editable: true,
+			interval: "1d",
 		});
 		expect(editor.scene(viewport).drawings[0]?.points[0]?.y).toBe(60);
 	});
@@ -414,6 +440,104 @@ describe("locked drawings", () => {
 		editor.release(at(75, 80), viewport);
 		expect(editor.getState().grab).toBeNull();
 		expect(items()).toEqual([segment]);
+	});
+});
+
+describe("intervals of a drawing", () => {
+	it("are switched in chart order, undone and redone, also when locked", () => {
+		const { click, items, lock, run, toggle } = setUp([segment]);
+		const intervals = () => items()[0]?.intervals;
+		lock();
+		click(at(55, 100));
+		toggle("1h");
+		toggle("1w");
+		expect(intervals()).toEqual(["1d", "1M"]);
+		toggle("1h");
+		expect(intervals()).toEqual(["1h", "1d", "1M"]);
+		run("undo");
+		expect(intervals()).toEqual(["1d", "1M"]);
+		run("redo");
+		expect(intervals()).toEqual(["1h", "1d", "1M"]);
+	});
+
+	it("keep the last one without saving", () => {
+		const daily: ChartDrawing = { ...segment, intervals: ["1d"] };
+		const { click, items, toggle, writes } = setUp([daily]);
+		click(at(55, 100));
+		toggle("1d");
+		expect(items()).toEqual([daily]);
+		expect(writes()).toBe(0);
+	});
+
+	it("hide the drawing but keep it selected in its place", () => {
+		const { click, editor, scene, toggle } = setUp([segment]);
+		click(at(55, 100));
+		const { selection } = scene();
+		expect(selection).not.toBeNull();
+		toggle("1d");
+		expect(editor.getState().selectedId).toBe("segment");
+		expect(scene()).toEqual({ drawings: [], handles: null, selection });
+		toggle("1d");
+		expect(scene().drawings).toHaveLength(1);
+		expect(scene().handles).not.toBeNull();
+		toggle("1d");
+		click(at(55, 20));
+		expect(editor.getState().selectedId).toBeNull();
+	});
+
+	it("keep a hidden drawing away from the pointer", () => {
+		const hidden: ChartDrawing = { ...segment, intervals: ["1h", "1w"] };
+		const { click, drag, editor, items } = setUp([hidden]);
+		click(at(55, 100));
+		expect(editor.getState().selectedId).toBeNull();
+		drag(at(55, 100), at(75, 80));
+		expect(items()).toEqual([hidden]);
+	});
+
+	it("end the selection on a chart interval without the drawing", () => {
+		const { click, editor, showInterval, toggle } = setUp([segment]);
+		click(at(55, 100));
+		toggle("1w");
+		showInterval("1h");
+		expect(editor.getState().selectedId).toBe("segment");
+		showInterval("1w");
+		expect(editor.getState().selectedId).toBeNull();
+	});
+
+	it("end the selection of an undone drawing with the chart interval", () => {
+		const daily: ChartDrawing = { ...segment, intervals: ["1d"] };
+		const { click, editor, items, run, scene, showInterval } = setUp([daily]);
+		click(at(55, 100));
+		run("copy");
+		run("paste");
+		const pastedId = items()[1]?.id;
+		run("undo");
+		run("redo");
+		expect(editor.getState().selectedId).toBe(pastedId);
+		run("undo");
+		showInterval("1w");
+		run("redo");
+		expect(items()).toHaveLength(2);
+		expect(editor.getState().selectedId).toBeNull();
+		expect(scene().selection).toBeNull();
+	});
+
+	it("are copied, with the chart interval added to each copy", () => {
+		const { click, items, run, scene, showInterval, toggle } = setUp([segment]);
+		click(at(55, 100));
+		toggle("1h");
+		toggle("1w");
+		run("copy");
+		showInterval("1w");
+		run("paste");
+		expect(scene().drawings).toHaveLength(1);
+		showInterval("1h");
+		run("paste");
+		expect(items().map(({ intervals }) => intervals)).toEqual([
+			["1d", "1M"],
+			["1d", "1w", "1M"],
+			["1h", "1d", "1M"],
+		]);
 	});
 });
 

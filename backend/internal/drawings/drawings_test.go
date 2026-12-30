@@ -4,18 +4,22 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"testing"
 	"time"
+
+	"crypto-scanner/internal/market"
 )
 
 type storeFake struct {
 	Store
 	symbol string
+	saved  Drawing
 	saves  int
 }
 
-func (store *storeFake) SaveDrawing(_ context.Context, _ int64, symbol string, _ Drawing) error {
-	store.symbol = symbol
+func (store *storeFake) SaveDrawing(_ context.Context, _ int64, symbol string, drawing Drawing) error {
+	store.symbol, store.saved = symbol, drawing
 	store.saves++
 	return nil
 }
@@ -39,6 +43,9 @@ func TestSaveStoresOnlyValidDrawings(t *testing.T) {
 	kind := func(kind Kind, count int) func(*Drawing) {
 		return func(drawing *Drawing) { drawing.Kind, drawing.Points = kind, points(count) }
 	}
+	intervals := func(intervals ...market.CandleInterval) func(*Drawing) {
+		return func(drawing *Drawing) { drawing.Intervals = intervals }
+	}
 	for _, test := range []struct {
 		name   string
 		change func(*Drawing)
@@ -61,6 +68,9 @@ func TestSaveStoresOnlyValidDrawings(t *testing.T) {
 		{"unknown color", func(drawing *Drawing) { drawing.Color = "pink" }, false},
 		{"zero width", func(drawing *Drawing) { drawing.Width = 0 }, false},
 		{"too wide", func(drawing *Drawing) { drawing.Width = 5 }, false},
+		{"no intervals", intervals(), false},
+		{"unknown interval", intervals(market.IntervalHour, "4h"), false},
+		{"repeated interval", intervals(market.IntervalDay, market.IntervalHour, market.IntervalDay), false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -69,9 +79,9 @@ func TestSaveStoresOnlyValidDrawings(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			drawing := Drawing{Kind: Segment, Points: points(2), Color: Blue, Width: 2}
+			drawing := Drawing{Kind: Segment, Points: points(2), Color: Blue, Width: 2, Intervals: market.CandleIntervals()}
 			test.change(&drawing)
-			err = service.Save(t.Context(), 7, "btcusdt", drawing)
+			_, err = service.Save(t.Context(), 7, "btcusdt", drawing)
 			if test.valid {
 				if err != nil || store.saves != 1 || store.symbol != "BTCUSDT" {
 					t.Fatalf("Save() = %v with %d saves of %q, want one of BTCUSDT", err, store.saves, store.symbol)
@@ -83,5 +93,23 @@ func TestSaveStoresOnlyValidDrawings(t *testing.T) {
 				t.Fatalf("Save() = %v with %d saves, want an InvalidError and none", err, store.saves)
 			}
 		})
+	}
+}
+
+func TestSaveSortsIntervals(t *testing.T) {
+	t.Parallel()
+	store := &storeFake{}
+	service, err := New(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	given := []market.CandleInterval{market.IntervalMonth, market.IntervalHour, market.IntervalWeek}
+	saved, err := service.Save(t.Context(), 7, "BTCUSDT", Drawing{Kind: Segment, Points: points(2), Color: Blue, Width: 2, Intervals: given})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []market.CandleInterval{market.IntervalHour, market.IntervalWeek, market.IntervalMonth}
+	if !slices.Equal(saved.Intervals, want) || !slices.Equal(store.saved.Intervals, want) {
+		t.Fatalf("Save() returned intervals %v and stored %v, want %v", saved.Intervals, store.saved.Intervals, want)
 	}
 }

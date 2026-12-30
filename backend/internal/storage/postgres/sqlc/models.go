@@ -28,6 +28,7 @@ type AppChartDrawing struct {
 	Width        int32
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	Intervals    []string
 }
 
 type AppCoingeckoAssetMapping struct {

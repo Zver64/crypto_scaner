@@ -1,6 +1,8 @@
 import { alpha, isLightColor } from "@mantine/core";
 
-import type { ChartDrawing, ChartDrawingColor } from "@/api/generated/models";
+import type { ChartDrawingColor } from "@/api/generated/models";
+import type { DrawingSettings } from "@/features/candle-chart/drawings/types";
+import { chartIntervals } from "@/features/candle-chart/intervals";
 import { resolvedTheme } from "@/theme";
 
 const { black, colors, white } = resolvedTheme;
@@ -35,10 +37,11 @@ export function drawingTextColor(color: ChartDrawingColor): string {
 
 export const drawingWidths = [1, 2, 3, 4] as const;
 
-export const newDrawingStyle = {
+export const newDrawingSettings = {
 	color: "yellow",
+	intervals: chartIntervals,
 	width: 2,
-} satisfies Pick<ChartDrawing, "color" | "width">;
+} satisfies DrawingSettings;
 
 export const drawingHandleColor = white;
 

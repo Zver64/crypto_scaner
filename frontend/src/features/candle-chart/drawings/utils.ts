@@ -1,4 +1,5 @@
-import type { ChartDrawing } from "@/api/generated/models";
+import type { CandleInterval, ChartDrawing } from "@/api/generated/models";
+import { chartIntervals } from "@/features/candle-chart/intervals";
 
 // The drawings with one replaced, or added last when it is not there.
 export function withDrawing(
@@ -15,4 +16,16 @@ export function withoutDrawing(
 	id: string,
 ): ChartDrawing[] {
 	return drawings.filter((drawing) => drawing.id !== id);
+}
+
+// The intervals in chart order with one switched on or off. The last one stays
+// on.
+export function withToggledInterval(
+	intervals: CandleInterval[],
+	toggled: CandleInterval,
+): CandleInterval[] {
+	const next = chartIntervals.filter(
+		(interval) => intervals.includes(interval) !== (interval === toggled),
+	);
+	return next.length > 0 ? next : intervals;
 }

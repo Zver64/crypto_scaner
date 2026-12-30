@@ -32,6 +32,7 @@
  */
 import type { ChartDrawingColor } from './chartDrawingColor.ts';
 import type { ChartDrawingID } from './chartDrawingID.ts';
+import type { ChartDrawingIntervals } from './chartDrawingIntervals.ts';
 import type { ChartDrawingKind } from './chartDrawingKind.ts';
 import type { ChartDrawingPoint } from './chartDrawingPoint.ts';
 
@@ -41,4 +42,5 @@ export interface ChartDrawing {
   points: ChartDrawingPoint[];
   color: ChartDrawingColor;
   width: number;
+  intervals: ChartDrawingIntervals;
 }

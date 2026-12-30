@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"crypto-scanner/internal/drawings"
+	"crypto-scanner/internal/market"
 	generated "crypto-scanner/internal/storage/postgres/sqlc"
 
 	"github.com/google/uuid"
@@ -45,6 +46,10 @@ func (store *Store) SaveDrawing(ctx context.Context, userID int64, symbol string
 	if err != nil {
 		return fmt.Errorf("encode chart drawing points: %w", err)
 	}
+	intervals := make([]string, len(drawing.Intervals))
+	for i, interval := range drawing.Intervals {
+		intervals[i] = string(interval)
+	}
 	return store.inTx(ctx, "chart drawing save", func(q *generated.Queries) error {
 		if _, err := lockUser(ctx, q, userID); err != nil {
 			return err
@@ -58,7 +63,7 @@ func (store *Store) SaveDrawing(ctx context.Context, userID int64, symbol string
 		}
 		if err := q.SaveChartDrawing(ctx, generated.SaveChartDrawingParams{
 			UserID: userID, ID: drawing.ID, InstrumentID: instrumentID, Kind: string(drawing.Kind), Points: encoded,
-			Color: string(drawing.Color), Width: int32(drawing.Width),
+			Color: string(drawing.Color), Width: int32(drawing.Width), Intervals: intervals,
 		}); err != nil {
 			return fmt.Errorf("save chart drawing: %w", err)
 		}
@@ -105,7 +110,12 @@ func drawingFromRow(row generated.AppChartDrawing) (drawings.Drawing, error) {
 	for i, point := range stored {
 		points[i] = drawings.Point(point)
 	}
+	intervals := make([]market.CandleInterval, len(row.Intervals))
+	for i, interval := range row.Intervals {
+		intervals[i] = market.CandleInterval(interval)
+	}
 	return drawings.Drawing{
 		ID: row.ID, Kind: drawings.Kind(row.Kind), Points: points, Color: drawings.Color(row.Color), Width: int(row.Width),
+		Intervals: intervals,
 	}, nil
 }

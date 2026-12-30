@@ -84,6 +84,8 @@ type Drawing struct {
 	Points []Point
 	Color  Color
 	Width  int
+	// Intervals are the timeframes on whose charts the drawing is visible.
+	Intervals []market.CandleInterval
 }
 
 func (drawing Drawing) validate() error {
@@ -108,7 +110,29 @@ func (drawing Drawing) validate() error {
 	if drawing.Width < minWidth || drawing.Width > maxWidth {
 		return invalid("width must be from %d to %d", minWidth, maxWidth)
 	}
+	return validateIntervals(drawing.Intervals)
+}
+
+func validateIntervals(intervals []market.CandleInterval) error {
+	if len(intervals) == 0 {
+		return invalid("intervals must not be empty")
+	}
+	for i, interval := range intervals {
+		if !interval.Valid() {
+			return invalid("unknown interval %q", interval)
+		}
+		if slices.Contains(intervals[:i], interval) {
+			return invalid("interval %q is repeated", interval)
+		}
+	}
 	return nil
+}
+
+// sortedIntervals returns the intervals in increasing granularity.
+func sortedIntervals(intervals []market.CandleInterval) []market.CandleInterval {
+	return slices.DeleteFunc(market.CandleIntervals(), func(interval market.CandleInterval) bool {
+		return !slices.Contains(intervals, interval)
+	})
 }
 
 type Store interface {
@@ -135,13 +159,18 @@ func (s *Service) List(ctx context.Context, userID int64, symbol string) ([]Draw
 	return s.store.ListDrawings(ctx, userID, market.NormalizeSymbol(symbol))
 }
 
-// Save creates the drawing or replaces it whole. It fails with an
-// *InvalidError when the drawing is invalid.
-func (s *Service) Save(ctx context.Context, userID int64, symbol string, drawing Drawing) error {
+// Save creates the drawing or replaces it whole, and returns it as stored: with
+// its intervals in increasing granularity. It fails with an *InvalidError when
+// the drawing is invalid.
+func (s *Service) Save(ctx context.Context, userID int64, symbol string, drawing Drawing) (Drawing, error) {
 	if err := drawing.validate(); err != nil {
-		return err
+		return Drawing{}, err
 	}
-	return s.store.SaveDrawing(ctx, userID, market.NormalizeSymbol(symbol), drawing)
+	drawing.Intervals = sortedIntervals(drawing.Intervals)
+	if err := s.store.SaveDrawing(ctx, userID, market.NormalizeSymbol(symbol), drawing); err != nil {
+		return Drawing{}, err
+	}
+	return drawing, nil
 }
 
 func (s *Service) Delete(ctx context.Context, userID int64, symbol string, id uuid.UUID) error {

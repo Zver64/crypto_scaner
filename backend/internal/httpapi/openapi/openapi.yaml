@@ -1378,10 +1378,17 @@ components:
         price:
           type: number
           format: double
+    ChartDrawingIntervals:
+      type: array
+      description: Timeframes on whose charts the drawing is visible.
+      minItems: 1
+      maxItems: 4
+      uniqueItems: true
+      items: { $ref: "#/components/schemas/CandleInterval" }
     ChartDrawingInput:
       type: object
       additionalProperties: false
-      required: [kind, points, color, width]
+      required: [kind, points, color, width, intervals]
       properties:
         kind: { $ref: "#/components/schemas/ChartDrawingKind" }
         points:
@@ -1391,10 +1398,11 @@ components:
           items: { $ref: "#/components/schemas/ChartDrawingPoint" }
         color: { $ref: "#/components/schemas/ChartDrawingColor" }
         width: { type: integer, minimum: 1, maximum: 4 }
+        intervals: { $ref: "#/components/schemas/ChartDrawingIntervals" }
     ChartDrawing:
       type: object
       additionalProperties: false
-      required: [id, kind, points, color, width]
+      required: [id, kind, points, color, width, intervals]
       properties:
         id: { $ref: "#/components/schemas/ChartDrawingID" }
         kind: { $ref: "#/components/schemas/ChartDrawingKind" }
@@ -1403,6 +1411,7 @@ components:
           items: { $ref: "#/components/schemas/ChartDrawingPoint" }
         color: { $ref: "#/components/schemas/ChartDrawingColor" }
         width: { type: integer }
+        intervals: { $ref: "#/components/schemas/ChartDrawingIntervals" }
     ChartDrawingsResponse:
       type: object
       additionalProperties: false

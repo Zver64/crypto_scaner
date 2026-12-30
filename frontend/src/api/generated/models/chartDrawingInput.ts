@@ -31,6 +31,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ChartDrawingColor } from './chartDrawingColor.ts';
+import type { ChartDrawingIntervals } from './chartDrawingIntervals.ts';
 import type { ChartDrawingKind } from './chartDrawingKind.ts';
 import type { ChartDrawingPoint } from './chartDrawingPoint.ts';
 
@@ -47,4 +48,5 @@ export interface ChartDrawingInput {
      * @maximum 4
      */
   width: number;
+  intervals: ChartDrawingIntervals;
 }

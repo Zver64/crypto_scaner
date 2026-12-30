@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -302,18 +303,29 @@ func (r *Registry) Descriptors() []Descriptor {
 // calculated first over the same inputs and its values become the source
 // series, so the outputs start that many values later.
 func (r *Registry) Calculate(request Request) (Result, error) {
+	result, _, err := r.calculate(request, false)
+	return result, err
+}
+
+// calculate is Calculate that, with open, also returns the stream continuing
+// the inputs, which reads the same candle fields; it is nil otherwise.
+func (r *Registry) calculate(request Request, open bool) (Result, Stream, error) {
 	entry, err := r.entry(request.Type)
 	if err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
 	sources, err := r.inputSources(entry, Selection{Type: request.Type, Parameters: request.Parameters})
 	if err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
 	inputs := make(Inputs, len(sources))
 	// starts are the positions of the first values of the nested series,
 	// and offset the latest of them, where every series has a value.
 	starts, offset := map[string]int{}, 0
+	var nestedStreams map[string]Stream
+	if open {
+		nestedStreams = map[string]Stream{}
+	}
 	for _, source := range sources {
 		if source.nested == nil {
 			if values, exists := request.Inputs[source.field]; exists {
@@ -321,12 +333,15 @@ func (r *Registry) Calculate(request Request) (Result, error) {
 			}
 			continue
 		}
-		nested, err := r.Calculate(Request{Type: source.nested.Selection.Type, Parameters: source.nested.Selection.Parameters, Inputs: request.Inputs})
+		nested, stream, err := r.calculate(Request{Type: source.nested.Selection.Type, Parameters: source.nested.Selection.Parameters, Inputs: request.Inputs}, open)
 		if err != nil {
-			return Result{}, err
+			return Result{}, nil, err
 		}
 		series := nested.Outputs[source.nested.Output]
 		inputs[source.name], starts[source.name] = series.Values, series.Offset
+		if open {
+			nestedStreams[source.name] = stream
+		}
 		offset = max(offset, series.Offset)
 	}
 	if offset > 0 {
@@ -335,12 +350,26 @@ func (r *Registry) Calculate(request Request) (Result, error) {
 		}
 	}
 
-	result, err := entry.implementation.Calculate(request.Parameters, inputs)
+	var result Result
+	var stream Stream
+	if open {
+		result, stream, err = entry.implementation.Open(request.Parameters, inputs)
+	} else {
+		result, err = entry.implementation.Calculate(request.Parameters, inputs)
+	}
 	if err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
 	if err := validateResult(result, entry.outputs, entry.sparse); err != nil {
-		return Result{}, fmt.Errorf("%w: indicator %q: %v", ErrInvalidResult, request.Type, err)
+		return Result{}, nil, fmt.Errorf("%w: indicator %q: %v", ErrInvalidResult, request.Type, err)
+	}
+	if open {
+		offsets := make(map[string]int, len(result.Outputs))
+		for name, series := range result.Outputs {
+			offsets[name] = series.Offset
+		}
+		// The inputs are equally long.
+		stream = &registeredStream{entry: entry, sources: sources, nested: nestedStreams, stream: stream, offsets: offsets, count: len(inputs[sources[0].name])}
 	}
 	if offset > 0 {
 		for name, series := range result.Outputs {
@@ -349,7 +378,78 @@ func (r *Registry) Calculate(request Request) (Result, error) {
 		}
 	}
 
-	return result, nil
+	return result, stream, nil
+}
+
+// registeredStream continues a calculation from candle fields, reading its
+// nested sources, and validates the outputs like validateResult.
+type registeredStream struct {
+	entry   registered
+	sources []inputSource
+	// nested are the streams of the nested sources by input name.
+	nested map[string]Stream
+	stream Stream
+	// offsets are the positions of the first values of the outputs, and count
+	// is the number of values the implementation has read of every input.
+	offsets map[string]int
+	count   int
+}
+
+func (stream *registeredStream) Peek(fields Values) (Values, error) {
+	return stream.next(fields, Stream.Peek, 0)
+}
+
+func (stream *registeredStream) Update(fields Values) (Values, error) {
+	return stream.next(fields, Stream.Update, 1)
+}
+
+// next runs step, Peek or Update, which adds added candles to the history,
+// over the nested streams and then over the stream of the implementation.
+func (stream *registeredStream) next(fields Values, step func(Stream, Values) (Values, error), added int) (Values, error) {
+	inputs, warming := make(Values, len(stream.sources)), false
+	for _, source := range stream.sources {
+		if source.nested == nil {
+			if value, exists := fields[source.field]; exists {
+				inputs[source.name] = value
+			}
+			continue
+		}
+		values, err := step(stream.nested[source.name], fields)
+		if err != nil {
+			return nil, err
+		}
+		value := values[source.nested.Output]
+		inputs[source.name] = value
+		warming = warming || Empty(value)
+	}
+	if warming {
+		// The implementation reads from where every source has a value on.
+		return emptyValues(stream.entry.outputs), nil
+	}
+	outputs, err := step(stream.stream, inputs)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range stream.entry.outputs {
+		value, exists := outputs[name]
+		if !exists {
+			return nil, fmt.Errorf("%w: indicator %q: declared output %q is missing", ErrInvalidResult, stream.entry.descriptor.Type, name)
+		}
+		if !numeric.Finite(value) && !(Empty(value) && (stream.entry.sparse[name] || stream.count < stream.offsets[name])) {
+			return nil, fmt.Errorf("%w: indicator %q: output %q of the next candle is not finite", ErrInvalidResult, stream.entry.descriptor.Type, name)
+		}
+	}
+	stream.count += added
+	return outputs, nil
+}
+
+// emptyValues are outputs without a value.
+func emptyValues(outputs []string) Values {
+	values := make(Values, len(outputs))
+	for _, name := range outputs {
+		values[name] = math.NaN()
+	}
+	return values
 }
 
 func (r *Registry) entry(indicatorType Type) (registered, error) {

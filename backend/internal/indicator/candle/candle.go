@@ -5,6 +5,7 @@ package candle
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"crypto-scanner/internal/indicator"
@@ -62,4 +63,23 @@ func (m module) Calculate(parameters indicator.Parameters, inputs indicator.Inpu
 		outputs[field] = indicator.Series{Values: slices.Clone(series[index])}
 	}
 	return indicator.Result{Outputs: outputs}, nil
+}
+
+func (m module) Open(parameters indicator.Parameters, inputs indicator.Inputs) (indicator.Result, indicator.Stream, error) {
+	result, err := m.Calculate(parameters, inputs)
+	return result, stream{}, err
+}
+
+// stream returns the fields of each candle, which no other candle changes.
+type stream struct{}
+
+func (stream) Peek(inputs indicator.Values) (indicator.Values, error) {
+	if _, err := indicator.ReadValues(inputs, indicator.CandleFields); err != nil {
+		return nil, fmt.Errorf("%w: %w", indicator.ErrInvalidRequest, err)
+	}
+	return maps.Clone(inputs), nil
+}
+
+func (candles stream) Update(inputs indicator.Values) (indicator.Values, error) {
+	return candles.Peek(inputs)
 }

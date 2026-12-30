@@ -1,32 +1,25 @@
-// Command gen writes functions_gen.go from the official TA-Lib function
-// metadata (ta_func_api.xml) and the github.com/TA-Lib/ta-lib-cgo wrapper
-// signatures. Every generated call is checked against the wrapper source, so a
-// metadata and wrapper version mismatch fails generation instead of producing
-// wrong argument orders.
+// Command gen writes functions_gen.go from the function metadata embedded in
+// ta-lib.github.io/go. The metadata lists inputs, options, and outputs in the
+// call order of the library.
 package main
 
 import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
-	"go/ast"
 	"go/format"
-	"go/parser"
-	"go/token"
-	"go/types"
 	"log"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"ta-lib.github.io/go/abstract"
 )
 
 const (
-	wrapperModule = "github.com/TA-Lib/ta-lib-cgo"
-	metadataFile  = "ta_func_api.xml"
+	libraryModule = "ta-lib.github.io/go"
 	outputFile    = "functions_gen.go"
 )
 
@@ -46,66 +39,23 @@ var skippedFunctions = map[string]bool{
 	"FRACTAL": true, "ZIGZAG": true,
 	// Charts draw these outputs shifted by a number of candles, which the
 	// indicator contract cannot describe.
-	"DPO": true, "ICHIMOKU": true,
+	"ALLIGATOR": true, "DPO": true, "ICHIMOKU": true,
+	// Added by TA-Lib 0.8.4; offering them is a decision of its own.
+	"CE": true, "CPR": true, "GATOR": true, "MACDV": true, "MAENV": true, "PSY": true,
+	"SHARPE": true, "SKEW": true, "SORTINO": true, "SSF": true, "ULCER": true, "ULCER_ROLL": true,
 }
 
-// optionLimits narrow the metadata ranges of options whose ends TA-Lib
-// calculates wrongly, by function and option name.
+// optionLimits narrow the metadata ranges of options by function and option
+// name. They keep the ranges users could choose while the C library calculated
+// the excluded values wrongly.
 var optionLimits = map[string]map[string][2]float64{
-	// A signal period of 1 makes the lookback 2 candles short, so every
-	// output is shifted and its last values are NaN.
-	"MACD":    {"Signal Period": {2, 100000}},
-	"MACDFIX": {"Signal Period": {2, 100000}},
-	// The sum of squared positions overflows a signed int from a period of
-	// 1025, which is undefined behaviour in C and may yield wrong values.
+	"MACD":                {"Signal Period": {2, 100000}},
+	"MACDFIX":             {"Signal Period": {2, 100000}},
 	"LINEARREG":           {"Time Period": {2, 1024}},
 	"LINEARREG_ANGLE":     {"Time Period": {2, 1024}},
 	"LINEARREG_INTERCEPT": {"Time Period": {2, 1024}},
 	"LINEARREG_SLOPE":     {"Time Period": {2, 1024}},
 	"TSF":                 {"Time Period": {2, 1024}},
-}
-
-// paneFunctions carry the Overlap flag although their values are not price
-// levels, so on the candle scale they would squash the candles.
-var paneFunctions = map[string]bool{
-	// The average deviation is a distance from the mean, close to zero.
-	"AVGDEV": true,
-}
-
-// optionAliases maps metadata option names to wrapper parameter names where
-// they differ, both compared by optionKey. An unknown difference fails
-// generation, because same-typed options (fast and slow periods) cannot be
-// told apart by type.
-var optionAliases = map[string]string{
-	"accelerationfactor":    "acceleration",
-	"afmaximum":             "maximum",
-	"afinitlong":            "accelerationinitlong",
-	"aflong":                "accelerationlong",
-	"afmaxlong":             "accelerationmaxlong",
-	"afinitshort":           "accelerationinitshort",
-	"afshort":               "accelerationshort",
-	"afmaxshort":            "accelerationmaxshort",
-	"deviations":            "nbdev",
-	"deviationsup":          "nbdevup",
-	"deviationsdown":        "nbdevdn",
-	"fastma":                "fastmatype",
-	"slowma":                "slowmatype",
-	"signalma":              "signalmatype",
-	"fastdma":               "fastdmatype",
-	"slowkma":               "slowkmatype",
-	"slowdma":               "slowdmatype",
-	"firstperiod":           "timeperiod1",
-	"secondperiod":          "timeperiod2",
-	"thirdperiod":           "timeperiod3",
-	"minimumperiod":         "minperiod",
-	"maximumperiod":         "maxperiod",
-	"volumefactor":          "vfactor",
-	"firstsmoothingperiod":  "firstperiod",
-	"secondsmoothingperiod": "secondperiod",
-	"rocma":                 "rocmatype",
-	"widefactor":            "factorwide",
-	"normalfactor":          "factornormal",
-	"narrowfactor":          "factornarrow",
 }
 
 var inputFields = map[string]string{
@@ -116,12 +66,17 @@ var inputFields = map[string]string{
 // reads the candle field chosen by its own source parameter.
 const seriesInput = "Double Array"
 
+// integerOutput is the metadata type of an integer output, such as a pattern.
+const integerOutput = "Integer Array"
+
 var outputStyles = map[string]string{
 	"Line":        "indicator.OutputLine",
 	"Dashed Line": "indicator.OutputDashedLine",
 	"Histogram":   "indicator.OutputHistogram",
 	"Upper Limit": "indicator.OutputUpperLimit",
 	"Lower Limit": "indicator.OutputLowerLimit",
+	// Charts join the SAR points, too.
+	"Dots": "indicator.OutputLine",
 }
 
 // ignoredFunctionFlags describe calculation details the adapter does not
@@ -138,7 +93,9 @@ var ignoredFunctionFlags = map[string]bool{
 // the indicator contract does not carry.
 var ignoredOutputFlags = map[string]bool{
 	"Positive": true, "Negative": true, "Zero": true, "Percent": true,
-	"Pattern Bool": true, "Pattern Bull Bear": true, "Pattern Confirm": true, "Pattern Weak": true,
+	"Pattern Bool": true, "Pattern Bull Bear": true, "Pattern Confirm": true, "Pattern Weak": true, "Pattern Color": true,
+	// Charts break the SUPERTREND line where its trend flips.
+	"Segmented": true,
 }
 
 type metadata struct {
@@ -177,22 +134,14 @@ type output struct {
 
 func main() {
 	log.SetFlags(0)
-	raw, err := os.ReadFile(metadataFile)
-	if err != nil {
-		log.Fatal(err)
-	}
 	var functions metadata
-	if err := xml.Unmarshal(raw, &functions); err != nil {
-		log.Fatalf("parse %s: %v", metadataFile, err)
-	}
-	signatures, err := wrapperSignatures()
-	if err != nil {
-		log.Fatal(err)
+	if err := xml.Unmarshal([]byte(abstract.FunctionDescriptionXML()), &functions); err != nil {
+		log.Fatalf("parse the function metadata: %v", err)
 	}
 
 	var body bytes.Buffer
 	body.WriteString("// Code generated by go run ./gen; DO NOT EDIT.\n\npackage talib\n\n")
-	body.WriteString("import (\n\t\"crypto-scanner/internal/indicator\"\n\n\tta \"" + wrapperModule + "\"\n)\n\n")
+	body.WriteString("import (\n\t\"crypto-scanner/internal/indicator\"\n\n\tta \"" + libraryModule + "\"\n)\n\n")
 	body.WriteString("var functions = []spec{\n")
 	generated := 0
 	names := map[string]bool{}
@@ -201,7 +150,7 @@ func main() {
 			continue
 		}
 		names[fn.Abbreviation] = true
-		if err := writeSpec(&body, fn, signatures); err != nil {
+		if err := writeSpec(&body, fn); err != nil {
 			log.Fatalf("%s: %v", fn.Abbreviation, err)
 		}
 		generated++
@@ -244,76 +193,7 @@ func sourceKeys(fn function) []string {
 	return keys
 }
 
-type signature struct {
-	name       string
-	params     []string
-	paramNames []string
-	results    []string
-}
-
-// wrapperSignatures indexes the exported wrapper functions by lower-case name,
-// which equals the TA-Lib abbreviation without underscores.
-func wrapperSignatures() (map[string]signature, error) {
-	listed, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", wrapperModule).Output()
-	if err != nil {
-		return nil, fmt.Errorf("locate %s: %w", wrapperModule, err)
-	}
-	dir := strings.TrimSpace(string(listed))
-	result := map[string]signature{}
-	fileSet := token.NewFileSet()
-	for _, name := range []string{"functions_gen.go", "lookback_gen.go"} {
-		file, err := parser.ParseFile(fileSet, filepath.Join(dir, name), nil, parser.SkipObjectResolution)
-		if err != nil {
-			return nil, err
-		}
-		for _, declaration := range file.Decls {
-			fn, ok := declaration.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || !fn.Name.IsExported() {
-				continue
-			}
-			params, paramNames := fields(fn.Type.Params)
-			results, _ := fields(fn.Type.Results)
-			result[strings.ToLower(fn.Name.Name)] = signature{
-				name: fn.Name.Name, params: params, paramNames: paramNames, results: results,
-			}
-		}
-	}
-	return result, nil
-}
-
-// fields returns the type and name of every field; unnamed fields have empty
-// names.
-func fields(list *ast.FieldList) (fieldTypes, names []string) {
-	if list == nil {
-		return nil, nil
-	}
-	for _, field := range list.List {
-		if len(field.Names) == 0 {
-			fieldTypes = append(fieldTypes, types.ExprString(field.Type))
-			names = append(names, "")
-		}
-		for _, name := range field.Names {
-			fieldTypes = append(fieldTypes, types.ExprString(field.Type))
-			names = append(names, name.Name)
-		}
-	}
-	return fieldTypes, names
-}
-
-func writeSpec(body *bytes.Buffer, fn function, signatures map[string]signature) error {
-	key := strings.ToLower(strings.ReplaceAll(fn.Abbreviation, "_", ""))
-	call, ok := signatures[key]
-	if !ok {
-		return fmt.Errorf("wrapper has no function %q", key)
-	}
-	lookback, ok := signatures[key+"lookback"]
-	if !ok {
-		return fmt.Errorf("wrapper has no lookback function for %q", key)
-	}
-	if err := checkSignature(fn, call, lookback); err != nil {
-		return fmt.Errorf("wrapper %s does not match metadata: %w", call.name, err)
-	}
-
+func writeSpec(body *bytes.Buffer, fn function) error {
 	indicatorType := strings.ToLower(fn.Abbreviation)
 	fmt.Fprintf(body, "{\n\tname: %q,\n\tindicatorType: %q,\n\ttitle: %q,\n\tgroup: %q,\n",
 		fn.Abbreviation, indicatorType, fn.Description, fn.Group)
@@ -321,9 +201,7 @@ func writeSpec(body *bytes.Buffer, fn function, signatures map[string]signature)
 	for _, flag := range fn.Flags {
 		switch flag {
 		case "Overlap":
-			if !paneFunctions[fn.Abbreviation] {
-				body.WriteString("\toverlap: true,\n")
-			}
+			body.WriteString("\toverlap: true,\n")
 		case "Candlestick":
 			body.WriteString("\tcandlestick: true,\n")
 		case "Unstable Period":
@@ -393,14 +271,14 @@ func writeSpec(body *bytes.Buffer, fn function, signatures map[string]signature)
 
 	body.WriteString("\toutputs: []output{\n")
 	for _, out := range fn.Outputs {
-		style, err := outputStyle(out)
+		style, err := outputStyle(out, slices.Contains(fn.Flags, "Candlestick"))
 		if err != nil {
 			return err
 		}
 		// An integer output of an overlap, such as the SUPERTREND
 		// direction, is a code rather than a price, so on the candle scale
 		// it would squash the candles; rules and tables still read it.
-		if out.Type == "Integer Array" && slices.Contains(fn.Flags, "Overlap") && !paneFunctions[fn.Abbreviation] {
+		if out.Type == integerOutput && slices.Contains(fn.Flags, "Overlap") {
 			style = "indicator.OutputValue"
 		}
 		name := indicatorType
@@ -415,40 +293,115 @@ func writeSpec(body *bytes.Buffer, fn function, signatures map[string]signature)
 	}
 	body.WriteString("\t},\n")
 
-	arguments := make([]string, len(fn.Options))
-	for index, option := range fn.Options {
-		if option.Type == "Double" {
-			arguments[index] = fmt.Sprintf("p[%d]", index)
-		} else {
-			arguments[index] = fmt.Sprintf("int(p[%d])", index)
-		}
+	options, err := optionArguments(fn)
+	if err != nil {
+		return err
 	}
-	fmt.Fprintf(body, "\tlookback: func(p []float64) int { return ta.%s(%s) },\n", lookback.name, strings.Join(arguments, ", "))
-
-	callArguments := make([]string, 0, len(call.params))
-	for index := range fn.Inputs {
-		callArguments = append(callArguments, fmt.Sprintf("in[%d]", index))
+	fmt.Fprintf(body, "\tlookback: func(p []float64) (int, error) { return core.%sLookback(%s) },\n", fn.Abbreviation, strings.Join(options, ", "))
+	if err := writeCall(body, fn, options); err != nil {
+		return err
 	}
-	callArguments = append(callArguments, arguments...)
-	outputs := make([]string, len(fn.Outputs))
-	converted := make([]string, len(fn.Outputs))
-	for index, out := range fn.Outputs {
-		callArguments = append(callArguments, "nil")
-		outputs[index] = fmt.Sprintf("o%d", index)
-		converted[index] = outputs[index]
-		if out.Type == "Integer Array" {
-			converted[index] = fmt.Sprintf("integers(o%d)", index)
-		}
+	if err := writeOpen(body, fn, options); err != nil {
+		return err
 	}
-	fmt.Fprintf(body, "\tcall: func(in [][]float64, p []float64) [][]float64 {\n\t\t%s := ta.%s(%s)\n\t\treturn [][]float64{%s}\n\t},\n",
-		strings.Join(outputs, ", "), call.name, strings.Join(callArguments, ", "), strings.Join(converted, ", "))
 	body.WriteString("},\n")
 	return nil
 }
 
+// optionArguments reads the options of fn from p in the types of the library.
+func optionArguments(fn function) ([]string, error) {
+	arguments := make([]string, len(fn.Options))
+	for index, option := range fn.Options {
+		switch option.Type {
+		case "Integer":
+			arguments[index] = fmt.Sprintf("int(p[%d])", index)
+		case "MA Type":
+			arguments[index] = fmt.Sprintf("ta.MAType(p[%d])", index)
+		case "Double":
+			arguments[index] = fmt.Sprintf("p[%d]", index)
+		default:
+			return nil, fmt.Errorf("unknown option type %q", option.Type)
+		}
+	}
+	return arguments, nil
+}
+
+// elements lists format applied to each index below count.
+func elements(format string, count int) []string {
+	result := make([]string, count)
+	for index := range result {
+		result[index] = fmt.Sprintf(format, index)
+	}
+	return result
+}
+
+// writeCall writes the calculation of fn over a whole history.
+func writeCall(body *bytes.Buffer, fn function, options []string) error {
+	outputs, declared, converted, err := outputArguments(fn)
+	if err != nil {
+		return err
+	}
+	arguments := slices.Concat([]string{"0", "len(in[0])-1"}, elements("in[%d]", len(fn.Inputs)), options, outputs)
+	fmt.Fprintf(body, "\tcall: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {\n%s", declared)
+	call := fmt.Sprintf("core.%s(%s)", fn.Abbreviation, strings.Join(arguments, ", "))
+	if converted == "" {
+		fmt.Fprintf(body, "return %s\n},\n", call)
+		return nil
+	}
+	fmt.Fprintf(body, "written, err := %s\n%sreturn written, err\n},\n", call, converted)
+	return nil
+}
+
+// writeOpen writes the same calculation leaving a stream open behind it, which
+// calculates the candles after it.
+func writeOpen(body *bytes.Buffer, fn function, options []string) error {
+	outputs, declared, converted, err := outputArguments(fn)
+	if err != nil {
+		return err
+	}
+	arguments := slices.Concat(elements("in[%d]", len(fn.Inputs)), options, outputs)
+	values := elements("o%d", len(fn.Outputs))
+	assigned := slices.Clone(values)
+	for index, out := range fn.Outputs {
+		if out.Type == integerOutput {
+			assigned[index] = "float64(" + values[index] + ")"
+		}
+	}
+	fmt.Fprintf(body, "\topen: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {\n%sstream, written, err := core.%sOpenAndFill(%s)\n%s",
+		declared, fn.Abbreviation, strings.Join(arguments, ", "), converted)
+	body.WriteString("return steps{\n")
+	for _, method := range []string{"Peek", "Update"} {
+		fmt.Fprintf(body, "%s: func(in, out []float64) error {\n%s, err := stream.%s(%s)\n%s = %s\nreturn err\n},\n",
+			strings.ToLower(method), strings.Join(values, ", "), method, strings.Join(elements("in[%d]", len(fn.Inputs)), ", "),
+			strings.Join(elements("out[%d]", len(values)), ", "), strings.Join(assigned, ", "))
+	}
+	body.WriteString("}, written, err\n},\n")
+	return nil
+}
+
+// outputArguments returns the output arguments of a call of fn. Integer
+// outputs are calculated aside: declared declares them, and converted copies
+// them to out.
+func outputArguments(fn function) (arguments []string, declared, converted string, err error) {
+	for index, out := range fn.Outputs {
+		switch out.Type {
+		case "Double Array":
+			arguments = append(arguments, fmt.Sprintf("out[%d]", index))
+		case integerOutput:
+			arguments = append(arguments, fmt.Sprintf("o%d", index))
+			declared += fmt.Sprintf("o%d := make([]int32, len(out[%d]))\n", index, index)
+			converted += fmt.Sprintf("floats(out[%d], o%d)\n", index, index)
+		default:
+			return nil, "", "", fmt.Errorf("unknown output type %q", out.Type)
+		}
+	}
+	return arguments, declared, converted, nil
+}
+
 // outputStyle returns the drawing style of out. A limit flag is more specific
-// than the Line flag it comes with (the Heikin Ashi high and low).
-func outputStyle(out output) (string, error) {
+// than the Line flag it comes with (the Heikin Ashi high and low). The output
+// of a candlestick pattern has no style and is drawn as a line.
+func outputStyle(out output, candlestick bool) (string, error) {
 	var styles []string
 	for _, flag := range out.Flags {
 		switch {
@@ -458,6 +411,9 @@ func outputStyle(out output) (string, error) {
 			return "", fmt.Errorf("output %q has unsupported flag %q", out.Name, flag)
 		}
 	}
+	if len(styles) == 0 && candlestick {
+		return "indicator.OutputLine", nil
+	}
 	if len(styles) == 2 && styles[0] == "Line" && (styles[1] == "Upper Limit" || styles[1] == "Lower Limit") {
 		styles = styles[1:]
 	}
@@ -465,61 +421,6 @@ func outputStyle(out output) (string, error) {
 		return "", fmt.Errorf("output %q has styles %v, want one", out.Name, styles)
 	}
 	return outputStyles[styles[0]], nil
-}
-
-func checkSignature(fn function, call, lookback signature) error {
-	want := make([]string, 0, len(fn.Inputs)+len(fn.Options)+len(fn.Outputs))
-	for range fn.Inputs {
-		want = append(want, "[]float64")
-	}
-	var options []string
-	for _, option := range fn.Options {
-		switch option.Type {
-		case "Integer", "MA Type":
-			options = append(options, "int")
-		case "Double":
-			options = append(options, "float64")
-		default:
-			return fmt.Errorf("unknown option type %q", option.Type)
-		}
-	}
-	want = append(want, options...)
-	var results []string
-	for _, out := range fn.Outputs {
-		switch out.Type {
-		case "Double Array":
-			results = append(results, "[]float64")
-		case "Integer Array":
-			results = append(results, "[]int32")
-		default:
-			return fmt.Errorf("unknown output type %q", out.Type)
-		}
-	}
-	want = append(want, results...)
-	if !slices.Equal(call.params, want) || !slices.Equal(call.results, results) {
-		return fmt.Errorf("signature (%v) %v, metadata expects (%v) %v", call.params, call.results, want, results)
-	}
-	if !slices.Equal(lookback.params, options) || !slices.Equal(lookback.results, []string{"int"}) {
-		return fmt.Errorf("lookback signature (%v) %v, metadata expects (%v) int", lookback.params, lookback.results, options)
-	}
-	for index, option := range fn.Options {
-		want := optionKey(option.Name)
-		if alias, ok := optionAliases[want]; ok {
-			want = alias
-		}
-		for _, names := range [][]string{call.paramNames[len(fn.Inputs):], lookback.paramNames} {
-			if got := optionKey(names[index]); got != want {
-				return fmt.Errorf("option %d is %q in metadata but %q in the wrapper", index, option.Name, names[index])
-			}
-		}
-	}
-	return nil
-}
-
-// optionKey compares option names ignoring case and punctuation, so
-// "Fast-K Period" matches fastK_Period.
-func optionKey(name string) string {
-	return nonAlphanumeric.ReplaceAllString(strings.ToLower(name), "")
 }
 
 var nonAlphanumeric = regexp.MustCompile(`[^a-z0-9]+`)

@@ -285,7 +285,7 @@ type Indicators interface {
 
 // ChartDrawing draws the indicators of backtest charts as live charts do.
 type ChartDrawing interface {
-	Draw([]market.Candle, []chart.Calculated) (chart.Drawing, error)
+	Draw(candles []market.Candle, indicators []chart.Calculated, from int) (chart.Drawing, error)
 }
 
 // Service keeps the strategies in memory and persists every change.

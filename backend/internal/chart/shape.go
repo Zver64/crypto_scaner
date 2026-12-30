@@ -1,10 +1,6 @@
 package chart
 
-import (
-	"time"
-
-	"crypto-scanner/internal/market"
-)
+import "time"
 
 // Place is where a shape lies: over the candles on the price scale, over the
 // volume bars on their scale, or in an indicator pane.
@@ -158,16 +154,4 @@ func keep[T any](items []T, wanted func(T) bool) []T {
 		}
 	}
 	return kept
-}
-
-// since returns the tail of the page from from: only the candles opened, and
-// what of its shapes candles opened, at or after from.
-func (page Page) since(from time.Time) Page {
-	page.Candles = keep(page.Candles, func(candle market.Candle) bool { return !candle.OpenTime.Before(from) })
-	shapes := make([]Shape, len(page.Shapes))
-	for i, shape := range page.Shapes {
-		shapes[i] = shape.since(from)
-	}
-	page.Shapes = shapes
-	return page
 }

@@ -5,7 +5,7 @@ package talib
 import (
 	"crypto-scanner/internal/indicator"
 
-	ta "github.com/TA-Lib/ta-lib-cgo"
+	ta "ta-lib.github.io/go"
 )
 
 var functions = []spec{
@@ -23,10 +23,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ac", style: indicator.OutputHistogram},
 		},
-		lookback: func(p []float64) int { return ta.AcLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ac(in[0], in[1], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ACLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AC(0, len(in[0])-1, in[0], in[1], int(p[0]), int(p[1]), int(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ACOpenAndFill(in[0], in[1], int(p[0]), int(p[1]), int(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -44,10 +58,24 @@ var functions = []spec{
 			{name: "middleband", style: indicator.OutputLine},
 			{name: "lowerband", style: indicator.OutputLowerLimit},
 		},
-		lookback: func(p []float64) int { return ta.AccbandsLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Accbands(in[0], in[1], in[2], int(p[0]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) { return core.ACCBANDSLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ACCBANDS(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ACCBANDSOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -59,10 +87,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ad", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AdLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ad(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ADLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AD(0, len(in[0])-1, in[0], in[1], in[2], in[3], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ADOpenAndFill(in[0], in[1], in[2], in[3], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -78,10 +120,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "add", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AddLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Add(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ADDLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ADD(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ADDOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -97,10 +153,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "adosc", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AdoscLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Adosc(in[0], in[1], in[2], in[3], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ADOSCLookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ADOSC(0, len(in[0])-1, in[0], in[1], in[2], in[3], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ADOSCOpenAndFill(in[0], in[1], in[2], in[3], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -115,10 +185,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "adr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AdrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Adr(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ADRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ADR(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ADROpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -134,10 +218,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "adx", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AdxLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Adx(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ADXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ADX(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ADXOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -152,10 +250,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "adxr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AdxrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Adxr(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ADXRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ADXR(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ADXROpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -174,10 +286,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "alma", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AlmaLookback(int(p[0]), p[1], p[2]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Alma(in[0], int(p[0]), p[1], p[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ALMALookback(int(p[0]), p[1], p[2]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ALMA(0, len(in[0])-1, in[0], int(p[0]), p[1], p[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ALMAOpenAndFill(in[0], int(p[0]), p[1], p[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -193,10 +319,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ao", style: indicator.OutputHistogram},
 		},
-		lookback: func(p []float64) int { return ta.AoLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ao(in[0], in[1], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.AOLookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AO(0, len(in[0])-1, in[0], in[1], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.AOOpenAndFill(in[0], in[1], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -206,18 +346,32 @@ var functions = []spec{
 		group:         "Momentum Indicators",
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 12},
-			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 26},
+			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 12},
+			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 26},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 1},
 			{key: "source", title: "Source", description: "Candle field the series is read from", kind: paramSource, defaultValue: sourceClose},
 		},
 		outputs: []output{
 			{name: "apo", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ApoLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Apo(in[0], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.APOLookback(int(p[0]), int(p[1]), ta.MAType(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.APO(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.APOOpenAndFill(in[0], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -233,10 +387,24 @@ var functions = []spec{
 			{name: "aroondown", style: indicator.OutputDashedLine},
 			{name: "aroonup", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AroonLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Aroon(in[0], in[1], int(p[0]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.AROONLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AROON(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.AROONOpenAndFill(in[0], in[1], int(p[0]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -251,10 +419,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "aroonosc", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AroonoscLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Aroonosc(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.AROONOSCLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AROONOSC(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.AROONOSCOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -269,10 +451,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "asi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AsiLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Asi(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ASILookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ASI(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ASIOpenAndFill(in[0], in[1], in[2], in[3], p[0], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -288,10 +484,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "atr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AtrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Atr(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ATRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ATR(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ATROpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -307,10 +517,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "avgdev", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AvgdevLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Avgdev(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.AVGDEVLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AVGDEV(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.AVGDEVOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -323,10 +547,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "avgprice", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.AvgpriceLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Avgprice(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.AVGPRICELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.AVGPRICE(0, len(in[0])-1, in[0], in[1], in[2], in[3], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.AVGPRICEOpenAndFill(in[0], in[1], in[2], in[3], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -337,7 +575,7 @@ var functions = []spec{
 		overlap:       true,
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 20},
+			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 20},
 			{key: "deviations_up", title: "Deviations up", description: "Deviation multiplier for upper band", kind: paramReal, minimum: -3e+37, maximum: 3e+37, defaultValue: 2},
 			{key: "deviations_down", title: "Deviations down", description: "Deviation multiplier for lower band", kind: paramReal, minimum: -3e+37, maximum: 3e+37, defaultValue: 2},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 0},
@@ -348,10 +586,24 @@ var functions = []spec{
 			{name: "middleband", style: indicator.OutputLine},
 			{name: "lowerband", style: indicator.OutputLowerLimit},
 		},
-		lookback: func(p []float64) int { return ta.BbandsLookback(int(p[0]), p[1], p[2], int(p[3])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Bbands(in[0], int(p[0]), p[1], p[2], int(p[3]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) { return core.BBANDSLookback(int(p[0]), p[1], p[2], ta.MAType(p[3])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.BBANDS(0, len(in[0])-1, in[0], int(p[0]), p[1], p[2], ta.MAType(p[3]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.BBANDSOpenAndFill(in[0], int(p[0]), p[1], p[2], ta.MAType(p[3]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -361,7 +613,7 @@ var functions = []spec{
 		group:         "Volatility Indicators",
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 20},
+			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 20},
 			{key: "deviations_up", title: "Deviations up", description: "Deviation multiplier for upper band", kind: paramReal, minimum: -3e+37, maximum: 3e+37, defaultValue: 2},
 			{key: "deviations_down", title: "Deviations down", description: "Deviation multiplier for lower band", kind: paramReal, minimum: -3e+37, maximum: 3e+37, defaultValue: 2},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 0},
@@ -370,10 +622,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "bbw", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.BbwLookback(int(p[0]), p[1], p[2], int(p[3])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Bbw(in[0], int(p[0]), p[1], p[2], int(p[3]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.BBWLookback(int(p[0]), p[1], p[2], ta.MAType(p[3])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.BBW(0, len(in[0])-1, in[0], int(p[0]), p[1], p[2], ta.MAType(p[3]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.BBWOpenAndFill(in[0], int(p[0]), p[1], p[2], ta.MAType(p[3]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -390,10 +656,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "beta", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.BetaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Beta(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.BETALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.BETA(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.BETAOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -405,10 +685,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "bop", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.BopLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Bop(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.BOPLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.BOP(0, len(in[0])-1, in[0], in[1], in[2], in[3], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.BOPOpenAndFill(in[0], in[1], in[2], in[3], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -423,10 +717,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cci", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CciLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cci(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CCILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CCI(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CCIOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -439,10 +747,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl2crows", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl2crowsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl2crows(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL2CROWSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL2CROWS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL2CROWSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -455,10 +782,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl3blackcrows", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl3blackcrowsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl3blackcrows(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL3BLACKCROWSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL3BLACKCROWS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL3BLACKCROWSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -471,10 +817,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl3inside", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl3insideLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl3inside(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL3INSIDELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL3INSIDE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL3INSIDEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -487,10 +852,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl3linestrike", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl3linestrikeLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl3linestrike(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL3LINESTRIKELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL3LINESTRIKE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL3LINESTRIKEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -503,10 +887,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl3outside", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl3outsideLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl3outside(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL3OUTSIDELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL3OUTSIDE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL3OUTSIDEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -519,10 +922,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl3starsinsouth", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl3starsinsouthLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl3starsinsouth(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL3STARSINSOUTHLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL3STARSINSOUTH(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL3STARSINSOUTHOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -535,10 +957,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdl3whitesoldiers", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdl3whitesoldiersLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdl3whitesoldiers(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDL3WHITESOLDIERSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDL3WHITESOLDIERS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDL3WHITESOLDIERSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -554,10 +995,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlabandonedbaby", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlabandonedbabyLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlabandonedbaby(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLABANDONEDBABYLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLABANDONEDBABY(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLABANDONEDBABYOpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -570,10 +1030,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdladvanceblock", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdladvanceblockLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdladvanceblock(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLADVANCEBLOCKLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLADVANCEBLOCK(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLADVANCEBLOCKOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -586,10 +1065,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlbelthold", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlbeltholdLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlbelthold(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLBELTHOLDLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLBELTHOLD(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLBELTHOLDOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -602,10 +1100,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlbreakaway", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlbreakawayLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlbreakaway(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLBREAKAWAYLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLBREAKAWAY(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLBREAKAWAYOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -618,10 +1135,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlclosingmarubozu", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlclosingmarubozuLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlclosingmarubozu(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLCLOSINGMARUBOZULookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLCLOSINGMARUBOZU(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLCLOSINGMARUBOZUOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -634,10 +1170,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlconcealbabyswall", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlconcealbabyswallLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlconcealbabyswall(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLCONCEALBABYSWALLLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLCONCEALBABYSWALL(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLCONCEALBABYSWALLOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -650,10 +1205,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlcounterattack", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlcounterattackLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlcounterattack(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLCOUNTERATTACKLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLCOUNTERATTACK(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLCOUNTERATTACKOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -669,10 +1243,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdldarkcloudcover", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdldarkcloudcoverLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdldarkcloudcover(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLDARKCLOUDCOVERLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLDARKCLOUDCOVER(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLDARKCLOUDCOVEROpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -685,10 +1278,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdldoji", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdldojiLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdldoji(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLDOJILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLDOJI(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLDOJIOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -701,10 +1313,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdldojistar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdldojistarLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdldojistar(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLDOJISTARLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLDOJISTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLDOJISTAROpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -717,10 +1348,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdldragonflydoji", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdldragonflydojiLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdldragonflydoji(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLDRAGONFLYDOJILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLDRAGONFLYDOJI(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLDRAGONFLYDOJIOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -733,10 +1383,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlengulfing", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlengulfingLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlengulfing(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLENGULFINGLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLENGULFING(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLENGULFINGOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -752,10 +1421,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdleveningdojistar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdleveningdojistarLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdleveningdojistar(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLEVENINGDOJISTARLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLEVENINGDOJISTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLEVENINGDOJISTAROpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -771,10 +1459,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdleveningstar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdleveningstarLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdleveningstar(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLEVENINGSTARLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLEVENINGSTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLEVENINGSTAROpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -787,10 +1494,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlgapsidesidewhite", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlgapsidesidewhiteLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlgapsidesidewhite(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLGAPSIDESIDEWHITELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLGAPSIDESIDEWHITE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLGAPSIDESIDEWHITEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -803,10 +1529,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlgravestonedoji", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlgravestonedojiLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlgravestonedoji(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLGRAVESTONEDOJILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLGRAVESTONEDOJI(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLGRAVESTONEDOJIOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -819,10 +1564,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlhammer", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlhammerLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlhammer(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHAMMERLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHAMMER(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHAMMEROpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -835,10 +1599,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlhangingman", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlhangingmanLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlhangingman(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHANGINGMANLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHANGINGMAN(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHANGINGMANOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -851,10 +1634,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlharami", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlharamiLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlharami(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHARAMILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHARAMI(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHARAMIOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -867,10 +1669,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlharamicross", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlharamicrossLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlharamicross(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHARAMICROSSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHARAMICROSS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHARAMICROSSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -883,10 +1704,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlhighwave", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlhighwaveLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlhighwave(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHIGHWAVELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHIGHWAVE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHIGHWAVEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -899,10 +1739,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlhikkake", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlhikkakeLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlhikkake(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHIKKAKELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHIKKAKE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHIKKAKEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -915,10 +1774,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlhikkakemod", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlhikkakemodLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlhikkakemod(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHIKKAKEMODLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHIKKAKEMOD(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHIKKAKEMODOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -931,10 +1809,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlhomingpigeon", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlhomingpigeonLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlhomingpigeon(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLHOMINGPIGEONLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLHOMINGPIGEON(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLHOMINGPIGEONOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -947,10 +1844,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlidentical3crows", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdlidentical3crowsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlidentical3crows(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLIDENTICAL3CROWSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLIDENTICAL3CROWS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLIDENTICAL3CROWSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -963,10 +1879,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlinneck", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlinneckLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlinneck(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLINNECKLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLINNECK(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLINNECKOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -979,10 +1914,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlinvertedhammer", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlinvertedhammerLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlinvertedhammer(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLINVERTEDHAMMERLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLINVERTEDHAMMER(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLINVERTEDHAMMEROpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -995,10 +1949,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlkicking", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlkickingLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlkicking(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLKICKINGLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLKICKING(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLKICKINGOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1011,10 +1984,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlkickingbylength", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlkickingbylengthLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlkickingbylength(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLKICKINGBYLENGTHLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLKICKINGBYLENGTH(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLKICKINGBYLENGTHOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1027,10 +2019,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlladderbottom", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlladderbottomLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlladderbottom(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLLADDERBOTTOMLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLLADDERBOTTOM(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLLADDERBOTTOMOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1043,10 +2054,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdllongleggeddoji", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdllongleggeddojiLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdllongleggeddoji(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLLONGLEGGEDDOJILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLLONGLEGGEDDOJI(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLLONGLEGGEDDOJIOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1059,10 +2089,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdllongline", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdllonglineLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdllongline(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLLONGLINELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLLONGLINE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLLONGLINEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1075,10 +2124,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlmarubozu", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlmarubozuLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlmarubozu(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLMARUBOZULookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLMARUBOZU(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLMARUBOZUOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1091,10 +2159,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlmatchinglow", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlmatchinglowLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlmatchinglow(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLMATCHINGLOWLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLMATCHINGLOW(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLMATCHINGLOWOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1110,10 +2197,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlmathold", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlmatholdLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlmathold(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLMATHOLDLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLMATHOLD(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLMATHOLDOpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1129,10 +2235,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlmorningdojistar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlmorningdojistarLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlmorningdojistar(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLMORNINGDOJISTARLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLMORNINGDOJISTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLMORNINGDOJISTAROpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1148,10 +2273,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlmorningstar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlmorningstarLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlmorningstar(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLMORNINGSTARLookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLMORNINGSTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLMORNINGSTAROpenAndFill(in[0], in[1], in[2], in[3], p[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1164,10 +2308,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlonneck", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlonneckLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlonneck(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLONNECKLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLONNECK(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLONNECKOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1180,10 +2343,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlpiercing", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlpiercingLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlpiercing(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLPIERCINGLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLPIERCING(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLPIERCINGOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1196,10 +2378,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlrickshawman", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlrickshawmanLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlrickshawman(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLRICKSHAWMANLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLRICKSHAWMAN(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLRICKSHAWMANOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1212,10 +2413,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlrisefall3methods", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdlrisefall3methodsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlrisefall3methods(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLRISEFALL3METHODSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLRISEFALL3METHODS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLRISEFALL3METHODSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1228,10 +2448,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlseparatinglines", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlseparatinglinesLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlseparatinglines(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLSEPARATINGLINESLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLSEPARATINGLINES(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLSEPARATINGLINESOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1244,10 +2483,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlshootingstar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlshootingstarLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlshootingstar(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLSHOOTINGSTARLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLSHOOTINGSTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLSHOOTINGSTAROpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1260,10 +2518,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlshortline", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlshortlineLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlshortline(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLSHORTLINELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLSHORTLINE(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLSHORTLINEOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1276,10 +2553,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlspinningtop", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlspinningtopLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlspinningtop(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLSPINNINGTOPLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLSPINNINGTOP(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLSPINNINGTOPOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1292,10 +2588,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlstalledpattern", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlstalledpatternLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlstalledpattern(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLSTALLEDPATTERNLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLSTALLEDPATTERN(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLSTALLEDPATTERNOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1308,10 +2623,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlsticksandwich", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlsticksandwichLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlsticksandwich(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLSTICKSANDWICHLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLSTICKSANDWICH(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLSTICKSANDWICHOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1324,10 +2658,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdltakuri", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdltakuriLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdltakuri(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLTAKURILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLTAKURI(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLTAKURIOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1340,10 +2693,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdltasukigap", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdltasukigapLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdltasukigap(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLTASUKIGAPLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLTASUKIGAP(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLTASUKIGAPOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1356,10 +2728,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlthrusting", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdlthrustingLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlthrusting(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLTHRUSTINGLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLTHRUSTING(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLTHRUSTINGOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1372,10 +2763,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdltristar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CdltristarLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdltristar(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLTRISTARLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLTRISTAR(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLTRISTAROpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1388,10 +2798,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlunique3river", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdlunique3riverLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlunique3river(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLUNIQUE3RIVERLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLUNIQUE3RIVER(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLUNIQUE3RIVEROpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1404,10 +2833,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlupsidegap2crows", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdlupsidegap2crowsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlupsidegap2crows(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLUPSIDEGAP2CROWSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLUPSIDEGAP2CROWS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLUPSIDEGAP2CROWSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1420,10 +2868,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cdlxsidegap3methods", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Cdlxsidegap3methodsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cdlxsidegap3methods(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.CDLXSIDEGAP3METHODSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.CDLXSIDEGAP3METHODS(0, len(in[0])-1, in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.CDLXSIDEGAP3METHODSOpenAndFill(in[0], in[1], in[2], in[3], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1439,10 +2906,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cg", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CgLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cg(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CGLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CG(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CGOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1457,10 +2938,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "chop", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ChopLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Chop(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CHOPLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CHOP(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CHOPOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1475,10 +2970,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "choptr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ChoptrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Choptr(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CHOPTRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CHOPTR(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CHOPTROpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1497,10 +3006,24 @@ var functions = []spec{
 			{name: "highstop", style: indicator.OutputLine},
 			{name: "lowstop", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CkspLookback(int(p[0]), p[1], int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Cksp(in[0], in[1], in[2], int(p[0]), p[1], int(p[2]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.CKSPLookback(int(p[0]), p[1], int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CKSP(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), p[1], int(p[2]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CKSPOpenAndFill(in[0], in[1], in[2], int(p[0]), p[1], int(p[2]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1515,10 +3038,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cmf", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CmfLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cmf(in[0], in[1], in[2], in[3], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CMFLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CMF(0, len(in[0])-1, in[0], in[1], in[2], in[3], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CMFOpenAndFill(in[0], in[1], in[2], in[3], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1535,10 +3072,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cmo", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CmoLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cmo(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CMOLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CMO(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CMOOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1554,10 +3105,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cmou", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CmouLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cmou(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CMOULookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CMOU(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CMOUOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1575,10 +3140,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "coppock", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CoppockLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Coppock(in[0], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.COPPOCKLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.COPPOCK(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.COPPOCKOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1595,10 +3174,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "correl", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CorrelLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Correl(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CORRELLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CORREL(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CORRELOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1616,10 +3209,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "crsi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CrsiLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Crsi(in[0], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CRSILookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CRSI(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CRSIOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1635,10 +3242,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cti", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CtiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cti(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CTILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CTI(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CTIOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1653,10 +3274,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cumsum", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CumsumLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cumsum(in[0], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CUMSUMLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CUMSUM(0, len(in[0])-1, in[0], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CUMSUMOpenAndFill(in[0], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1672,10 +3307,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "cvi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.CviLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Cvi(in[0], in[1], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.CVILookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.CVI(0, len(in[0])-1, in[0], in[1], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.CVIOpenAndFill(in[0], in[1], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1692,10 +3341,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "dema", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.DemaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Dema(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.DEMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.DEMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.DEMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1711,10 +3374,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "div", style: indicator.OutputLine, sparse: true},
 		},
-		lookback: func(p []float64) int { return ta.DivLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Div(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.DIVLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.DIV(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.DIVOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1732,10 +3409,24 @@ var functions = []spec{
 			{name: "middleband", style: indicator.OutputLine},
 			{name: "lowerband", style: indicator.OutputLowerLimit},
 		},
-		lookback: func(p []float64) int { return ta.DonchianLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Donchian(in[0], in[1], int(p[0]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) { return core.DONCHIANLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.DONCHIAN(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.DONCHIANOpenAndFill(in[0], in[1], int(p[0]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0], in[1])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0], in[1])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1754,10 +3445,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "dosc", style: indicator.OutputHistogram},
 		},
-		lookback: func(p []float64) int { return ta.DoscLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Dosc(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.DOSCLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.DOSC(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.DOSCOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1773,10 +3478,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "dx", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.DxLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Dx(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.DXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.DX(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.DXOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1791,10 +3510,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "efi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.EfiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Efi(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.EFILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.EFI(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.EFIOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1812,10 +3545,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ema", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.EmaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ema(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.EMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.EMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.EMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1831,10 +3578,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "emv", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.EmvLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Emv(in[0], in[1], in[2], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.EMVLookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.EMV(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.EMVOpenAndFill(in[0], in[1], in[2], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1850,10 +3611,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "er", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ErLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Er(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ERLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ER(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.EROpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1869,10 +3644,24 @@ var functions = []spec{
 			{name: "bullpower", style: indicator.OutputLine},
 			{name: "bearpower", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.EriLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Eri(in[0], in[1], in[2], int(p[0]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.ERILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ERI(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ERIOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1889,10 +3678,24 @@ var functions = []spec{
 			{name: "fisher", style: indicator.OutputLine},
 			{name: "trigger", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.FisherLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Fisher(in[0], in[1], int(p[0]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.FISHERLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.FISHER(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.FISHEROpenAndFill(in[0], in[1], int(p[0]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1908,10 +3711,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "fosc", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.FoscLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Fosc(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.FOSCLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.FOSC(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.FOSCOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1928,10 +3745,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "frama", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.FramaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Frama(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.FRAMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.FRAMA(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.FRAMAOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1948,10 +3779,24 @@ var functions = []spec{
 			{name: "halow", style: indicator.OutputLowerLimit},
 			{name: "haclose", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.HaLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2, o3 := ta.Ha(in[0], in[1], in[2], in[3], nil, nil, nil, nil)
-			return [][]float64{o0, o1, o2, o3}
+		lookback: func(p []float64) (int, error) { return core.HALookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HA(0, len(in[0])-1, in[0], in[1], in[2], in[3], out[0], out[1], out[2], out[3])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HAOpenAndFill(in[0], in[1], in[2], in[3], out[0], out[1], out[2], out[3])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, o3, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0], out[1], out[2], out[3] = o0, o1, o2, o3
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, o3, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0], out[1], out[2], out[3] = o0, o1, o2, o3
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1968,10 +3813,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "hma", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.HmaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Hma(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.HMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -1987,10 +3846,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ht_dcperiod", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.HtDcperiodLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.HtDcperiod(in[0], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.HT_DCPERIODLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HT_DCPERIOD(0, len(in[0])-1, in[0], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HT_DCPERIODOpenAndFill(in[0], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2006,10 +3879,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ht_dcphase", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.HtDcphaseLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.HtDcphase(in[0], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.HT_DCPHASELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HT_DCPHASE(0, len(in[0])-1, in[0], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HT_DCPHASEOpenAndFill(in[0], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2026,10 +3913,24 @@ var functions = []spec{
 			{name: "inphase", style: indicator.OutputLine},
 			{name: "quadrature", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.HtPhasorLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.HtPhasor(in[0], nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.HT_PHASORLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HT_PHASOR(0, len(in[0])-1, in[0], out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HT_PHASOROpenAndFill(in[0], out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2046,10 +3947,24 @@ var functions = []spec{
 			{name: "sine", style: indicator.OutputLine},
 			{name: "leadsine", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.HtSineLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.HtSine(in[0], nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.HT_SINELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HT_SINE(0, len(in[0])-1, in[0], out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HT_SINEOpenAndFill(in[0], out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2066,10 +3981,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ht_trendline", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.HtTrendlineLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.HtTrendline(in[0], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.HT_TRENDLINELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.HT_TRENDLINE(0, len(in[0])-1, in[0], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.HT_TRENDLINEOpenAndFill(in[0], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2085,10 +4014,29 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ht_trendmode", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.HtTrendmodeLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.HtTrendmode(in[0], nil)
-			return [][]float64{integers(o0)}
+		lookback: func(p []float64) (int, error) { return core.HT_TRENDMODELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			written, err := core.HT_TRENDMODE(0, len(in[0])-1, in[0], o0)
+			floats(out[0], o0)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o0 := make([]int32, len(out[0]))
+			stream, written, err := core.HT_TRENDMODEOpenAndFill(in[0], o0)
+			floats(out[0], o0)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = float64(o0)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = float64(o0)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2100,10 +4048,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ibs", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.IbsLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ibs(in[0], in[1], in[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.IBSLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.IBS(0, len(in[0])-1, in[0], in[1], in[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.IBSOpenAndFill(in[0], in[1], in[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2118,10 +4080,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "imi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ImiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Imi(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.IMILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.IMI(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.IMIOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2139,10 +4115,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "kama", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.KamaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Kama(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.KAMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KAMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KAMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2162,10 +4152,24 @@ var functions = []spec{
 			{name: "middleband", style: indicator.OutputLine},
 			{name: "lowerband", style: indicator.OutputLowerLimit},
 		},
-		lookback: func(p []float64) int { return ta.KcLookback(int(p[0]), int(p[1]), p[2]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Kc(in[0], in[1], in[2], int(p[0]), int(p[1]), p[2], nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) { return core.KCLookback(int(p[0]), int(p[1]), p[2]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KC(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), p[2], out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KCOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), p[2], out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2176,20 +4180,36 @@ var functions = []spec{
 		inputs:        []string{"high", "low", "close"},
 		params: []param{
 			{key: "fast_k_period", title: "Fast-K Period", description: "Time period for building the Fast-K line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 9},
-			{key: "slow_k_period", title: "Slow-K Period", description: "Smoothing for making the Slow-K line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 3},
+			{key: "slow_k_period", title: "Slow-K Period", description: "Smoothing for making the Slow-K line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 3},
 			{key: "slow_k_ma", title: "Slow-K MA", description: "Type of Moving Average for Slow-K", kind: paramMAType, defaultValue: 13},
-			{key: "slow_d_period", title: "Slow-D Period", description: "Smoothing for making the Slow-D line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 3},
+			{key: "slow_d_period", title: "Slow-D Period", description: "Smoothing for making the Slow-D line", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 3},
 			{key: "slow_d_ma", title: "Slow-D MA", description: "Type of Moving Average for Slow-D", kind: paramMAType, defaultValue: 13},
 		},
 		outputs: []output{
 			{name: "k", style: indicator.OutputLine},
-			{name: "d", style: indicator.OutputLine},
+			{name: "d", style: indicator.OutputDashedLine},
 			{name: "j", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.KdjLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Kdj(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) {
+			return core.KDJLookback(int(p[0]), int(p[1]), ta.MAType(p[2]), int(p[3]), ta.MAType(p[4]))
+		},
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KDJ(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), ta.MAType(p[2]), int(p[3]), ta.MAType(p[4]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KDJOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), ta.MAType(p[2]), int(p[3]), ta.MAType(p[4]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2214,12 +4234,26 @@ var functions = []spec{
 			{name: "kst", style: indicator.OutputLine},
 			{name: "kstsignal", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int {
-			return ta.KstLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]))
+		lookback: func(p []float64) (int, error) {
+			return core.KSTLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]))
 		},
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Kst(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), nil, nil)
-			return [][]float64{o0, o1}
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KST(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KSTOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2233,11 +4267,11 @@ var functions = []spec{
 			{key: "roc_2_period", title: "ROC-2 Period", description: "Rate-of-change period of leg 2", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 15},
 			{key: "roc_3_period", title: "ROC-3 Period", description: "Rate-of-change period of leg 3", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 20},
 			{key: "roc_4_period", title: "ROC-4 Period", description: "Rate-of-change period of leg 4", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 30},
-			{key: "ma_1_period", title: "MA-1 Period", description: "Smoothing period of leg 1", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 10},
-			{key: "ma_2_period", title: "MA-2 Period", description: "Smoothing period of leg 2", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 10},
-			{key: "ma_3_period", title: "MA-3 Period", description: "Smoothing period of leg 3", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 10},
-			{key: "ma_4_period", title: "MA-4 Period", description: "Smoothing period of leg 4", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 15},
-			{key: "signal_period", title: "Signal Period", description: "Smoothing period of the signal line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 9},
+			{key: "ma_1_period", title: "MA-1 Period", description: "Smoothing period of leg 1", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 10},
+			{key: "ma_2_period", title: "MA-2 Period", description: "Smoothing period of leg 2", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 10},
+			{key: "ma_3_period", title: "MA-3 Period", description: "Smoothing period of leg 3", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 10},
+			{key: "ma_4_period", title: "MA-4 Period", description: "Smoothing period of leg 4", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 15},
+			{key: "signal_period", title: "Signal Period", description: "Smoothing period of the signal line", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 9},
 			{key: "roc_ma", title: "ROC MA", description: "Type of Moving Average smoothing the four legs", kind: paramMAType, defaultValue: 0},
 			{key: "signal_ma", title: "Signal MA", description: "Type of Moving Average for signal line", kind: paramMAType, defaultValue: 0},
 			{key: "source", title: "Source", description: "Candle field the series is read from", kind: paramSource, defaultValue: sourceClose},
@@ -2246,12 +4280,26 @@ var functions = []spec{
 			{name: "kst", style: indicator.OutputLine},
 			{name: "kstsignal", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int {
-			return ta.KstextLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), int(p[9]), int(p[10]))
+		lookback: func(p []float64) (int, error) {
+			return core.KSTEXTLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), ta.MAType(p[9]), ta.MAType(p[10]))
 		},
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Kstext(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), int(p[9]), int(p[10]), nil, nil)
-			return [][]float64{o0, o1}
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KSTEXT(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), ta.MAType(p[9]), ta.MAType(p[10]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KSTEXTOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), int(p[6]), int(p[7]), int(p[8]), ta.MAType(p[9]), ta.MAType(p[10]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2267,10 +4315,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "kurtosis", style: indicator.OutputLine, sparse: true},
 		},
-		lookback: func(p []float64) int { return ta.KurtosisLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Kurtosis(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.KURTOSISLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KURTOSIS(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KURTOSISOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2288,10 +4350,24 @@ var functions = []spec{
 			{name: "kvo", style: indicator.OutputLine},
 			{name: "kvosignal", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.KvoLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Kvo(in[0], in[1], in[2], in[3], int(p[0]), int(p[1]), int(p[2]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.KVOLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.KVO(0, len(in[0])-1, in[0], in[1], in[2], in[3], int(p[0]), int(p[1]), int(p[2]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.KVOOpenAndFill(in[0], in[1], in[2], in[3], int(p[0]), int(p[1]), int(p[2]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2308,10 +4384,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "linearreg", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.LinearregLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Linearreg(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.LINEARREGLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.LINEARREG(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.LINEARREGOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2327,10 +4417,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "linearreg_angle", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.LinearregAngleLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.LinearregAngle(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.LINEARREG_ANGLELookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.LINEARREG_ANGLE(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.LINEARREG_ANGLEOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2347,10 +4451,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "linearreg_intercept", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.LinearregInterceptLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.LinearregIntercept(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.LINEARREG_INTERCEPTLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.LINEARREG_INTERCEPT(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.LINEARREG_INTERCEPTOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2366,10 +4484,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "linearreg_slope", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.LinearregSlopeLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.LinearregSlope(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.LINEARREG_SLOPELookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.LINEARREG_SLOPE(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.LINEARREG_SLOPEOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2380,17 +4512,31 @@ var functions = []spec{
 		overlap:       true,
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 30},
+			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 30},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 0},
 			{key: "source", title: "Source", description: "Candle field the series is read from", kind: paramSource, defaultValue: sourceClose},
 		},
 		outputs: []output{
 			{name: "ma", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MaLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ma(in[0], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MALookback(int(p[0]), ta.MAType(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MA(0, len(in[0])-1, in[0], int(p[0]), ta.MAType(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MAOpenAndFill(in[0], int(p[0]), ta.MAType(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2410,10 +4556,24 @@ var functions = []spec{
 			{name: "macdsignal", style: indicator.OutputDashedLine},
 			{name: "macdhist", style: indicator.OutputHistogram},
 		},
-		lookback: func(p []float64) int { return ta.MacdLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Macd(in[0], int(p[0]), int(p[1]), int(p[2]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) { return core.MACDLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MACD(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MACDOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2423,11 +4583,11 @@ var functions = []spec{
 		group:         "Momentum Indicators",
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 12},
+			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 12},
 			{key: "fast_ma", title: "Fast MA", description: "Type of Moving Average for fast MA", kind: paramMAType, defaultValue: 0},
-			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 26},
+			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 26},
 			{key: "slow_ma", title: "Slow MA", description: "Type of Moving Average for slow MA", kind: paramMAType, defaultValue: 0},
-			{key: "signal_period", title: "Signal Period", description: "Smoothing for the signal line (period length)", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 9},
+			{key: "signal_period", title: "Signal Period", description: "Smoothing for the signal line (period length)", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 9},
 			{key: "signal_ma", title: "Signal MA", description: "Type of Moving Average for signal line", kind: paramMAType, defaultValue: 0},
 			{key: "source", title: "Source", description: "Candle field the series is read from", kind: paramSource, defaultValue: sourceClose},
 		},
@@ -2436,12 +4596,26 @@ var functions = []spec{
 			{name: "macdsignal", style: indicator.OutputDashedLine},
 			{name: "macdhist", style: indicator.OutputHistogram},
 		},
-		lookback: func(p []float64) int {
-			return ta.MacdextLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]))
+		lookback: func(p []float64) (int, error) {
+			return core.MACDEXTLookback(int(p[0]), ta.MAType(p[1]), int(p[2]), ta.MAType(p[3]), int(p[4]), ta.MAType(p[5]))
 		},
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Macdext(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MACDEXT(0, len(in[0])-1, in[0], int(p[0]), ta.MAType(p[1]), int(p[2]), ta.MAType(p[3]), int(p[4]), ta.MAType(p[5]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MACDEXTOpenAndFill(in[0], int(p[0]), ta.MAType(p[1]), int(p[2]), ta.MAType(p[3]), int(p[4]), ta.MAType(p[5]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2459,10 +4633,24 @@ var functions = []spec{
 			{name: "macdsignal", style: indicator.OutputDashedLine},
 			{name: "macdhist", style: indicator.OutputHistogram},
 		},
-		lookback: func(p []float64) int { return ta.MacdfixLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1, o2 := ta.Macdfix(in[0], int(p[0]), nil, nil, nil)
-			return [][]float64{o0, o1, o2}
+		lookback: func(p []float64) (int, error) { return core.MACDFIXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MACDFIX(0, len(in[0])-1, in[0], int(p[0]), out[0], out[1], out[2])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MACDFIXOpenAndFill(in[0], int(p[0]), out[0], out[1], out[2])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Peek(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, o2, err := stream.Update(in[0])
+					out[0], out[1], out[2] = o0, o1, o2
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2482,10 +4670,24 @@ var functions = []spec{
 			{name: "mama", style: indicator.OutputLine},
 			{name: "fama", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.MamaLookback(p[0], p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Mama(in[0], p[0], p[1], nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.MAMALookback(p[0], p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MAMA(0, len(in[0])-1, in[0], p[0], p[1], out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MAMAOpenAndFill(in[0], p[0], p[1], out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2497,10 +4699,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "marketfi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MarketfiLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Marketfi(in[0], in[1], in[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MARKETFILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MARKETFI(0, len(in[0])-1, in[0], in[1], in[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MARKETFIOpenAndFill(in[0], in[1], in[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2516,10 +4732,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "massi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MassiLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Massi(in[0], in[1], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MASSILookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MASSI(0, len(in[0])-1, in[0], in[1], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MASSIOpenAndFill(in[0], in[1], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2536,10 +4766,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "max", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MaxLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Max(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MAXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MAX(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MAXOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2557,10 +4801,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "mcgd", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.McgdLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Mcgd(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MCGDLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MCGD(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MCGDOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2577,10 +4835,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "median", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MedianLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Median(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MEDIANLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MEDIAN(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MEDIANOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2593,10 +4865,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "medprice", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MedpriceLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Medprice(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MEDPRICELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MEDPRICE(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MEDPRICEOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2611,10 +4897,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "mfi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MfiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Mfi(in[0], in[1], in[2], in[3], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MFILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MFI(0, len(in[0])-1, in[0], in[1], in[2], in[3], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MFIOpenAndFill(in[0], in[1], in[2], in[3], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2631,10 +4931,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "midpoint", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MidpointLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Midpoint(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MIDPOINTLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MIDPOINT(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MIDPOINTOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2650,10 +4964,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "midprice", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MidpriceLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Midprice(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MIDPRICELookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MIDPRICE(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MIDPRICEOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2670,10 +4998,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "min", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MinLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Min(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MINLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MIN(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MINOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2691,10 +5033,24 @@ var functions = []spec{
 			{name: "min", style: indicator.OutputLine},
 			{name: "max", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MinmaxLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Minmax(in[0], int(p[0]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.MINMAXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MINMAX(0, len(in[0])-1, in[0], int(p[0]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MINMAXOpenAndFill(in[0], int(p[0]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2710,10 +5066,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "minus_di", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MinusDiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.MinusDi(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MINUS_DILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MINUS_DI(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MINUS_DIOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2729,10 +5099,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "minus_dm", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MinusDmLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.MinusDm(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MINUS_DMLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MINUS_DM(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MINUS_DMOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2748,10 +5132,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "mom", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MomLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Mom(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MOMLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MOM(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MOMOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2767,10 +5165,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "mult", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.MultLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Mult(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.MULTLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.MULT(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.MULTOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2786,10 +5198,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "natr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.NatrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Natr(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.NATRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.NATR(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.NATROpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2801,10 +5227,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "nvi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.NviLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Nvi(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.NVILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.NVI(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.NVIOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2819,10 +5259,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "obv", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ObvLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Obv(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.OBVLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.OBV(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.OBVOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2832,7 +5286,7 @@ var functions = []spec{
 		group:         "Volatility Indicators",
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 20},
+			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 20},
 			{key: "deviations_up", title: "Deviations up", description: "Deviation multiplier for upper band", kind: paramReal, minimum: -3e+37, maximum: 3e+37, defaultValue: 2},
 			{key: "deviations_down", title: "Deviations down", description: "Deviation multiplier for lower band", kind: paramReal, minimum: -3e+37, maximum: 3e+37, defaultValue: 2},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 0},
@@ -2841,10 +5295,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "percentb", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PercentbLookback(int(p[0]), p[1], p[2], int(p[3])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Percentb(in[0], int(p[0]), p[1], p[2], int(p[3]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PERCENTBLookback(int(p[0]), p[1], p[2], ta.MAType(p[3])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PERCENTB(0, len(in[0])-1, in[0], int(p[0]), p[1], p[2], ta.MAType(p[3]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PERCENTBOpenAndFill(in[0], int(p[0]), p[1], p[2], ta.MAType(p[3]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2862,10 +5330,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "percentile", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PercentileLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Percentile(in[0], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PERCENTILELookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PERCENTILE(0, len(in[0])-1, in[0], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PERCENTILEOpenAndFill(in[0], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2881,10 +5363,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "percentrank", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PercentrankLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Percentrank(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PERCENTRANKLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PERCENTRANK(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PERCENTRANKOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2900,10 +5396,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "plus_di", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PlusDiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.PlusDi(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PLUS_DILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PLUS_DI(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PLUS_DIOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2919,10 +5429,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "plus_dm", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PlusDmLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.PlusDm(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PLUS_DMLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PLUS_DM(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PLUS_DMOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2932,18 +5456,32 @@ var functions = []spec{
 		group:         "Momentum Indicators",
 		inputs:        []string{"source"},
 		params: []param{
-			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 12},
-			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 26},
+			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 12},
+			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 26},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 1},
 			{key: "source", title: "Source", description: "Candle field the series is read from", kind: paramSource, defaultValue: sourceClose},
 		},
 		outputs: []output{
 			{name: "ppo", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PpoLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ppo(in[0], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PPOLookback(int(p[0]), int(p[1]), ta.MAType(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PPO(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PPOOpenAndFill(in[0], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2959,10 +5497,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "pso", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PsoLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Pso(in[0], in[1], in[2], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PSOLookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PSO(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PSOOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2974,10 +5526,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "pvi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PviLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Pvi(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PVILookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PVI(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PVIOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -2987,17 +5553,31 @@ var functions = []spec{
 		group:         "Volume Indicators",
 		inputs:        []string{"volume"},
 		params: []param{
-			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 12},
-			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 26},
+			{key: "fast_period", title: "Fast Period", description: "Period of the fast MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 12},
+			{key: "slow_period", title: "Slow Period", description: "Period of the slow MA", kind: paramInteger, minimum: 2, maximum: 10000, defaultValue: 26},
 			{key: "ma_type", title: "MA Type", description: "Type of Moving Average", kind: paramMAType, defaultValue: 1},
 		},
 		outputs: []output{
 			{name: "pvo", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PvoLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Pvo(in[0], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PVOLookback(int(p[0]), int(p[1]), ta.MAType(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PVO(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PVOOpenAndFill(in[0], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3009,10 +5589,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "pvt", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.PvtLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Pvt(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.PVTLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.PVT(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.PVTOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3027,10 +5621,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "qstick", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.QstickLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Qstick(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.QSTICKLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.QSTICK(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.QSTICKOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3048,10 +5656,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rma", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RmaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rma(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.RMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.RMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.RMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3067,10 +5689,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "roc", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RocLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Roc(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ROCLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ROC(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ROCOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3086,10 +5722,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rocp", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RocpLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rocp(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ROCPLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ROCP(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ROCPOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3105,10 +5755,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rocr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RocrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rocr(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ROCRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ROCR(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ROCROpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3124,10 +5788,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rocr100", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Rocr100Lookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rocr100(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ROCR100Lookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ROCR100(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ROCR100OpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3143,10 +5821,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rogerssatchell", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RogerssatchellLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rogerssatchell(in[0], in[1], in[2], in[3], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ROGERSSATCHELLLookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ROGERSSATCHELL(0, len(in[0])-1, in[0], in[1], in[2], in[3], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ROGERSSATCHELLOpenAndFill(in[0], in[1], in[2], in[3], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3163,10 +5855,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rsi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RsiLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rsi(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.RSILookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.RSI(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.RSIOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3184,10 +5890,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rvi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RviLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rvi(in[0], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.RVILookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.RVI(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.RVIOpenAndFill(in[0], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3203,10 +5923,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rvir", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.RvirLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rvir(in[0], in[1], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.RVIRLookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.RVIR(0, len(in[0])-1, in[0], in[1], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.RVIROpenAndFill(in[0], in[1], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3221,10 +5955,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "rvol", style: indicator.OutputLine, sparse: true},
 		},
-		lookback: func(p []float64) int { return ta.RvolLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Rvol(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.RVOLLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.RVOL(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.RVOLOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3241,10 +5989,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "sar", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SarLookback(p[0], p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Sar(in[0], in[1], p[0], p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SARLookback(p[0], p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SAR(0, len(in[0])-1, in[0], in[1], p[0], p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SAROpenAndFill(in[0], in[1], p[0], p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3267,10 +6029,26 @@ var functions = []spec{
 		outputs: []output{
 			{name: "sarext", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SarextLookback(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Sarext(in[0], in[1], p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) {
+			return core.SAREXTLookback(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7])
+		},
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SAREXT(0, len(in[0])-1, in[0], in[1], p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SAREXTOpenAndFill(in[0], in[1], p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3285,10 +6063,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "si", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SiLookback(p[0]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Si(in[0], in[1], in[2], in[3], p[0], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SILookback(p[0]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SI(0, len(in[0])-1, in[0], in[1], in[2], in[3], p[0], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SIOpenAndFill(in[0], in[1], in[2], in[3], p[0], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3305,10 +6097,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "sma", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SmaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Sma(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3327,10 +6133,24 @@ var functions = []spec{
 			{name: "smi", style: indicator.OutputLine},
 			{name: "smisignal", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.SmiLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Smi(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), int(p[3]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.SMILookback(int(p[0]), int(p[1]), int(p[2]), int(p[3])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SMI(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), int(p[3]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SMIOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), int(p[3]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3351,10 +6171,31 @@ var functions = []spec{
 			{name: "momentum", style: indicator.OutputHistogram},
 			{name: "squeeze", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SqzmomLookback(int(p[0]), p[1], int(p[2]), p[3], p[4], p[5]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Sqzmom(in[0], in[1], in[2], int(p[0]), p[1], int(p[2]), p[3], p[4], p[5], nil, nil)
-			return [][]float64{o0, integers(o1)}
+		lookback: func(p []float64) (int, error) {
+			return core.SQZMOMLookback(int(p[0]), p[1], int(p[2]), p[3], p[4], p[5])
+		},
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o1 := make([]int32, len(out[1]))
+			written, err := core.SQZMOM(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), p[1], int(p[2]), p[3], p[4], p[5], out[0], o1)
+			floats(out[1], o1)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o1 := make([]int32, len(out[1]))
+			stream, written, err := core.SQZMOMOpenAndFill(in[0], in[1], in[2], int(p[0]), p[1], int(p[2]), p[3], p[4], p[5], out[0], o1)
+			floats(out[1], o1)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, float64(o1)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, float64(o1)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3373,10 +6214,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "stc", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.StcLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Stc(in[0], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.STCLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.STC(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.STCOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3393,10 +6248,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "stddev", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.StddevLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Stddev(in[0], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.STDDEVLookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.STDDEV(0, len(in[0])-1, in[0], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.STDDEVOpenAndFill(in[0], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3407,19 +6276,35 @@ var functions = []spec{
 		inputs:        []string{"high", "low", "close"},
 		params: []param{
 			{key: "fast_k_period", title: "Fast-K Period", description: "Time period for building the Fast-K line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 5},
-			{key: "slow_k_period", title: "Slow-K Period", description: "Smoothing for making the Slow-K line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 3},
+			{key: "slow_k_period", title: "Slow-K Period", description: "Smoothing for making the Slow-K line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 3},
 			{key: "slow_k_ma", title: "Slow-K MA", description: "Type of Moving Average for Slow-K", kind: paramMAType, defaultValue: 0},
-			{key: "slow_d_period", title: "Slow-D Period", description: "Smoothing for making the Slow-D line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 3},
+			{key: "slow_d_period", title: "Slow-D Period", description: "Smoothing for making the Slow-D line", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 3},
 			{key: "slow_d_ma", title: "Slow-D MA", description: "Type of Moving Average for Slow-D", kind: paramMAType, defaultValue: 0},
 		},
 		outputs: []output{
-			{name: "slowk", style: indicator.OutputDashedLine},
+			{name: "slowk", style: indicator.OutputLine},
 			{name: "slowd", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.StochLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Stoch(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), int(p[3]), int(p[4]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) {
+			return core.STOCHLookback(int(p[0]), int(p[1]), ta.MAType(p[2]), int(p[3]), ta.MAType(p[4]))
+		},
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.STOCH(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), ta.MAType(p[2]), int(p[3]), ta.MAType(p[4]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.STOCHOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), ta.MAType(p[2]), int(p[3]), ta.MAType(p[4]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3430,17 +6315,31 @@ var functions = []spec{
 		inputs:        []string{"high", "low", "close"},
 		params: []param{
 			{key: "fast_k_period", title: "Fast-K Period", description: "Time period for building the Fast-K line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 5},
-			{key: "fast_d_period", title: "Fast-D Period", description: "Smoothing for making the Fast-D line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 3},
+			{key: "fast_d_period", title: "Fast-D Period", description: "Smoothing for making the Fast-D line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 3},
 			{key: "fast_d_ma", title: "Fast-D MA", description: "Type of Moving Average for Fast-D", kind: paramMAType, defaultValue: 0},
 		},
 		outputs: []output{
 			{name: "fastk", style: indicator.OutputLine},
-			{name: "fastd", style: indicator.OutputLine},
+			{name: "fastd", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.StochfLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Stochf(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.STOCHFLookback(int(p[0]), int(p[1]), ta.MAType(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.STOCHF(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.STOCHFOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), ta.MAType(p[2]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3452,18 +6351,34 @@ var functions = []spec{
 		params: []param{
 			{key: "period", title: "Time Period", description: "Time period", kind: paramInteger, minimum: 2, maximum: 100000, defaultValue: 14},
 			{key: "fast_k_period", title: "Fast-K Period", description: "Time period for building the Fast-K line", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 5},
-			{key: "fast_d_period", title: "Fast-D Period", description: "Smoothing for making the Fast-D line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 100000, defaultValue: 3},
+			{key: "fast_d_period", title: "Fast-D Period", description: "Smoothing for making the Fast-D line. Usually set to 3", kind: paramInteger, minimum: 1, maximum: 10000, defaultValue: 3},
 			{key: "fast_d_ma", title: "Fast-D MA", description: "Type of Moving Average for Fast-D", kind: paramMAType, defaultValue: 0},
 			{key: "source", title: "Source", description: "Candle field the series is read from", kind: paramSource, defaultValue: sourceClose},
 		},
 		outputs: []output{
 			{name: "fastk", style: indicator.OutputLine},
-			{name: "fastd", style: indicator.OutputLine},
+			{name: "fastd", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.StochrsiLookback(int(p[0]), int(p[1]), int(p[2]), int(p[3])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Stochrsi(in[0], int(p[0]), int(p[1]), int(p[2]), int(p[3]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) {
+			return core.STOCHRSILookback(int(p[0]), int(p[1]), int(p[2]), ta.MAType(p[3]))
+		},
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.STOCHRSI(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), int(p[2]), ta.MAType(p[3]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.STOCHRSIOpenAndFill(in[0], int(p[0]), int(p[1]), int(p[2]), ta.MAType(p[3]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3479,10 +6394,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "sub", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SubLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Sub(in[0], in[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SUBLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SUB(0, len(in[0])-1, in[0], in[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SUBOpenAndFill(in[0], in[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3498,10 +6427,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "sum", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SumLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Sum(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SUMLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SUM(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SUMOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3519,10 +6462,29 @@ var functions = []spec{
 			{name: "supertrend", style: indicator.OutputLine},
 			{name: "trend", style: indicator.OutputValue},
 		},
-		lookback: func(p []float64) int { return ta.SupertrendLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Supertrend(in[0], in[1], in[2], int(p[0]), p[1], nil, nil)
-			return [][]float64{o0, integers(o1)}
+		lookback: func(p []float64) (int, error) { return core.SUPERTRENDLookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			o1 := make([]int32, len(out[1]))
+			written, err := core.SUPERTREND(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), p[1], out[0], o1)
+			floats(out[1], o1)
+			return written, err
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			o1 := make([]int32, len(out[1]))
+			stream, written, err := core.SUPERTRENDOpenAndFill(in[0], in[1], in[2], int(p[0]), p[1], out[0], o1)
+			floats(out[1], o1)
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, float64(o1)
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, float64(o1)
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3539,10 +6501,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "swak_2php", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.Swak2phpLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Swak2php(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SWAK_2PHPLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SWAK_2PHP(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SWAK_2PHPOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3560,10 +6536,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "swak_bp", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SwakBpLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.SwakBp(in[0], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SWAK_BPLookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SWAK_BP(0, len(in[0])-1, in[0], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SWAK_BPOpenAndFill(in[0], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3581,10 +6571,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "swak_butter", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SwakButterLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.SwakButter(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SWAK_BUTTERLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SWAK_BUTTER(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SWAK_BUTTEROpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3602,10 +6606,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "swak_gauss", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SwakGaussLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.SwakGauss(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SWAK_GAUSSLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SWAK_GAUSS(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SWAK_GAUSSOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3622,10 +6640,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "swak_hp", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.SwakHpLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.SwakHp(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.SWAK_HPLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.SWAK_HP(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.SWAK_HPOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3644,10 +6676,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "t3", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.T3Lookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.T3(in[0], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.T3Lookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.T3(0, len(in[0])-1, in[0], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.T3OpenAndFill(in[0], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3664,10 +6710,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "tema", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TemaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Tema(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TEMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TEMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TEMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3679,10 +6739,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "trange", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TrangeLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Trange(in[0], in[1], in[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TRANGELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TRANGE(0, len(in[0])-1, in[0], in[1], in[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TRANGEOpenAndFill(in[0], in[1], in[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3699,10 +6773,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "trima", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TrimaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Trima(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TRIMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TRIMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TRIMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3718,10 +6806,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "trix", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TrixLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Trix(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TRIXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TRIX(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TRIXOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3738,10 +6840,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "tsf", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TsfLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Tsf(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TSFLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TSF(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TSFOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3758,10 +6874,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "tsi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TsiLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Tsi(in[0], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TSILookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TSI(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TSIOpenAndFill(in[0], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3774,10 +6904,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "typprice", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.TyppriceLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Typprice(in[0], in[1], in[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.TYPPRICELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.TYPPRICE(0, len(in[0])-1, in[0], in[1], in[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.TYPPRICEOpenAndFill(in[0], in[1], in[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3794,10 +6938,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "ultosc", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.UltoscLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Ultosc(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ULTOSCLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ULTOSC(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ULTOSCOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3814,10 +6972,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "var", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.VarLookback(int(p[0]), p[1]) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Var(in[0], int(p[0]), p[1], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.VARLookback(int(p[0]), p[1]) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.VAR(0, len(in[0])-1, in[0], int(p[0]), p[1], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.VAROpenAndFill(in[0], int(p[0]), p[1], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3833,10 +7005,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "vhf", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.VhfLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Vhf(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.VHFLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.VHF(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.VHFOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3855,10 +7041,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "vidya", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.VidyaLookback(int(p[0]), int(p[1])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Vidya(in[0], int(p[0]), int(p[1]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.VIDYALookback(int(p[0]), int(p[1])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.VIDYA(0, len(in[0])-1, in[0], int(p[0]), int(p[1]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.VIDYAOpenAndFill(in[0], int(p[0]), int(p[1]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3874,10 +7074,24 @@ var functions = []spec{
 			{name: "plusvi", style: indicator.OutputLine},
 			{name: "minusvi", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.VortexLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Vortex(in[0], in[1], in[2], int(p[0]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.VORTEXLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.VORTEX(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.VORTEXOpenAndFill(in[0], in[1], in[2], int(p[0]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3890,10 +7104,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "vwap", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.VwapLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Vwap(in[0], in[1], in[2], in[3], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.VWAPLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.VWAP(0, len(in[0])-1, in[0], in[1], in[2], in[3], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.VWAPOpenAndFill(in[0], in[1], in[2], in[3], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2], in[3])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3910,10 +7138,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "vwma", style: indicator.OutputLine, sparse: true},
 		},
-		lookback: func(p []float64) int { return ta.VwmaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Vwma(in[0], in[1], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.VWMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.VWMA(0, len(in[0])-1, in[0], in[1], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.VWMAOpenAndFill(in[0], in[1], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3925,10 +7167,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "wad", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.WadLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Wad(in[0], in[1], in[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.WADLookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.WAD(0, len(in[0])-1, in[0], in[1], in[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.WADOpenAndFill(in[0], in[1], in[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3946,10 +7202,24 @@ var functions = []spec{
 			{name: "wt1", style: indicator.OutputLine},
 			{name: "wt2", style: indicator.OutputDashedLine},
 		},
-		lookback: func(p []float64) int { return ta.WavetrendLookback(int(p[0]), int(p[1]), int(p[2])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0, o1 := ta.Wavetrend(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), nil, nil)
-			return [][]float64{o0, o1}
+		lookback: func(p []float64) (int, error) { return core.WAVETRENDLookback(int(p[0]), int(p[1]), int(p[2])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.WAVETREND(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), out[0], out[1])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.WAVETRENDOpenAndFill(in[0], in[1], in[2], int(p[0]), int(p[1]), int(p[2]), out[0], out[1])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, o1, err := stream.Peek(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, o1, err := stream.Update(in[0], in[1], in[2])
+					out[0], out[1] = o0, o1
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3962,10 +7232,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "wclprice", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.WclpriceLookback() },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Wclprice(in[0], in[1], in[2], nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.WCLPRICELookback() },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.WCLPRICE(0, len(in[0])-1, in[0], in[1], in[2], out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.WCLPRICEOpenAndFill(in[0], in[1], in[2], out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -3980,10 +7264,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "willr", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.WillrLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Willr(in[0], in[1], in[2], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.WILLRLookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.WILLR(0, len(in[0])-1, in[0], in[1], in[2], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.WILLROpenAndFill(in[0], in[1], in[2], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0], in[1], in[2])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -4000,10 +7298,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "wma", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.WmaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Wma(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.WMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.WMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.WMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 	{
@@ -4020,10 +7332,24 @@ var functions = []spec{
 		outputs: []output{
 			{name: "zlema", style: indicator.OutputLine},
 		},
-		lookback: func(p []float64) int { return ta.ZlemaLookback(int(p[0])) },
-		call: func(in [][]float64, p []float64) [][]float64 {
-			o0 := ta.Zlema(in[0], int(p[0]), nil)
-			return [][]float64{o0}
+		lookback: func(p []float64) (int, error) { return core.ZLEMALookback(int(p[0])) },
+		call: func(in [][]float64, p []float64, out [][]float64) (ta.OutRange, error) {
+			return core.ZLEMA(0, len(in[0])-1, in[0], int(p[0]), out[0])
+		},
+		open: func(in [][]float64, p []float64, out [][]float64) (steps, ta.OutRange, error) {
+			stream, written, err := core.ZLEMAOpenAndFill(in[0], int(p[0]), out[0])
+			return steps{
+				peek: func(in, out []float64) error {
+					o0, err := stream.Peek(in[0])
+					out[0] = o0
+					return err
+				},
+				update: func(in, out []float64) error {
+					o0, err := stream.Update(in[0])
+					out[0] = o0
+					return err
+				},
+			}, written, err
 		},
 	},
 }

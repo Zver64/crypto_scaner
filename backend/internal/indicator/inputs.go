@@ -154,3 +154,21 @@ func ReadInputs(inputs Inputs, names []string) ([][]float64, error) {
 	}
 	return result, nil
 }
+
+// ReadValues returns the named inputs of one candle in names order, checking
+// that each is present and finite. Modules wrap its error in
+// ErrInvalidRequest.
+func ReadValues(inputs Values, names []string) ([]float64, error) {
+	result := make([]float64, len(names))
+	for index, name := range names {
+		value, exists := inputs[name]
+		if !exists {
+			return nil, fmt.Errorf("%s input is required", name)
+		}
+		if !numeric.Finite(value) {
+			return nil, fmt.Errorf("%s value is not finite", name)
+		}
+		result[index] = value
+	}
+	return result, nil
+}

@@ -11,7 +11,6 @@ tool (
 
 require (
 	cel.dev/cel-go v0.33.5
-	github.com/TA-Lib/ta-lib-cgo v0.3.0
 	github.com/binance/binance-connector-go v0.8.0
 	github.com/binance/binance-connector-go/clients/derivativestradingcoinfutures v1.23.0
 	github.com/binance/binance-connector-go/clients/derivativestradingusdsfutures v1.24.3
@@ -35,6 +34,7 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/term v0.49.0
 	golang.org/x/time v0.16.0
+	ta-lib.github.io/go v0.8.4
 )
 
 require (

@@ -3,6 +3,7 @@ package strategy
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -261,9 +262,9 @@ func (recording *chartRecording) pages(ctx context.Context, charts ChartDrawing,
 			if item.interval != interval {
 				continue
 			}
-			calculation := indicator.Calculation{Type: item.Selection.Type, Parameters: item.Selection.Parameters, Series: make([]indicator.NamedSeries, len(item.Outputs))}
-			for j, output := range item.Outputs {
-				calculation.Series[j] = indicator.NamedSeries{Name: output, Points: make([]indicator.Point, 0)}
+			series := make(map[string][]float64, len(item.Outputs))
+			for _, output := range item.Outputs {
+				series[output] = slices.Repeat([]float64{math.NaN()}, len(page.Candles))
 			}
 			target := item.target()
 			subscription := closedindicator.Subscription{InstrumentID: instrumentID, Target: target, Points: 1}
@@ -279,8 +280,7 @@ func (recording *chartRecording) pages(ctx context.Context, charts ChartDrawing,
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				candle := history[i]
-				outputs, found := cached[candle.OpenTime.UTC()]
+				outputs, found := cached[history[i].OpenTime.UTC()]
 				if !found {
 					value, warm, err := replay.calculate(subscription, depth, i+1)
 					if err != nil {
@@ -292,17 +292,14 @@ func (recording *chartRecording) pages(ctx context.Context, charts ChartDrawing,
 					outputs = value.Outputs
 				}
 				for _, output := range outputs {
-					shown, ok := output.Shown()
-					j := slices.Index(item.Outputs, output.Name)
-					if !ok || j < 0 {
-						continue
+					if values, charted := series[output.Name]; charted {
+						values[i-first] = output.Value
 					}
-					calculation.Series[j].Points = append(calculation.Series[j].Points, indicator.Point{Time: candle.OpenTime.UTC(), Value: shown})
 				}
 			}
-			indicators = append(indicators, chart.Calculated{ID: target.Key(), Calculation: calculation})
+			indicators = append(indicators, chart.Calculated{ID: target.Key(), Selection: item.Selection, Series: series})
 		}
-		drawing, err := charts.Draw(page.Candles, indicators)
+		drawing, err := charts.Draw(page.Candles, indicators, 0)
 		if err != nil {
 			return nil, fmt.Errorf("draw backtest chart: %w", err)
 		}

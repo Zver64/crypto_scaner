@@ -48,6 +48,11 @@ func (f *fakeImplementation) Calculate(parameters indicator.Parameters, inputs i
 	return f.result, f.calculateErr
 }
 
+func (f *fakeImplementation) Open(parameters indicator.Parameters, inputs indicator.Inputs) (indicator.Result, indicator.Stream, error) {
+	result, err := f.Calculate(parameters, inputs)
+	return result, nil, err
+}
+
 func validResult() indicator.Result {
 	return indicator.Result{Outputs: indicator.Outputs{
 		"value": {Offset: 2, Values: []float64{10, 11}},

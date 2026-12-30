@@ -3,9 +3,9 @@
 //
 // Implementations consume and produce named numeric series and know nothing
 // about candles, timestamps, persistence, HTTP, or a particular indicator
-// library. Registry.CalculateCandles is the candle-aware layer on top of that
-// contract: it converts market.Candle history into input series and aligns the
-// results with candle open times. Concrete implementations live in adapter
+// library. Registry.CalculateRange and Registry.OpenRange are the candle-aware
+// layer on top of that contract: they convert market.Candle history into input
+// series and align the results with its candles. Concrete implementations live in adapter
 // packages and are selected by a Registry.
 package indicator
 
@@ -52,6 +52,22 @@ type Outputs map[string]Series
 // Result is the unified result returned by every indicator implementation.
 type Result struct {
 	Outputs Outputs
+}
+
+// Values are numbers of one candle by name: the inputs of a calculation, keyed
+// like Inputs, or its outputs, keyed like Outputs, where an output without a
+// value there, such as before the warm-up ends, is Empty.
+type Values map[string]float64
+
+// Stream continues a calculated history candle by candle. It belongs to one
+// goroutine. A failed Update leaves it unusable.
+type Stream interface {
+	// Peek calculates the outputs of the candle that follows the history from
+	// the inputs of that candle. It leaves the history as it was, so it is
+	// called again whenever the forming candle changes.
+	Peek(inputs Values) (Values, error)
+	// Update is Peek that also adds the candle to the history.
+	Update(inputs Values) (Values, error)
 }
 
 // ParameterKind is the value domain of one parameter.
@@ -161,4 +177,8 @@ type Implementation interface {
 	// Registry adds.
 	Lookback(parameters Parameters) (int, error)
 	Calculate(parameters Parameters, inputs Inputs) (Result, error)
+	// Open is Calculate that also returns the stream continuing the inputs,
+	// whose outputs equal those of Calculate over the inputs and the candles
+	// after them.
+	Open(parameters Parameters, inputs Inputs) (Result, Stream, error)
 }

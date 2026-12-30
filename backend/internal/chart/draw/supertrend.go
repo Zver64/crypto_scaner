@@ -12,6 +12,9 @@ type Supertrend struct{}
 
 func (Supertrend) Outputs() []string { return []string{"supertrend", "trend"} }
 
+// Lookback is the candle before, whose trend tells where the line breaks.
+func (Supertrend) Lookback(chart.Canvas, int) int { return 1 }
+
 func (Supertrend) Draw(canvas chart.Canvas) []chart.Shape {
 	// trend is the color of the trend at a candle, empty where it is zero or
 	// unknown.

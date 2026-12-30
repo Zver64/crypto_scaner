@@ -59,12 +59,12 @@ func TestTrackerSettlesRecursiveIndicators(t *testing.T) {
 	registry := testRegistry(t)
 	long := testHistory(3 * market.SyncDepth)
 	target := indicator.NewTarget(market.IntervalHour, selection(t, registry, "ema", 200))
-	reference, err := registry.CalculateCandles(indicator.NewHistory(market.IntervalHour, long), 0, 0, target.Selection())
+	reference, err := registry.CalculateRange(indicator.NewHistory(market.IntervalHour, long), 0, len(long), target.Selection())
 	if err != nil {
 		t.Fatal(err)
 	}
-	points := reference.Series[0].Points
-	want := points[len(points)-1].Value
+	values := reference[0].Runs[0].Values
+	want := values[len(values)-1]
 
 	tracker := newTracker(t, registry, long[len(long)-market.SyncDepth:], target)
 	got := tracker.Latest(context.Background(), []int64{1})[1][0]

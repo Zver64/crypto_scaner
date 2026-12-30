@@ -3,10 +3,8 @@ package chart
 import (
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
-	"time"
 
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
@@ -19,6 +17,9 @@ type Drawer interface {
 	// type has them. A drawer of every type reads what each one declares and
 	// returns nil.
 	Outputs() []string
+	// Lookback returns how many candles before the candle from Draw reads to
+	// draw what the candles from it on calculate.
+	Lookback(canvas Canvas, from int) int
 	// Draw returns the shapes of the indicator on the canvas. The shapes and
 	// their ids depend only on the indicator and where it is drawn, never on
 	// its values, so every frame of a chart has the same shapes.
@@ -78,6 +79,20 @@ type SourceLine struct {
 	Place Place
 	// Values are its values at each of the candles, NaN where it has none.
 	Values []float64
+}
+
+// since returns the canvas without the candles before the index first.
+func (canvas Canvas) since(first int) Canvas {
+	canvas.Candles = canvas.Candles[first:]
+	series := make(map[string][]float64, len(canvas.Series))
+	for output, values := range canvas.Series {
+		series[output] = values[first:]
+	}
+	canvas.Series = series
+	if canvas.Source != nil {
+		canvas.Source = &SourceLine{Place: canvas.Source.Place, Values: canvas.Source.Values[first:]}
+	}
+	return canvas
 }
 
 // LineTitle titles the shape of output: the title of the indicator,
@@ -147,8 +162,11 @@ func (drawers *Drawers) Title(selection indicator.Selection) (string, error) {
 type Calculated struct {
 	// ID names the indicator within the chart: its shapes and the pane it
 	// has of its own are named after it.
-	ID string
-	indicator.Calculation
+	ID        string
+	Selection indicator.Selection
+	// Series holds the values of every output at each of the candles, NaN
+	// where it has none.
+	Series map[string][]float64
 	// Scale is the configured value axis of its pane.
 	Scale IndicatorScale
 }
@@ -167,25 +185,14 @@ type Pane struct {
 }
 
 // Draw draws indicators, in order, over candles, the candles of the chart
-// oldest first, on which the points of their series lie. The shapes take the
-// palette colors in turn across the indicators.
-func (drawers *Drawers) Draw(candles []market.Candle, indicators []Calculated) (Drawing, error) {
+// oldest first: every shape, with only what the candles from the index from on
+// calculate. The shapes take the palette colors in turn across the indicators.
+func (drawers *Drawers) Draw(candles []market.Candle, indicators []Calculated, from int) (Drawing, error) {
 	layouts := make([]layout, len(indicators))
 	for i, item := range indicators {
 		var err error
-		if layouts[i], err = layoutOf(drawers.registry, indicator.Selection{Type: item.Type, Parameters: item.Parameters}); err != nil {
-			return Drawing{}, fmt.Errorf("draw %q: %w", item.Type, err)
-		}
-	}
-	positions := make(map[time.Time]int, len(candles))
-	for i, candle := range candles {
-		positions[candle.OpenTime.UTC()] = i
-	}
-	series := make([]map[string][]float64, len(indicators))
-	for i, item := range indicators {
-		series[i] = make(map[string][]float64, len(item.Series))
-		for _, named := range item.Series {
-			series[i][named.Name] = aligned(positions, len(candles), named.Points)
+		if layouts[i], err = layoutOf(drawers.registry, item.Selection); err != nil {
+			return Drawing{}, fmt.Errorf("draw %q: %w", item.Selection.Type, err)
 		}
 	}
 	places := make([]Place, len(indicators))
@@ -207,18 +214,24 @@ func (drawers *Drawers) Draw(candles []market.Candle, indicators []Calculated) (
 	drawing := Drawing{Shapes: make([]Shape, 0), Panes: make([]Pane, 0)}
 	for i, item := range indicators {
 		canvas := Canvas{
-			Candles: candles, Series: series[i], Outputs: layouts[i].descriptor.Outputs, Parameters: layouts[i].selection.Parameters,
+			Candles: candles, Series: item.Series, Outputs: layouts[i].descriptor.Outputs, Parameters: layouts[i].selection.Parameters,
 			Place: places[i], Title: layouts[i].title, Colors: colors,
 		}
 		if source := sourceOf(layouts, layouts[i]); source >= 0 && drawnAsLine(layouts[source].descriptor, layouts[i].source.Output) {
-			canvas.Source = &SourceLine{Place: places[source], Values: series[source][layouts[i].source.Output]}
+			canvas.Source = &SourceLine{Place: places[source], Values: indicators[source].Series[layouts[i].source.Output]}
 		}
-		drawer, found := drawers.byType[item.Type]
+		drawer, found := drawers.byType[item.Selection.Type]
 		if !found {
 			drawer = drawers.fallback
 		}
+		if from > 0 {
+			canvas = canvas.since(max(0, from-drawer.Lookback(canvas, from)))
+		}
 		shapes := drawer.Draw(canvas)
 		for _, shape := range shapes {
+			if from > 0 {
+				shape = shape.since(candles[from].OpenTime)
+			}
 			shape.ID = item.ID + "/" + shape.ID
 			shape.Indicator = item.ID
 			drawing.Shapes = append(drawing.Shapes, shape)
@@ -260,21 +273,6 @@ func LineOutputStyle(style indicator.OutputStyle) bool {
 		return true
 	}
 	return false
-}
-
-// aligned returns the values of points at each of count candles, NaN where
-// there is none; positions holds the index of each candle by its open time.
-func aligned(positions map[time.Time]int, count int, points []indicator.Point) []float64 {
-	values := make([]float64, count)
-	for i := range values {
-		values[i] = math.NaN()
-	}
-	for _, point := range points {
-		if index, found := positions[point.Time.UTC()]; found {
-			values[index] = point.Value
-		}
-	}
-	return values
 }
 
 // mergeScales is the scale of a pane indicators share: it spans the bounds of

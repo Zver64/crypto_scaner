@@ -3,6 +3,7 @@ package chart_test
 import (
 	"context"
 	"log/slog"
+	"math"
 	"reflect"
 	"slices"
 	"testing"
@@ -48,23 +49,34 @@ func applicationDrawers(t *testing.T, registry *indicator.Registry) *chart.Drawe
 // drawn calculates each selection over candles under its id and draws them.
 func drawn(t *testing.T, registry *indicator.Registry, drawers *chart.Drawers, candles []market.Candle, ids []string, selections []indicator.Selection, scales ...chart.IndicatorScale) chart.Drawing {
 	t.Helper()
-	history := indicator.NewHistory(market.IntervalHour, candles)
-	items := make([]chart.Calculated, len(selections))
-	for i, selection := range selections {
-		calculation, err := registry.CalculateCandles(history, 0, 0, selection)
-		if err != nil {
-			t.Fatal(err)
-		}
-		items[i] = chart.Calculated{ID: ids[i], Calculation: calculation}
-		if i < len(scales) {
-			items[i].Scale = scales[i]
-		}
+	items := calculated(t, registry, candles, ids, selections)
+	for i := range scales {
+		items[i].Scale = scales[i]
 	}
-	drawing, err := drawers.Draw(candles, items)
+	drawing, err := drawers.Draw(candles, items, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return drawing
+}
+
+// calculated calculates each selection over candles under its id.
+func calculated(t *testing.T, registry *indicator.Registry, candles []market.Candle, ids []string, selections []indicator.Selection) []chart.Calculated {
+	t.Helper()
+	history := indicator.NewHistory(market.IntervalHour, candles)
+	items := make([]chart.Calculated, len(selections))
+	for i, selection := range selections {
+		outputs, err := registry.CalculateRange(history, 0, len(candles), selection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items[i] = chart.Calculated{ID: ids[i], Selection: selection, Series: map[string][]float64{}}
+		for _, output := range outputs {
+			run := output.Runs[0]
+			items[i].Series[output.Name] = append(slices.Repeat([]float64{math.NaN()}, run.Offset), run.Values...)
+		}
+	}
+	return items
 }
 
 func findShape(t *testing.T, drawing chart.Drawing, id string) chart.Shape {
@@ -169,6 +181,51 @@ func TestIndicatorsOfIndicatorsAreDrawnWithTheirSource(t *testing.T) {
 	}
 	if want := []string{"rsi:price", "macd"}; !slices.Equal(panes, want) {
 		t.Errorf("panes = %v, want %v", panes, want)
+	}
+}
+
+// Drawing from a candle on gives what a whole drawing shows of the candles from
+// it on, also where a shape reaches back to earlier candles: the markers and
+// segments of pivots and divergences, and the breaks of the SUPERTREND line.
+func TestDrawingFromACandleEqualsTheEndOfTheWholeDrawing(t *testing.T) {
+	registry := drawingRegistry(t)
+	drawers := applicationDrawers(t, registry)
+	candles := walk(600)
+	rsi := indicator.Source{Selection: indicator.Selection{Type: indicatortalib.RSIType}, Output: "rsi"}.Value()
+	items := calculated(t, registry, candles, []string{"supertrend", "pivot", "rsi", "pivot-rsi", "divergence"}, []indicator.Selection{
+		{Type: indicatortalib.SupertrendType, Parameters: indicator.Parameters{"multiplier": 1}}, {Type: pivot.Type}, {Type: indicatortalib.RSIType},
+		{Type: pivot.Type, Parameters: indicator.Parameters{"source": rsi}}, {Type: pivot.DivergenceType, Parameters: indicator.Parameters{"left": 3, "right": 3}},
+	})
+	segments := 0
+	for from := 1; from < len(candles); from++ {
+		// The chart ends with the candle from.
+		until := slices.Clone(items)
+		for i, item := range items {
+			until[i].Series = map[string][]float64{}
+			for output, values := range item.Series {
+				until[i].Series[output] = values[:from+1]
+			}
+		}
+		whole, err := drawers.Draw(candles[:from+1], until, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tail, err := drawers.Draw(candles[:from+1], until, from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := lastCandle(chart.Page{Candles: candles[:from+1], Shapes: whole.Shapes})
+		if !reflect.DeepEqual(tail.Shapes, want.Shapes) || !reflect.DeepEqual(tail.Panes, whole.Panes) {
+			t.Fatalf("drawing from candle %d = %+v, want %+v", from, tail, want.Shapes)
+		}
+		for _, shape := range tail.Shapes {
+			if shape.Segments != nil {
+				segments += len(shape.Segments.Items)
+			}
+		}
+	}
+	if segments == 0 {
+		t.Fatal("no divergence was drawn")
 	}
 }
 

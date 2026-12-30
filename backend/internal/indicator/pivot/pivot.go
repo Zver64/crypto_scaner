@@ -107,18 +107,79 @@ func (m pivots) Lookback(parameters indicator.Parameters) (int, error) {
 }
 
 func (m pivots) Calculate(parameters indicator.Parameters, inputs indicator.Inputs) (indicator.Result, error) {
+	result, _, err := m.Open(parameters, inputs)
+	return result, err
+}
+
+func (m pivots) Open(parameters indicator.Parameters, inputs indicator.Inputs) (indicator.Result, indicator.Stream, error) {
 	left, right, names, err := m.parse(parameters)
 	if err != nil {
-		return indicator.Result{}, err
+		return indicator.Result{}, nil, err
 	}
 	series, err := indicator.ReadInputs(inputs, names)
 	if err != nil {
-		return indicator.Result{}, fmt.Errorf("%w: %w", indicator.ErrInvalidRequest, err)
+		return indicator.Result{}, nil, fmt.Errorf("%w: %w", indicator.ErrInvalidRequest, err)
 	}
+	highs, lows := series[0], series[1]
 	return indicator.Result{Outputs: indicator.Outputs{
-		"high": confirmations(series[0], left, right, isHigh),
-		"low":  confirmations(series[1], left, right, isLow),
-	}}, nil
+		"high": confirmations(highs, left, right, isHigh),
+		"low":  confirmations(lows, left, right, isLow),
+	}}, &pivotStream{names: names, left: left, right: right, highs: ending(highs, left+right), lows: ending(lows, left+right)}, nil
+}
+
+// pivotStream continues pivots.
+type pivotStream struct {
+	names       []string
+	left, right int
+	// highs and lows are the values the next candle can confirm a pivot
+	// among: the last left and right ones, or fewer when there are not as
+	// many.
+	highs, lows []float64
+}
+
+func (stream *pivotStream) Peek(inputs indicator.Values) (indicator.Values, error) {
+	values, _, _, err := stream.next(inputs)
+	return values, err
+}
+
+func (stream *pivotStream) Update(inputs indicator.Values) (indicator.Values, error) {
+	values, highs, lows, err := stream.next(inputs)
+	if err != nil {
+		return nil, err
+	}
+	stream.highs, stream.lows = ending(highs, stream.left+stream.right), ending(lows, stream.left+stream.right)
+	return values, nil
+}
+
+// next returns the outputs of the next candle, and the highs and lows with
+// those of the candle.
+func (stream *pivotStream) next(inputs indicator.Values) (outputs indicator.Values, highs, lows []float64, err error) {
+	values, err := indicator.ReadValues(inputs, stream.names)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("%w: %w", indicator.ErrInvalidRequest, err)
+	}
+	highs, lows = followedBy(stream.highs, values[0]), followedBy(stream.lows, values[1])
+	return indicator.Values{
+		"high": confirmation(highs, stream.left, stream.right, isHigh),
+		"low":  confirmation(lows, stream.left, stream.right, isLow),
+	}, highs, lows, nil
+}
+
+// ending returns the last count of values, or all when there are fewer.
+func ending(values []float64, count int) []float64 { return values[max(0, len(values)-count):] }
+
+// followedBy returns values and next after them in a new list.
+func followedBy(values []float64, next float64) []float64 {
+	return append(slices.Clip(values), next)
+}
+
+// confirmation is the value of the pivot the last of values, at most left and
+// right others before it, confirms; it is empty when it confirms none.
+func confirmation(values []float64, left, right int, pivot func(values []float64, at, left, right int) bool) float64 {
+	if len(values) <= left+right || !pivot(values, left, left, right) {
+		return math.NaN()
+	}
+	return values[left]
 }
 
 // confirmations holds, from the first candle that can confirm a pivot, the

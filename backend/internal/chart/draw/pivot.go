@@ -9,6 +9,9 @@ type Pivot struct{}
 
 func (Pivot) Outputs() []string { return []string{"high", "low"} }
 
+// Lookback is the candles from the pivot to the candle confirming it.
+func (Pivot) Lookback(canvas chart.Canvas, _ int) int { return shift(canvas, "right") }
+
 func (Pivot) Draw(canvas chart.Canvas) []chart.Shape {
 	right := shift(canvas, "right")
 	shapes := make([]chart.Shape, 0, 2)

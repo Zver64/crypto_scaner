@@ -13,6 +13,20 @@ func (Divergence) Outputs() []string {
 	return []string{"bull", "bear", "rsi", "bull_bars", "bear_bars"}
 }
 
+// Lookback is the candles from the earlier pivot of the longest divergence to
+// the candle confirming its later pivot.
+func (Divergence) Lookback(canvas chart.Canvas, from int) int {
+	longest := 0
+	for _, bars := range []string{"bull_bars", "bear_bars"} {
+		for i := from; i < len(canvas.Candles); i++ {
+			if count, ok := canvas.Value(bars, i); ok {
+				longest = max(longest, int(count))
+			}
+		}
+	}
+	return longest + shift(canvas, "right")
+}
+
 func (Divergence) Draw(canvas chart.Canvas) []chart.Shape {
 	right := shift(canvas, "right")
 	rsi := &chart.SourceLine{Place: canvas.Place, Values: canvas.Series["rsi"]}

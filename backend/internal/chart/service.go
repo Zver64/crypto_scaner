@@ -76,9 +76,9 @@ func (service *Service) Catalog(interval market.CandleInterval) (Catalog, error)
 	items := service.catalog.ChartCatalog(interval)
 	indicators := make([]Calculated, len(items))
 	for i, item := range items {
-		indicators[i] = Calculated{ID: indicatorID(i), Calculation: indicator.Calculation{Type: item.Selection.Type, Parameters: item.Selection.Parameters}, Scale: item.Scale}
+		indicators[i] = Calculated{ID: indicatorID(i), Selection: item.Selection, Scale: item.Scale}
 	}
-	drawing, err := service.drawers.Draw(nil, indicators)
+	drawing, err := service.drawers.Draw(nil, indicators, 0)
 	if err != nil {
 		return Catalog{}, fmt.Errorf("lay out the %s chart catalog: %w", interval, err)
 	}
@@ -95,7 +95,11 @@ func (service *Service) Build(ctx context.Context, request Request) (Page, error
 	if err != nil {
 		return Page{}, err
 	}
-	page, err := service.draw(&loaded, request.Interval, nil, request.Indicators)
+	calculated, err := service.calculate(request.Interval, &loaded, request.Indicators)
+	if err != nil {
+		return Page{}, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
+	}
+	page, err := service.draw(&loaded, request.Interval, calculated, nil, 0)
 	if err != nil {
 		return Page{}, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
 	}
@@ -132,7 +136,7 @@ func (service *Service) load(ctx context.Context, instrument *market.Instrument,
 	split := max(0, len(stored.Candles)-request.Limit)
 	service.logger.DebugContext(ctx, "chart range loaded", "symbol", instrument.Symbol, "interval", string(request.Interval), "limit", request.Limit, "warmup", warmup,
 		"candles", len(stored.Candles), "load_duration", loadDuration)
-	return history{instrument: *instrument, candles: stored.Candles, warmup: split, hasMore: stored.HasMore || split > 0}, nil
+	return history{instrument: *instrument, candles: stored.Candles, warmup: split, origin: split, limit: request.Limit, olderStored: stored.HasMore}, nil
 }
 
 // Validate checks an indicator selection before any history is loaded.
@@ -169,53 +173,32 @@ func (service *Service) warmup(configs []indicator.Selection) (int, error) {
 	return largest, nil
 }
 
-// calculate runs each indicator over its own Window of warm-up before the
-// range, the candles from index first, so its points do not depend on the
-// other indicators, and keeps only the points of the range.
-func (service *Service) calculate(interval market.CandleInterval, candles []market.Candle, first int, configs []indicator.Selection) ([]indicator.Calculation, error) {
-	// The indicators share the history, which converts each candle field once
-	// for all of them.
-	prepared := indicator.NewHistory(interval, candles)
-	results := make([]indicator.Calculation, len(configs))
-	for index, config := range configs {
-		window, err := service.indicators.Window(config)
-		if err != nil {
-			return nil, err
-		}
-		if results[index], err = service.indicators.CalculateCandles(prepared, max(0, first-(window-1)), first, config); err != nil {
-			return nil, err
-		}
-	}
-	return results, nil
-}
-
-// draw calculates the indicators over the candles of closed, followed by the
-// forming one unless it is nil, and draws them. A pane takes the scale of the
-// catalog indicator with its selection; the indicators are named by their
-// position. The candles of the page are those of closed, not copies.
-func (service *Service) draw(closed *history, interval market.CandleInterval, forming *market.Candle, configs []indicator.Selection) (Page, error) {
-	candles := closed.withForming(forming)
-	calculations, err := service.calculate(interval, candles, closed.warmup, configs)
+// draw draws the range of closed, whose indicators are calculated, followed by
+// the forming candle unless it is nil: the candles from the index from of the
+// range on, and what of the shapes they calculate. A pane takes the scale of
+// the catalog indicator with its selection. The page shares no memory with the
+// arguments.
+func (service *Service) draw(closed *history, interval market.CandleInterval, calculated *calculation, forming *market.Candle, from int) (Page, error) {
+	indicators, err := calculated.followedBy(forming)
 	if err != nil {
 		return Page{}, err
 	}
 	catalog := service.catalog.ChartCatalog(interval)
-	indicators := make([]Calculated, len(calculations))
-	for i, calculation := range calculations {
-		indicators[i] = Calculated{ID: indicatorID(i), Calculation: calculation}
-		if selection, err := service.indicators.Normalize(configs[i]); err == nil {
+	for i := range indicators {
+		indicators[i].Scale = IndicatorScale{}
+		if selection, err := service.indicators.Normalize(indicators[i].Selection); err == nil {
 			if index := slices.IndexFunc(catalog, func(item CatalogIndicator) bool { return sameSelection(item.Selection, selection) }); index >= 0 {
 				indicators[i].Scale = catalog[index].Scale
 			}
 		}
 	}
-	shown := candles[closed.warmup:]
-	drawing, err := service.drawers.Draw(shown, indicators)
+	shown := closed.withForming(forming)[closed.warmup:]
+	drawing, err := service.drawers.Draw(shown, indicators, from)
 	if err != nil {
 		return Page{}, err
 	}
 	return Page{
-		Symbol: closed.instrument.Symbol, Candles: shown, Shapes: drawing.Shapes, Panes: drawing.Panes, HasMore: closed.hasMore,
-		NextBefore: market.CandlePage{Candles: shown, HasMore: closed.hasMore}.NextBefore(),
+		Symbol: closed.instrument.Symbol, Candles: slices.Clone(shown[from:]), Shapes: drawing.Shapes, Panes: drawing.Panes, HasMore: closed.hasMore(),
+		NextBefore: market.CandlePage{Candles: shown, HasMore: closed.hasMore()}.NextBefore(),
 	}, nil
 }

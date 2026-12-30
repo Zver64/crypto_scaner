@@ -3,6 +3,7 @@ package chart
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -71,19 +72,26 @@ type LiveSession struct {
 	service  *Service
 	symbol   string
 	interval market.CandleInterval
-	states   map[time.Time]marketlive.CandleState
-	closed   *history
-	retryAt  time.Time
+	// states are the streamed candles storage may still lack.
+	states map[time.Time]marketlive.CandleState
+	closed *history
+	// dropped reports that closed is no longer what the client has.
+	dropped bool
+	// calculated are the indicators over closed; nil until they are
+	// calculated, and again once closed or the indicators no longer continue
+	// what was calculated.
+	calculated *calculation
+	retryAt    time.Time
 	// instrument is resolved by the first successful load.
 	instrument *market.Instrument
-	// calculation is the failure of calculating frames, which every stream
-	// event repeats.
-	calculation *logging.Failure
+	// calculationFailure is the failure of calculating frames, which every
+	// stream event repeats.
+	calculationFailure *logging.Failure
 }
 
 // NewLiveSession starts an empty session for one symbol and interval.
 func (service *Service) NewLiveSession(symbol string, interval market.CandleInterval) *LiveSession {
-	return &LiveSession{service: service, symbol: symbol, interval: interval, states: map[time.Time]marketlive.CandleState{}, calculation: logging.NewFailure(service.logger)}
+	return &LiveSession{service: service, symbol: symbol, interval: interval, states: map[time.Time]marketlive.CandleState{}, calculationFailure: logging.NewFailure(service.logger)}
 }
 
 // Apply records a live-service message and returns the trigger for the next
@@ -120,17 +128,18 @@ func (session *LiveSession) observe(state marketlive.CandleState) {
 	}
 }
 
-// DropRange drops the closed range, e.g. after the client range changed, so
-// the next frame rebuilds it. A failure in progress keeps its retry state.
+// DropRange makes the next frame rebuild the closed range, e.g. after the
+// client range changed. A failure in progress keeps its retry state.
 func (session *LiveSession) DropRange() {
-	session.closed = nil
+	session.dropped = true
 }
 
 // Next returns the frame for trigger. ok is false when nothing should be sent.
+// limit and configs change only with TriggerRange or after DropRange.
 // A non-nil error must be reported to the client; it is returned once per
 // failure and always for a range request.
 func (session *LiveSession) Next(ctx context.Context, trigger Trigger, limit int, configs []indicator.Selection) (frame Frame, ok bool, err error) {
-	cached := session.closed != nil
+	cached := session.closed != nil && !session.dropped
 	rebuild := !cached || trigger != TriggerTrade
 	if !cached && trigger == TriggerTrade && time.Now().Before(session.retryAt) {
 		return Frame{}, false, nil
@@ -160,58 +169,109 @@ func (session *LiveSession) Next(ctx context.Context, trigger Trigger, limit int
 			// Keep the last closed range; final WS candles below still advance
 			// it, and the result is delivered as a snapshot.
 		} else {
-			session.closed, session.retryAt = &loaded, time.Time{}
+			session.closed, session.dropped, session.retryAt = &loaded, false, time.Time{}
+			session.forgetStored()
 		}
 	}
 	closed := session.closed
-	pending := session.merge(closed)
-	closed.keepNewest(rangeSize(limit))
+	pending, extended := session.merge(closed)
+	closed.keepNewest(MaxRange)
+	if rebuild || extended {
+		session.continueCalculation(configs)
+	}
 	if pending != nil && len(closed.candles) > 0 && !session.interval.NextOpenTime(closed.candles[len(closed.candles)-1].OpenTime).Equal(pending.OpenTime) {
 		pending = nil
 	}
 	if !rebuild && pending == nil {
 		return Frame{}, false, nil
 	}
-	page, err := session.service.draw(closed, session.interval, pending, configs)
+	from := 0
+	if !rebuild {
+		from = len(closed.shown())
+	}
+	page, err := session.draw(pending, from, configs)
 	if err != nil {
 		if trigger == TriggerRange {
 			return Frame{}, false, fmt.Errorf("%w: calculate: %w", ErrInvalidRequest, err)
 		}
-		if session.calculation.Mark() {
+		if session.calculationFailure.Mark() {
 			session.service.logger.WarnContext(ctx, "chart calculation failed", "symbol", session.symbol, "interval", string(session.interval), "trigger", trigger.String(), "error", err)
 		}
 		return Frame{}, false, nil
 	}
-	session.calculation.Recover(ctx, "chart calculation recovered", "symbol", session.symbol, "interval", string(session.interval))
-	if !rebuild {
-		return Frame{Page: page.since(pending.OpenTime)}, true, nil
-	}
-	page.Candles = slices.Clone(page.Candles)
-	return Frame{Page: page, Snapshot: true}, true, nil
+	session.calculationFailure.Recover(ctx, "chart calculation recovered", "symbol", session.symbol, "interval", string(session.interval))
+	return Frame{Page: page, Snapshot: rebuild}, true, nil
 }
 
-// load reads the closed range. An extended range keeps its oldest candle when
-// new closes shift the window, up to MaxRange.
+// continueCalculation calculates the candles that closed since the last
+// calculation. It drops the calculation, for draw to make a new one, when the
+// candles or the indicators changed otherwise.
+func (session *LiveSession) continueCalculation(configs []indicator.Selection) {
+	if session.calculated == nil {
+		return
+	}
+	// A new calculation repeats a failure and reports it.
+	if !session.calculated.continuedBy(session.closed, configs) || session.calculated.advance(session.closed) != nil {
+		session.calculated = nil
+	}
+}
+
+// draw draws the closed range followed by the forming candle from the index
+// from of the range on, calculating the closed range when no calculation
+// continued to it.
+func (session *LiveSession) draw(forming *market.Candle, from int, configs []indicator.Selection) (Page, error) {
+	if session.calculated == nil {
+		calculated, err := session.service.calculate(session.interval, session.closed, configs)
+		if err != nil {
+			return Page{}, err
+		}
+		session.calculated = calculated
+	}
+	return session.service.draw(session.closed, session.interval, session.calculated, forming, from)
+}
+
+// forgetStored drops the states of the candles up to the newest stored one,
+// which was just loaded: merge skips them. A final state storage still lacks
+// stays, because the next load would lose its candle.
+func (session *LiveSession) forgetStored() {
+	if stored := session.closed.candles; len(stored) > 0 {
+		newest := stored[len(stored)-1].OpenTime
+		maps.DeleteFunc(session.states, func(open time.Time, _ marketlive.CandleState) bool { return !open.After(newest) })
+	}
+}
+
+// load reads the closed range. The range keeps its oldest candle however many
+// candles close, up to MaxRange, unless the client asks for a smaller one.
+// After an outage longer than one read, the initial range starts anew with the
+// newest candles, and a longer one is read again back to its oldest candle.
 func (session *LiveSession) load(ctx context.Context, limit int, configs []indicator.Selection, cached *history) (history, error) {
 	ctx, cancel := context.WithTimeout(ctx, liveBuildTimeout)
 	defer cancel()
 	request := Request{Symbol: session.symbol, Interval: session.interval, Limit: limit, Indicators: configs}
-	extended := cached != nil && limit > DefaultRange && len(cached.shown()) > 0
-	if extended && len(cached.shown()) > limit {
-		request.Limit = min(len(cached.shown()), MaxRange)
+	if cached == nil || limit < cached.limit {
+		return session.read(ctx, request)
 	}
+	request.Limit = max(limit, len(cached.shown()))
 	loaded, err := session.read(ctx, request)
-	if err != nil || !extended || len(loaded.shown()) == 0 || !loaded.hasMore {
+	if err != nil {
 		return loaded, err
 	}
-	oldest := cached.shown()[0].OpenTime
-	cursor := oldest
-	for cursor.Before(loaded.shown()[0].OpenTime) && request.Limit < MaxRange {
-		request.Limit++
-		cursor = session.interval.NextOpenTime(cursor)
+	if !loaded.meets(cached, session.interval) {
+		if limit <= DefaultRange {
+			request.Limit = limit
+			return session.read(ctx, request)
+		}
+		cursor, first := cached.shown()[0].OpenTime, loaded.shown()[0].OpenTime
+		for ; cursor.Before(first) && request.Limit < MaxRange; request.Limit++ {
+			cursor = session.interval.NextOpenTime(cursor)
+		}
+		if loaded, err = session.read(ctx, request); err != nil {
+			return loaded, err
+		}
 	}
-	if cursor.After(oldest) {
-		return session.read(ctx, request)
+	loaded.limit = limit
+	if loaded.meets(cached, session.interval) {
+		loaded.extend(cached)
 	}
 	return loaded, nil
 }
@@ -232,7 +292,7 @@ func (session *LiveSession) read(ctx context.Context, request Request) (history,
 func (session *LiveSession) reloadTail(ctx context.Context, limit int, configs []indicator.Selection, cached *history) (history, error) {
 	warmup, err := session.service.warmup(configs)
 	if err != nil || session.instrument == nil || len(cached.shown()) < max(limit, tailReloadSize) ||
-		cached.warmup < warmup || !cached.contiguous(session.interval) {
+		cached.origin < warmup || !cached.contiguous(session.interval) {
 		return session.load(ctx, limit, configs, cached)
 	}
 	loadCtx, cancel := context.WithTimeout(ctx, liveBuildTimeout)
@@ -245,34 +305,17 @@ func (session *LiveSession) reloadTail(ctx context.Context, limit int, configs [
 	if !reloaded.replaceTail(tail.Candles) {
 		return session.load(ctx, limit, configs, cached)
 	}
-	reloaded.keepNewest(rangeSize(limit))
-	// A full load reads exactly the largest lookback before the range.
-	reloaded.trimWarmup(warmup)
 	return reloaded, nil
 }
 
-// rangeSize is the most closed candles a range of limit shows. The initial
-// range stays fixed; an extended one keeps its oldest candle but never exceeds
-// the maximum chart range.
-func rangeSize(limit int) int {
-	if limit == DefaultRange {
-		return limit
-	}
-	return MaxRange
-}
-
-// merge appends the final stream states that follow closed to it and returns
-// the forming candle, nil when there is none. Final WS candles take precedence
-// over stale REST history, while a persisted close wins over a delayed WS
-// final. Until the previous candle is confirmed final, a newer trade still
-// updates its price instead of opening the next candle.
-func (session *LiveSession) merge(closed *history) *market.Candle {
-	keys := make([]time.Time, 0, len(session.states))
-	for key := range session.states {
-		keys = append(keys, key)
-	}
-	slices.SortFunc(keys, time.Time.Compare)
-	var pending *market.Candle
+// merge appends the final stream states that follow closed to it, reporting in
+// extended whether there were any, and returns the forming candle, nil when
+// there is none. Final WS candles take precedence over stale REST history,
+// while a persisted close wins over a delayed WS final. Until the previous
+// candle is confirmed final, a newer trade still updates its price instead of
+// opening the next candle.
+func (session *LiveSession) merge(closed *history) (pending *market.Candle, extended bool) {
+	keys := slices.SortedFunc(maps.Keys(session.states), time.Time.Compare)
 	for _, key := range keys {
 		state := session.states[key]
 		value := state.Candle
@@ -291,11 +334,11 @@ func (session *LiveSession) merge(closed *history) *market.Candle {
 			continue
 		}
 		if len(closed.candles) == 0 || session.interval.NextOpenTime(closed.candles[len(closed.candles)-1].OpenTime).Equal(key) {
-			closed.candles = append(closed.candles, value)
+			closed.candles, extended = append(closed.candles, value), true
 		}
 		if pending != nil && pending.OpenTime.Equal(key) {
 			pending = nil
 		}
 	}
-	return pending
+	return pending, extended
 }

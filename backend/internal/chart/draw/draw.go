@@ -15,6 +15,8 @@ type Default struct{}
 
 func (Default) Outputs() []string { return nil }
 
+func (Default) Lookback(chart.Canvas, int) int { return 0 }
+
 func (Default) Draw(canvas chart.Canvas) []chart.Shape {
 	shapes := make([]chart.Shape, 0, len(canvas.Outputs))
 	for _, output := range canvas.Outputs {

@@ -1,5 +1,4 @@
 import {
-	ActionIcon,
 	Box,
 	Button,
 	Center,
@@ -11,7 +10,6 @@ import {
 	useComputedColorScheme,
 	useMatches,
 } from "@mantine/core";
-import { IconRuler } from "@tabler/icons-react";
 import { CrosshairMode } from "lightweight-charts";
 import { type CSSProperties, useState, useSyncExternalStore } from "react";
 
@@ -40,13 +38,15 @@ import { createDrawingEditor } from "@/features/candle-chart/drawings/editor";
 import { createPanelAnchorStore } from "@/features/candle-chart/drawings/panel-anchor-store";
 import { IndicatorLegend } from "@/features/candle-chart/indicator-legend";
 import {
-	chartIntervalOptions,
+	candleIntervals,
+	chartIntervals,
 	defaultChartInterval,
 } from "@/features/candle-chart/intervals";
 import { LineShapeSeries } from "@/features/candle-chart/line-shape-series";
 import { LiveStatus } from "@/features/candle-chart/live-status";
 import { MarkersShapeSeries } from "@/features/candle-chart/markers-shape-series";
 import { PriceMeasure } from "@/features/candle-chart/price-measure";
+import { RulerButton } from "@/features/candle-chart/ruler-button";
 import { SegmentsShapeSeries } from "@/features/candle-chart/segments-shape-series";
 import type {
 	ChartCandle,
@@ -88,9 +88,9 @@ export function PriceHistoryChart({
 	const [interval, setInterval] = useState<CandleInterval>(
 		intervals?.[0] ?? defaultChartInterval,
 	);
-	const intervalOptions = intervals
-		? chartIntervalOptions.filter(({ value }) => intervals.includes(value))
-		: chartIntervalOptions;
+	const intervalOptions = chartIntervals
+		.filter((value) => !intervals || intervals.includes(value))
+		.map((value) => ({ label: candleIntervals[value].letter, value }));
 	const [activeCandle, setActiveCandle] = useState<ChartCandle | null>(null);
 	const [comparing, setComparing] = useState(false);
 	const [editor] = useState(createDrawingEditor);
@@ -102,6 +102,8 @@ export function PriceHistoryChart({
 	);
 	const measureArmed = tool === "measure";
 	const drawing = tool !== null && !measureArmed;
+	// The toolbar beside the chart takes the ruler from the row above it.
+	const toolbarDrawings = drawingsEditable ? drawings : undefined;
 	const selectedDrawing =
 		drawingsEditable && (grab === null || grab === "held")
 			? drawings?.items.find(({ id }) => id === selectedId)
@@ -204,13 +206,9 @@ export function PriceHistoryChart({
 							{comparison.label}
 						</Button>
 					) : null}
-					<ActionIcon
-						onClick={() => editor.selectTool(measureArmed ? null : "measure")}
-						size="input-sm"
-						variant={measureArmed ? "filled" : "default"}
-					>
-						<IconRuler size={18} />
-					</ActionIcon>
+					{toolbarDrawings ? null : (
+						<RulerButton onSelect={editor.selectTool} tool={tool} />
+					)}
 				</Group>
 				<Group
 					align="stretch"
@@ -218,11 +216,11 @@ export function PriceHistoryChart({
 					gap="xs"
 					wrap="nowrap"
 				>
-					{drawings && drawingsEditable ? (
+					{toolbarDrawings ? (
 						<DrawingToolbar
-							disabled={!drawings.loaded}
-							locked={drawings.locked}
-							onLockedChange={drawings.setLocked}
+							disabled={!toolbarDrawings.loaded}
+							locked={toolbarDrawings.locked}
+							onLockedChange={toolbarDrawings.setLocked}
 							onSelect={editor.selectTool}
 							tool={tool}
 						/>

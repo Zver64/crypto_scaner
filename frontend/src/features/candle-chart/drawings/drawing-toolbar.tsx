@@ -4,8 +4,10 @@ import { IconLock, IconLockOpen } from "@tabler/icons-react";
 import type { ChartDrawingKind } from "@/api/generated/models";
 import { drawingKinds } from "@/features/candle-chart/drawings/kinds";
 import type { ChartTool } from "@/features/candle-chart/drawings/types";
+import { RulerButton } from "@/features/candle-chart/ruler-button";
 
 interface DrawingToolbarProps {
+	// Disables only the figures; the ruler needs no saved drawings.
 	disabled: boolean;
 	locked: boolean;
 	onLockedChange(locked: boolean): void;
@@ -40,6 +42,7 @@ export function DrawingToolbar({
 					</ActionIcon>
 				);
 			})}
+			<RulerButton onSelect={onSelect} tool={tool} />
 			<Divider />
 			<ActionIcon
 				aria-label="Lock drawings"

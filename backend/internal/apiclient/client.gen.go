@@ -1305,8 +1305,14 @@ type CoinmGridLimits struct {
 	// EqualQtyPrecision Binance `equalQtyPrecision`, the decimal places of a contract quantity's base-asset equivalent.
 	EqualQtyPrecision int `json:"equal_qty_precision"`
 
+	// MaintenanceMarginRate Maintenance margin rate of the contract's first leverage bracket, as a share of the position value; null when it is unavailable.
+	MaintenanceMarginRate *float64 `json:"maintenance_margin_rate"`
+
 	// MarkPrice Current mark price in USD; converts contract values to the base asset.
 	MarkPrice float64 `json:"mark_price"`
+
+	// MaxLeverage Maximum leverage of the contract's first leverage bracket; null when it is unavailable.
+	MaxLeverage *int `json:"max_leverage"`
 
 	// MinQty LOT_SIZE minimum order quantity in contracts.
 	MinQty float64 `json:"min_qty"`
@@ -2177,8 +2183,14 @@ type UnresolvedInstrumentCode string
 
 // UsdmGridLimits defines model for UsdmGridLimits.
 type UsdmGridLimits struct {
+	// MaintenanceMarginRate Maintenance margin rate of the contract's first leverage bracket, as a share of the position value; null when it is unavailable.
+	MaintenanceMarginRate *float64 `json:"maintenance_margin_rate"`
+
 	// MarkPrice Current mark price; the reference for order sizes.
 	MarkPrice float64 `json:"mark_price"`
+
+	// MaxLeverage Maximum leverage of the contract's first leverage bracket; null when it is unavailable.
+	MaxLeverage *int `json:"max_leverage"`
 
 	// MinNotional MIN_NOTIONAL minimum order value in USDT.
 	MinNotional float64 `json:"min_notional"`
@@ -3300,6 +3312,11 @@ type ClientInterface interface {
 	// `contract_size` converts contracts to USD and `equal_qty_precision`
 	// is the precision of their base-asset equivalent.
 	//
+	// Liquidation price and leverage inputs of a futures market:
+	// `maintenance_margin_rate` and `max_leverage` of the contract's first
+	// leverage bracket. Both are null when the backend has no Binance API
+	// key or Binance's leverage brackets are unavailable.
+	//
 	// Corresponds with GET /api/v1/instruments/{symbol}/grid-limits (the `GetInstrumentGridLimits` operationId).
 	GetInstrumentGridLimits(ctx context.Context, symbol Symbol, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4251,6 +4268,11 @@ func (c *Client) ListInstrumentCandles(ctx context.Context, symbol Symbol, param
 // at `average_price` (spot) or `mark_price` (futures). On COIN-M,
 // `contract_size` converts contracts to USD and `equal_qty_precision`
 // is the precision of their base-asset equivalent.
+//
+// Liquidation price and leverage inputs of a futures market:
+// `maintenance_margin_rate` and `max_leverage` of the contract's first
+// leverage bracket. Both are null when the backend has no Binance API
+// key or Binance's leverage brackets are unavailable.
 //
 // Corresponds with GET /api/v1/instruments/{symbol}/grid-limits (the `GetInstrumentGridLimits` operationId).
 func (c *Client) GetInstrumentGridLimits(ctx context.Context, symbol Symbol, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6375,6 +6397,11 @@ type ClientWithResponsesInterface interface {
 	// at `average_price` (spot) or `mark_price` (futures). On COIN-M,
 	// `contract_size` converts contracts to USD and `equal_qty_precision`
 	// is the precision of their base-asset equivalent.
+	//
+	// Liquidation price and leverage inputs of a futures market:
+	// `maintenance_margin_rate` and `max_leverage` of the contract's first
+	// leverage bracket. Both are null when the backend has no Binance API
+	// key or Binance's leverage brackets are unavailable.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -9912,6 +9939,11 @@ func (c *ClientWithResponses) ListInstrumentCandlesWithResponse(ctx context.Cont
 // at `average_price` (spot) or `mark_price` (futures). On COIN-M,
 // `contract_size` converts contracts to USD and `equal_qty_precision`
 // is the precision of their base-asset equivalent.
+//
+// Liquidation price and leverage inputs of a futures market:
+// `maintenance_margin_rate` and `max_leverage` of the contract's first
+// leverage bracket. Both are null when the backend has no Binance API
+// key or Binance's leverage brackets are unavailable.
 //
 // Returns a wrapper object for the known response body format(s).
 //

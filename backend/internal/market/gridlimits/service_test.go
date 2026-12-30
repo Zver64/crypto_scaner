@@ -30,9 +30,12 @@ type futures[C any] struct {
 	markSymbols    []string
 	contracts      map[string]C
 	contractsErr   error
+	brackets       map[string]gridlimits.LeverageBracket
+	bracketsErr    error
 	markPriceErr   error
 	contractCalls  int
 	markPriceCalls int
+	bracketCalls   int
 }
 
 func (futures *futures[C]) Contracts(context.Context) (map[string]C, error) {
@@ -43,6 +46,13 @@ func (futures *futures[C]) Contracts(context.Context) (map[string]C, error) {
 		return nil, futures.contractsErr
 	}
 	return futures.contracts, nil
+}
+
+func (futures *futures[C]) LeverageBrackets(context.Context) (map[string]gridlimits.LeverageBracket, error) {
+	futures.mu.Lock()
+	defer futures.mu.Unlock()
+	futures.bracketCalls++
+	return futures.brackets, futures.bracketsErr
 }
 
 func (futures *futures[C]) MarkPrice(_ context.Context, symbol string) (float64, error) {
@@ -168,4 +178,77 @@ func TestLimitsCachesContractsForADayAndMarkPricesForSeconds(t *testing.T) {
 	if limits := request(); limits.Usdm != nil {
 		t.Fatalf("usdm with a failed mark price = %+v, want nil: an expired mark price is never served", limits.Usdm)
 	}
+}
+
+func TestLimitsServesTheLastLeverageBracketsAndNeverFailsWithoutThem(t *testing.T) {
+	now := time.Unix(0, 0)
+	usdm, coinm := btcFutures()
+	usdm.brackets = map[string]gridlimits.LeverageBracket{"BTCUSDT": {MaintenanceMarginRate: 0.004, MaxLeverage: 150}}
+	coinm.bracketsErr = errUnavailable
+	service := newService(spotExchange{}, usdm, coinm, &now)
+	check := func() {
+		t.Helper()
+		limits, err := service.Limits(context.Background(), "BTCUSDT")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if limits.Usdm == nil || limits.Usdm.Bracket == nil || *limits.Usdm.Bracket != usdm.brackets["BTCUSDT"] {
+			t.Fatalf("usdm = %+v, want the bracket of BTCUSDT", limits.Usdm)
+		}
+		if limits.Coinm == nil || limits.Coinm.Bracket != nil || limits.Coinm.CoinmContract != coinmBTC {
+			t.Fatalf("coinm = %+v, want the contract without a bracket", limits.Coinm)
+		}
+	}
+
+	check()
+	check()
+	if usdm.bracketCalls != 1 {
+		t.Fatalf("bracket calls within a day = %d, want 1", usdm.bracketCalls)
+	}
+
+	now = now.Add(25 * time.Hour)
+	usdm.bracketsErr = errUnavailable
+	check()
+	if usdm.bracketCalls != 2 {
+		t.Fatalf("bracket calls after a day = %d, want 2", usdm.bracketCalls)
+	}
+}
+
+func TestLimitsRetriesFailedLeverageBracketsAfterAPause(t *testing.T) {
+	now := time.Unix(0, 0)
+	usdm, coinm := btcFutures()
+	want := gridlimits.LeverageBracket{MaintenanceMarginRate: 0.004, MaxLeverage: 150}
+	usdm.brackets = map[string]gridlimits.LeverageBracket{"BTCUSDT": want}
+	coinm.brackets = map[string]gridlimits.LeverageBracket{"BTCUSD_PERP": want}
+	coinm.bracketsErr = errUnavailable
+	service := newService(spotExchange{}, usdm, coinm, &now)
+	check := func(step string, coinmKnown bool, usdmCalls, coinmCalls int) {
+		t.Helper()
+		limits, err := service.Limits(context.Background(), "BTCUSDT")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if limits.Usdm == nil || limits.Usdm.Bracket == nil || *limits.Usdm.Bracket != want {
+			t.Fatalf("%s: usdm = %+v, want its last bracket", step, limits.Usdm)
+		}
+		if limits.Coinm == nil || (limits.Coinm.Bracket != nil) != coinmKnown {
+			t.Fatalf("%s: coinm = %+v, want a bracket: %t", step, limits.Coinm, coinmKnown)
+		}
+		if usdm.bracketCalls != usdmCalls || coinm.bracketCalls != coinmCalls {
+			t.Fatalf("%s: bracket calls = %d, %d; want %d, %d", step, usdm.bracketCalls, coinm.bracketCalls, usdmCalls, coinmCalls)
+		}
+	}
+
+	check("first failure", false, 1, 1)
+	now = now.Add(4 * time.Minute)
+	check("within the pause", false, 1, 1)
+	coinm.bracketsErr = nil
+	now = now.Add(2 * time.Minute)
+	check("after the pause", true, 1, 2)
+
+	now = now.Add(25 * time.Hour)
+	usdm.bracketsErr = errUnavailable
+	check("failed refresh", true, 2, 3)
+	now = now.Add(4 * time.Minute)
+	check("within the pause of the refresh", true, 2, 3)
 }

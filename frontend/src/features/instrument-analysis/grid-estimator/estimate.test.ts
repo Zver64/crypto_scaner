@@ -201,13 +201,18 @@ describe("calculateFuturesGridInput", () => {
 		leverage: 3,
 	} as const;
 	const futuresInput = { ...validInput, upperPrice: "121", gridCount: "2" };
+	const linearTerms = {
+		contract: "linear",
+		lot: null,
+		maintenanceMarginRate: null,
+		maxLeverage: null,
+	} as const;
 
 	it("shows USDT-M geometric trades, which differ in USDT by level", () => {
 		const calculation = calculateFuturesGridInput(
 			futuresInput,
 			options,
-			"linear",
-			null,
+			linearTerms,
 		);
 		const values = futuresGridEstimateValues(
 			calculation?.estimate ?? null,
@@ -232,8 +237,7 @@ describe("calculateFuturesGridInput", () => {
 				...options,
 				gridType: "arithmetic",
 			},
-			"linear",
-			null,
+			linearTerms,
 		);
 
 		expect(
@@ -277,8 +281,7 @@ describe("calculateFuturesGridInput", () => {
 				...options,
 				currentPrice: null,
 			},
-			"linear",
-			null,
+			linearTerms,
 		);
 
 		expect(calculation?.estimate).toBeNull();
@@ -300,7 +303,9 @@ describe("gridMarketEstimate", () => {
 					? {
 							contract_size: contractSize,
 							equal_qty_precision: 0,
+							maintenance_margin_rate: null,
 							mark_price: 3.807,
+							max_leverage: null,
 							min_qty: 1,
 							step_size: 1,
 							symbol: "UNIUSD_PERP",
@@ -320,7 +325,9 @@ describe("gridMarketEstimate", () => {
 				},
 				symbol: "UNIUSDT",
 				usdm: {
+					maintenance_margin_rate: null,
 					mark_price: 3.812,
+					max_leverage: null,
 					min_notional: 5,
 					min_qty: 1,
 					step_size: 1,
@@ -350,6 +357,69 @@ describe("gridMarketEstimate", () => {
 			).toBe(expected);
 		},
 	);
+
+	// 1000 USDT at 10x in 20 geometric grids of 45000–55000 BTCUSDT.
+	const btcEstimate = (direction: PositionDirection, rate: number | null) =>
+		gridMarketEstimate(
+			"usdm",
+			{
+				gridCount: "20",
+				investment: "1000",
+				lowerPrice: "45000",
+				upperPrice: "55000",
+			},
+			{ currentPrice: 48861.8, direction, gridType: "geometric", leverage: 10 },
+			"BTC",
+			{
+				coinm: null,
+				spot: {
+					ask_multiplier_up: 5,
+					average_price: 48861.8,
+					bid_multiplier_down: 0.2,
+					max_price: 0,
+					min_notional: 5,
+					min_price: 0.01,
+					min_qty: 0.00001,
+					step_size: 0.00001,
+					tick_size: 0.01,
+				},
+				symbol: "BTCUSDT",
+				usdm: {
+					maintenance_margin_rate: rate,
+					mark_price: 48861.8,
+					max_leverage: rate === null ? null : 10,
+					min_notional: 50,
+					min_qty: 0.001,
+					step_size: 0.001,
+					symbol: "BTCUSDT",
+					tick_size: 0.1,
+				},
+			},
+		).futuresEstimate;
+
+	it.each([
+		// Binance shows 58889.3 and 38112.6: it rounds the levels to the tick.
+		["short", 0.004, "58889.5"],
+		["long", 0.004, "38117.8"],
+		// The whole position is filled, so the price moves by the ratio of
+		// 1 ± rate: 58889.5 × 1.004 / 1.05 and 38117.8 × 0.996 / 0.95.
+		["short", 0.05, "56309.6"],
+		["long", 0.05, "39963.5"],
+	] as const)(
+		"liquidates a %s grid at the contract's maintenance margin rate of %s",
+		(direction, rate, expected) => {
+			expect(
+				btcEstimate(direction, rate)?.liquidations?.[0].price?.toFixed(1),
+			).toBe(expected);
+		},
+	);
+
+	it("has no liquidation without the contract's maintenance margin rate", () => {
+		const estimate = btcEstimate("short", null);
+
+		expect(estimate).not.toBeNull();
+		expect(estimate?.liquidations).toBeNull();
+	});
 });
 
 describe("liquidationRangeBar", () => {
@@ -449,7 +519,9 @@ describe("gridMinimumInvestment", () => {
 		tick_size: 0.01,
 	};
 	const usdm = {
+		maintenance_margin_rate: null,
 		mark_price: 62432,
+		max_leverage: null,
 		min_notional: 50,
 		min_qty: 0.001,
 		step_size: 0.001,
@@ -459,7 +531,9 @@ describe("gridMinimumInvestment", () => {
 	const coinm = {
 		contract_size: 100,
 		equal_qty_precision: 4,
+		maintenance_margin_rate: null,
 		mark_price: 62322.4,
+		max_leverage: null,
 		min_qty: 1,
 		step_size: 1,
 		symbol: "BTCUSD_PERP",
@@ -518,7 +592,9 @@ describe("gridMinimumInvestment", () => {
 			spot,
 			symbol: "UNIUSDT",
 			usdm: {
+				maintenance_margin_rate: null,
 				mark_price: 3.812,
+				max_leverage: null,
 				min_notional: 5,
 				min_qty: 1,
 				step_size: 1,

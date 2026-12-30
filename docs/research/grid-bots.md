@@ -54,13 +54,32 @@ Known:
 - The level nearest to the price gets no order, as on Binance.
 - The help examples use the taker fee of 0.055% on both sides.
 
+## Binance maintenance margin and leverage
+
+- Official requests: `GET https://fapi.binance.com/fapi/v1/leverageBracket` (USDT-M) and `GET https://dapi.binance.com/dapi/v2/leverageBracket` (COIN-M). Without `symbol` they return all contracts at once.
+- Both need an API key and a signature, although the data is not personal. A read-only key is enough. Without a key the reply is error `-2014`.
+- In each contract, `brackets` holds the tiers. The tier with `bracket` 1 is the first: `maintMarginRatio` is the maintenance margin rate (0.004 is 0.4%) and `initialLeverage` is the maximum leverage.
+- `maintMarginPercent` in the public `exchangeInfo` is not this rate: it is 2.5% for every contract.
+- The site loads the same tiers without a key from `POST https://www.binance.com/bapi/futures/v1/friendly/future/common/brackets` with body `{}`. This request is not official.
+
+First tiers of USDT-M coins: BTC 0.4% and 150x, DOGE 0.65% and 75x, WLFI 1% and 10x. Some contracts allow only 3x to 11x.
+
+First-tier rates of the 517 USDT-M contracts on 2026-12-31:
+
+| Rate | Contracts |
+|---|---|
+| below 1% | 24 |
+| 1% | 103 |
+| 1.5% to 4% | 298 |
+| 5% and higher | 92 |
+
 ## Differences between our Binance calculator and the site
 
 Compared on BTC, DOGE, and WLFI for Spot and USDT-M. COIN-M was not compared.
 
-- **Maintenance margin rate:** `FUTURES_GRID_MAINTENANCE_MARGIN_RATE` is 1% for every coin; the site uses the first tier of the coin: BTC 0.4%, DOGE 0.65%, WLFI 1%. The site loads the tiers from `POST https://www.binance.com/bapi/futures/v1/friendly/future/common/brackets` with body `{}`. BTC 45,000 to 55,000, 20 geometric grids, 10x, 1000 USDT, short: liquidation is 58,889.3 on the site and 58,539.6 in ours.
+- **Maintenance margin rate:** ours uses the first tier of the coin, as the site does. BTC 45,000 to 55,000, 20 geometric grids, 10x, 1000 USDT, rate 0.4%: short liquidation is 58,889.3 on the site and 58,889.5 in ours; long is 38,112.6 and 38,117.8. Without a Binance API key the backend has no rate, and ours shows no liquidation price.
 - **Geometric levels:** the site rounds them down to the tick; ours rounds to the nearest one.
 - **Spot minimum investment:** the site uses the last price; ours uses the average price.
-- **Futures limits:** ours allows 20x, or 40x for neutral, on every coin, while WLFI is capped at 10x. Ours does not apply the price limits of the contract.
+- **Futures limits:** ours allows 20x, or 40x for neutral, and no more than the first tier of the coin (WLFI: 10x). Without a Binance API key the limit of the coin is not applied. Ours does not apply the price limits of the contract.
 
 The spot price range, maximum grid counts, spot profit, and USDT-M order quantity match.

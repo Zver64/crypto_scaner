@@ -72,6 +72,20 @@ func TestLoadServerRejectsInvalidSettingsPreciselyAndSafely(t *testing.T) {
 	}
 }
 
+func TestLoadServerRequiresBothBinanceCredentials(t *testing.T) {
+	for _, name := range []string{"BINANCE_API_KEY", "BINANCE_API_SECRET"} {
+		t.Run(name, func(t *testing.T) {
+			setRequiredEnvironment(t)
+			t.Setenv(name, "binance-value")
+
+			_, err := config.LoadServer()
+			if want := "BINANCE_API_KEY and BINANCE_API_SECRET must be set together"; err == nil || err.Error() != want {
+				t.Fatalf("LoadServer() error = %v, want %q", err, want)
+			}
+		})
+	}
+}
+
 func TestLoadServerParsesOptionalSettings(t *testing.T) {
 	setRequiredEnvironment(t)
 	t.Setenv("HTTP_ADDRESS", "0.0.0.0:9090")
@@ -169,6 +183,8 @@ func setRequiredEnvironment(t *testing.T) {
 		"SYNC_RETRY_ATTEMPTS",
 		"SHUTDOWN_TIMEOUT",
 		"API_DOCS_ENABLED",
+		"BINANCE_API_KEY",
+		"BINANCE_API_SECRET",
 	} {
 		t.Setenv(key, "")
 	}

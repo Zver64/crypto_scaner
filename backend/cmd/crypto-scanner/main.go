@@ -59,7 +59,7 @@ func main() {
 
 // logSecrets lists the configured secrets that logs must not contain.
 func logSecrets(cfg config.ServerConfig) []string {
-	secrets := []string{cfg.DatabaseURL, cfg.TelegramBotToken, cfg.TelegramOIDCClientSecret, cfg.CoinGeckoDemoAPIKey}
+	secrets := []string{cfg.DatabaseURL, cfg.TelegramBotToken, cfg.TelegramOIDCClientSecret, cfg.CoinGeckoDemoAPIKey, cfg.BinanceAPIKey, cfg.BinanceAPISecret}
 	if parsed, err := url.Parse(cfg.DatabaseURL); err == nil {
 		// Errors may quote the database password raw or URL-escaped.
 		if password, ok := parsed.User.Password(); ok {

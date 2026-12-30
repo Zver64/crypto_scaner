@@ -22,6 +22,7 @@ const uniusdt: FuturesGridInput = {
 	lot: new Decimal(1),
 	lowerPrice: "3.4",
 	maintenanceMarginRate: new Decimal("0.006"),
+	maxLeverage: null,
 	upperPrice: "4.2",
 };
 
@@ -38,7 +39,7 @@ function liquidationOf(
 	estimate: FuturesGridEstimate,
 	side: PositionSide,
 ): Decimal | null | undefined {
-	return estimate.liquidations.find((liquidation) => liquidation.side === side)
+	return estimate.liquidations?.find((liquidation) => liquidation.side === side)
 		?.price;
 }
 
@@ -191,6 +192,7 @@ describe("calculateFuturesGrid", () => {
 		lot: null,
 		lowerPrice: "100",
 		maintenanceMarginRate: new Decimal("0.01"),
+		maxLeverage: null,
 		upperPrice: "121",
 	};
 
@@ -200,6 +202,29 @@ describe("calculateFuturesGrid", () => {
 		// 331 / (0.8 × 3) + 6 / 0.8 = 145.4167 USDT a coin.
 		expect(result.orderQuantity.toFixed(8)).toBe("1.51289398");
 	});
+
+	it.each([
+		["long", 10, 10],
+		["long", 75, 20],
+		["neutral", 25, 25],
+		["neutral", null, 40],
+	] as const)(
+		"accepts a %s grid of a contract with maximum leverage %s up to %s×",
+		(direction, maxLeverage, expected) => {
+			const calculate = (leverage: number) => () =>
+				calculateFuturesGrid({
+					...longFixture,
+					direction,
+					leverage,
+					maxLeverage,
+				});
+
+			expect(calculate(expected)).not.toThrow();
+			expect(calculate(expected + 1)).toThrow(
+				`Leverage must be from 1 to ${expected}`,
+			);
+		},
+	);
 
 	it("rounds the quantity down to the lot", () => {
 		const result = calculateFuturesGrid({
@@ -218,10 +243,10 @@ describe("calculateFuturesGrid", () => {
 		});
 
 		// LP = (Q × (100 + 115) − 220) / (2Q × 0.99), Q = 1.51289398.
-		expect(long.liquidations.map(({ side }) => side)).toEqual(["long"]);
+		expect(long.liquidations?.map(({ side }) => side)).toEqual(["long"]);
 		expect(liquidationOf(long, "long")?.toFixed(6)).toBe("35.143098");
 		// LP = (Q × (115 + 121) + 220) / (2Q × 1.01), Q = 220 / (351 / 2.4 + 20 / 0.8).
-		expect(short.liquidations.map(({ side }) => side)).toEqual(["short"]);
+		expect(short.liquidations?.map(({ side }) => side)).toEqual(["short"]);
 		expect(liquidationOf(short, "short")?.toFixed(6)).toBe("201.608911");
 	});
 
@@ -358,6 +383,7 @@ describe("calculateFuturesGrid with inverse contracts", () => {
 		lot: null,
 		lowerPrice: "100",
 		maintenanceMarginRate: new Decimal("0.01"),
+		maxLeverage: null,
 		upperPrice: "121",
 	};
 

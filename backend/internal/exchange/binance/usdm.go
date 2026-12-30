@@ -3,7 +3,7 @@ package binance
 import (
 	"context"
 	"fmt"
-	"time"
+	"log/slog"
 
 	"crypto-scanner/internal/market/gridlimits"
 
@@ -15,16 +15,26 @@ import (
 // UsdM reads Binance USD-M perpetual contracts from the official endpoint.
 type UsdM struct {
 	client *usdm.BinanceDerivativesTradingUsdsFuturesClient
+	// signed sends the requests that need credentials; nil without them.
+	signed *usdm.BinanceDerivativesTradingUsdsFuturesClient
+	logger *slog.Logger
 }
 
 // NewUsdM creates the USD-M reader served from the official Binance
-// endpoint.
-func NewUsdM() *UsdM {
-	configuration := common.NewConfigurationRestAPI(
-		common.WithBasePath(common.DerivativesTradingUsdsFuturesRestApiProdUrl),
-		common.WithTimeout(30*time.Second),
-	)
-	return &UsdM{client: usdm.NewBinanceDerivativesTradingUsdsFuturesClient(usdm.WithRestAPI(configuration))}
+// endpoint. Without credentials it knows no leverage brackets.
+func NewUsdM(logger *slog.Logger, credentials Credentials) *UsdM {
+	return newUsdM(logger, common.DerivativesTradingUsdsFuturesRestApiProdUrl, credentials)
+}
+
+func newUsdM(logger *slog.Logger, basePath string, credentials Credentials) *UsdM {
+	newClient := func(options ...common.ConfigurationRestAPIOption) *usdm.BinanceDerivativesTradingUsdsFuturesClient {
+		return usdm.NewBinanceDerivativesTradingUsdsFuturesClient(usdm.WithRestAPI(futuresConfiguration(basePath, options...)))
+	}
+	usdM := &UsdM{client: newClient(), logger: logger.With("module", "binance_futures")}
+	if !credentials.empty() {
+		usdM.signed = newClient(credentials.signed()...)
+	}
+	return usdM
 }
 
 // Contracts returns the trading USD-M USDT perpetual contracts keyed by base
@@ -69,6 +79,29 @@ func usdMContracts(symbols []usdmmodels.ExchangeInformationResponseSymbolsInner)
 		contracts[symbol.GetBaseAsset()] = contract
 	}
 	return contracts, nil
+}
+
+// LeverageBrackets returns the first leverage bracket of every USD-M contract
+// keyed by contract symbol, or none without credentials. A contract without a
+// valid one is skipped; an answer without any valid one is an error.
+func (usdM *UsdM) LeverageBrackets(ctx context.Context) (map[string]gridlimits.LeverageBracket, error) {
+	if usdM.signed == nil {
+		return nil, nil
+	}
+	response, err := usdM.signed.RestApi.AccountAPI.NotionalAndLeverageBrackets(ctx).RecvWindow(signedRequestWindow).Execute()
+	if err != nil {
+		return nil, fmt.Errorf("list Binance USD-M leverage brackets: %w", hideSignature(err))
+	}
+	// The other response is of a request for one symbol.
+	contracts := response.Data.NotionalAndLeverageBracketsResponse1
+	if contracts == nil {
+		return nil, fmt.Errorf("list Binance USD-M leverage brackets: the response is not a list")
+	}
+	brackets := newFirstBrackets(len(contracts.Items))
+	for _, contract := range contracts.Items {
+		addFirstBracket(brackets, contract.GetSymbol(), contract.Brackets)
+	}
+	return brackets.known(ctx, usdM.logger, "USD-M")
 }
 
 // MarkPrice returns the mark price of a USD-M contract.

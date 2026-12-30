@@ -288,6 +288,11 @@ paths:
         at `average_price` (spot) or `mark_price` (futures). On COIN-M,
         `contract_size` converts contracts to USD and `equal_qty_precision`
         is the precision of their base-asset equivalent.
+
+        Liquidation price and leverage inputs of a futures market:
+        `maintenance_margin_rate` and `max_leverage` of the contract's first
+        leverage bracket. Both are null when the backend has no Binance API
+        key or Binance's leverage brackets are unavailable.
       tags: [Market Data]
       security:
         - sessionToken: []
@@ -1794,7 +1799,7 @@ components:
     UsdmGridLimits:
       type: object
       additionalProperties: false
-      required: [symbol, mark_price, tick_size, min_qty, step_size, min_notional]
+      required: [symbol, mark_price, tick_size, min_qty, step_size, min_notional, maintenance_margin_rate, max_leverage]
       properties:
         symbol:
           type: string
@@ -1824,10 +1829,19 @@ components:
           format: double
           minimum: 0
           description: MIN_NOTIONAL minimum order value in USDT.
+        maintenance_margin_rate:
+          type: [number, "null"]
+          format: double
+          exclusiveMinimum: 0
+          description: Maintenance margin rate of the contract's first leverage bracket, as a share of the position value; null when it is unavailable.
+        max_leverage:
+          type: [integer, "null"]
+          minimum: 1
+          description: Maximum leverage of the contract's first leverage bracket; null when it is unavailable.
     CoinmGridLimits:
       type: object
       additionalProperties: false
-      required: [symbol, mark_price, tick_size, min_qty, step_size, contract_size, equal_qty_precision]
+      required: [symbol, mark_price, tick_size, min_qty, step_size, contract_size, equal_qty_precision, maintenance_margin_rate, max_leverage]
       properties:
         symbol:
           type: string
@@ -1861,6 +1875,15 @@ components:
           type: integer
           minimum: 0
           description: Binance `equalQtyPrecision`, the decimal places of a contract quantity's base-asset equivalent.
+        maintenance_margin_rate:
+          type: [number, "null"]
+          format: double
+          exclusiveMinimum: 0
+          description: Maintenance margin rate of the contract's first leverage bracket, as a share of the position value; null when it is unavailable.
+        max_leverage:
+          type: [integer, "null"]
+          minimum: 1
+          description: Maximum leverage of the contract's first leverage bracket; null when it is unavailable.
     IndicatorConfig:
       type: object
       additionalProperties: false

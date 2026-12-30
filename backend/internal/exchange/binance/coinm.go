@@ -3,7 +3,7 @@ package binance
 import (
 	"context"
 	"fmt"
-	"time"
+	"log/slog"
 
 	"crypto-scanner/internal/market/gridlimits"
 	"crypto-scanner/internal/platform/numeric"
@@ -16,16 +16,26 @@ import (
 // CoinM reads Binance COIN-M perpetual contracts from the official endpoint.
 type CoinM struct {
 	client *coinm.BinanceDerivativesTradingCoinFuturesClient
+	// signed sends the requests that need credentials; nil without them.
+	signed *coinm.BinanceDerivativesTradingCoinFuturesClient
+	logger *slog.Logger
 }
 
 // NewCoinM creates the COIN-M reader served from the official Binance
-// endpoint.
-func NewCoinM() *CoinM {
-	configuration := common.NewConfigurationRestAPI(
-		common.WithBasePath(common.DerivativesTradingCoinFuturesRestApiProdUrl),
-		common.WithTimeout(30*time.Second),
-	)
-	return &CoinM{client: coinm.NewBinanceDerivativesTradingCoinFuturesClient(coinm.WithRestAPI(configuration))}
+// endpoint. Without credentials it knows no leverage brackets.
+func NewCoinM(logger *slog.Logger, credentials Credentials) *CoinM {
+	return newCoinM(logger, common.DerivativesTradingCoinFuturesRestApiProdUrl, credentials)
+}
+
+func newCoinM(logger *slog.Logger, basePath string, credentials Credentials) *CoinM {
+	newClient := func(options ...common.ConfigurationRestAPIOption) *coinm.BinanceDerivativesTradingCoinFuturesClient {
+		return coinm.NewBinanceDerivativesTradingCoinFuturesClient(coinm.WithRestAPI(futuresConfiguration(basePath, options...)))
+	}
+	coinM := &CoinM{client: newClient(), logger: logger.With("module", "binance_futures")}
+	if !credentials.empty() {
+		coinM.signed = newClient(credentials.signed()...)
+	}
+	return coinM
 }
 
 // BaseAssets lists the base assets of trading COIN-M perpetual contracts.
@@ -94,6 +104,24 @@ func coinMContracts(symbols []models.ExchangeInformationResponseSymbolsInner) (m
 		contracts[symbol.GetBaseAsset()] = contract
 	}
 	return contracts, nil
+}
+
+// LeverageBrackets returns the first leverage bracket of every COIN-M contract
+// keyed by contract symbol, or none without credentials. A contract without a
+// valid one is skipped; an answer without any valid one is an error.
+func (coinM *CoinM) LeverageBrackets(ctx context.Context) (map[string]gridlimits.LeverageBracket, error) {
+	if coinM.signed == nil {
+		return nil, nil
+	}
+	response, err := coinM.signed.RestApi.AccountAPI.NotionalBracketForSymbol(ctx).RecvWindow(signedRequestWindow).Execute()
+	if err != nil {
+		return nil, fmt.Errorf("list Binance COIN-M leverage brackets: %w", hideSignature(err))
+	}
+	brackets := newFirstBrackets(len(response.Data.Items))
+	for _, contract := range response.Data.Items {
+		addFirstBracket(brackets, contract.GetSymbol(), contract.Brackets)
+	}
+	return brackets.known(ctx, coinM.logger, "COIN-M")
 }
 
 // MarkPrice returns the mark price of a COIN-M contract.

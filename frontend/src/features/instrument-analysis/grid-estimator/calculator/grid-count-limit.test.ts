@@ -15,7 +15,9 @@ function limitsWithTick(tickSize: number): GridLimitsResponse {
 		coinm: {
 			contract_size: 100,
 			equal_qty_precision: 6,
+			maintenance_margin_rate: null,
 			mark_price: 1,
+			max_leverage: null,
 			min_qty: 1,
 			step_size: 1,
 			symbol: "TESTUSD_PERP",
@@ -34,7 +36,9 @@ function limitsWithTick(tickSize: number): GridLimitsResponse {
 		},
 		symbol: "TESTUSDT",
 		usdm: {
+			maintenance_margin_rate: null,
 			mark_price: 1,
+			max_leverage: null,
 			min_notional: 5,
 			min_qty: 1,
 			step_size: 1,

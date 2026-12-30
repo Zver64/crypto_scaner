@@ -4,7 +4,10 @@ import type { ComponentProps } from "react";
 import type { GridLimitsResponse } from "@/api/generated/models";
 import type { SegmentedValueGroup } from "@/components/segmented-value-group";
 import type { ArithmeticSpotGridEstimate } from "@/features/instrument-analysis/grid-estimator/calculator/arithmetic-spot-grid";
-import type { FuturesGridEstimate } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
+import type {
+	FuturesGridEstimate,
+	FuturesGridInput,
+} from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 import type { GeometricSpotGridEstimate } from "@/features/instrument-analysis/grid-estimator/calculator/geometric-spot-grid";
 import type {
 	GridInput,
@@ -85,6 +88,12 @@ export interface FuturesGridOptions {
 	gridType: GridType;
 	leverage: number;
 }
+
+/** What a futures grid takes from its contract rather than from the form. */
+export type FuturesContractTerms = Pick<
+	FuturesGridInput,
+	"contract" | "lot" | "maintenanceMarginRate" | "maxLeverage"
+>;
 
 export interface LiquidationRangeBarLayout {
 	// Positions along the bar, in percent of its width.

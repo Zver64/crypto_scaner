@@ -9,6 +9,8 @@ import type { useGridCalculatorForm } from "@/features/instrument-analysis/grid-
 import { leverageScaleValues } from "@/features/instrument-analysis/grid-estimator/utils";
 
 interface FuturesControlsProps {
+	// The contract's own maximum leverage; null when it is unknown.
+	contractMaxLeverage: number | null;
 	disabled: boolean;
 	form: ReturnType<typeof useGridCalculatorForm>;
 	market: GridMarket;
@@ -16,12 +18,16 @@ interface FuturesControlsProps {
 
 // The position direction and leverage of a futures grid.
 export function FuturesControls({
+	contractMaxLeverage,
 	disabled,
 	form,
 	market,
 }: FuturesControlsProps) {
 	const maxLeverage = useSelector(form.store, (state) =>
-		futuresGridMaxLeverage(state.values.markets[market].direction),
+		futuresGridMaxLeverage(
+			state.values.markets[market].direction,
+			contractMaxLeverage,
+		),
 	);
 	return (
 		<>
@@ -30,7 +36,7 @@ export function FuturesControls({
 					// A direction with a lower maximum lowers the leverage to it.
 					onChange: ({ value }) => {
 						const leverageField = marketField(market, "leverage");
-						const max = futuresGridMaxLeverage(value);
+						const max = futuresGridMaxLeverage(value, contractMaxLeverage);
 						if (form.getFieldValue(leverageField) > max) {
 							form.setFieldValue(leverageField, max);
 						}
@@ -60,7 +66,8 @@ export function FuturesControls({
 						min={1}
 						scaleLabels={leverageScaleValues(maxLeverage).map((value) => ({
 							label: `${value}×`,
-							position: ((value - 1) / (maxLeverage - 1)) * 100,
+							position:
+								maxLeverage > 1 ? ((value - 1) / (maxLeverage - 1)) * 100 : 0,
 						}))}
 						step={1}
 					/>

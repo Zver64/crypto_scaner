@@ -50,12 +50,18 @@ func gridLimitsResponse(limits gridlimits.Limits) GridLimitsResponse {
 			Symbol: usdm.Symbol, MarkPrice: usdm.MarkPrice, TickSize: usdm.TickSize,
 			MinQty: usdm.MinQty, StepSize: usdm.StepSize, MinNotional: usdm.MinNotional,
 		}
+		if bracket := usdm.Bracket; bracket != nil {
+			response.Usdm.MaintenanceMarginRate, response.Usdm.MaxLeverage = &bracket.MaintenanceMarginRate, &bracket.MaxLeverage
+		}
 	}
 	if coinm := limits.Coinm; coinm != nil {
 		response.Coinm = &CoinmGridLimits{
 			Symbol: coinm.Symbol, MarkPrice: coinm.MarkPrice, TickSize: coinm.TickSize,
 			MinQty: coinm.MinQty, StepSize: coinm.StepSize,
 			ContractSize: coinm.ContractSize, EqualQtyPrecision: coinm.EqualQtyPrecision,
+		}
+		if bracket := coinm.Bracket; bracket != nil {
+			response.Coinm.MaintenanceMarginRate, response.Coinm.MaxLeverage = &bracket.MaintenanceMarginRate, &bracket.MaxLeverage
 		}
 	}
 	return response

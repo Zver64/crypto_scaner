@@ -19,13 +19,17 @@ import type {
 
 // A common futures maker fee; grid orders are limit orders.
 const FUTURES_GRID_FEE_RATE = new GridDecimal("0.0002");
-// A general maintenance margin rate rather than a per-symbol exchange bracket,
-// conservative for most symbols' first bracket.
-export const FUTURES_GRID_MAINTENANCE_MARGIN_RATE = new GridDecimal("0.01");
 
-/** The highest leverage the calculator accepts for a grid direction. */
-export function futuresGridMaxLeverage(direction: PositionDirection): number {
-	return direction === "neutral" ? 40 : 20;
+/**
+ * The highest leverage the calculator accepts for a grid direction, up to the
+ * contract's own maximum when it is known.
+ */
+export function futuresGridMaxLeverage(
+	direction: PositionDirection,
+	contractMaxLeverage: number | null,
+): number {
+	const gridMaximum = direction === "neutral" ? 40 : 20;
+	return Math.min(gridMaximum, contractMaxLeverage ?? gridMaximum);
 }
 
 // Linear contracts are margined and settled in the quote currency; inverse
@@ -43,7 +47,11 @@ export interface FuturesGridInput extends GridInput {
 	// The quantity step of an order: in coins for linear contracts, or the
 	// contract value in USD for inverse ones. Null leaves quantities unrounded.
 	lot: Decimal | null;
-	maintenanceMarginRate: Decimal;
+	// The rate of the contract's first leverage bracket; null leaves the
+	// liquidation prices unknown.
+	maintenanceMarginRate: Decimal | null;
+	// The contract's own maximum leverage; null when it is unknown.
+	maxLeverage: number | null;
 }
 
 // Amounts are in the margin currency: the quote for linear contracts, the
@@ -67,8 +75,8 @@ export interface FuturesGridLiquidation {
 
 export interface FuturesGridEstimate {
 	// The liquidation of each side the grid holds: long, short, or long then
-	// short for a neutral grid.
-	liquidations: FuturesGridLiquidation[];
+	// short for a neutral grid. Null without a maintenance margin rate.
+	liquidations: FuturesGridLiquidation[] | null;
 	lowerPrice: Decimal;
 	// The quantity of every order: coins for linear contracts, USD for inverse
 	// ones.
@@ -157,14 +165,16 @@ function sizeFuturesGrid(input: FuturesGridInput) {
 	if (!Number.isFinite(input.currentPrice) || input.currentPrice <= 0) {
 		throw new RangeError("Current price must be a positive number");
 	}
+	const maxLeverage = futuresGridMaxLeverage(
+		input.direction,
+		input.maxLeverage,
+	);
 	if (
 		!Number.isFinite(input.leverage) ||
 		input.leverage < 1 ||
-		input.leverage > futuresGridMaxLeverage(input.direction)
+		input.leverage > maxLeverage
 	) {
-		throw new RangeError(
-			`Leverage must be from 1 to ${futuresGridMaxLeverage(input.direction)}`,
-		);
+		throw new RangeError(`Leverage must be from 1 to ${maxLeverage}`);
 	}
 	const currentPrice = new GridDecimal(input.currentPrice);
 	const levels = gridLevels(lowerPrice, upperPrice, gridCount, input.gridType);
@@ -284,7 +294,7 @@ export function calculateFuturesGrid(
 		sizeFuturesGrid(input);
 	if (!quantity.gt(0))
 		throw new RangeError("Investment is too small for one order per level");
-	const { direction } = input;
+	const { direction, maintenanceMarginRate } = input;
 	const isLinear = input.contract === "linear";
 
 	const nearest = levels.reduce((closest, level) =>
@@ -314,6 +324,7 @@ export function calculateFuturesGrid(
 		isLongSide: boolean,
 		fillSum: Decimal,
 		count: number,
+		mmr: Decimal,
 	): Decimal | null => {
 		// Coins for linear contracts, USD for inverse ones.
 		const notional = isLinear ? quantity.times(fillSum) : quantity.times(count);
@@ -329,7 +340,7 @@ export function calculateFuturesGrid(
 			positionQuantity,
 			notional,
 			investment,
-			input.maintenanceMarginRate,
+			mmr,
 		);
 	};
 	// The price moves straight away from the current price, filling a side's
@@ -337,7 +348,10 @@ export function calculateFuturesGrid(
 	// liquidated as soon as its liquidation price is reached: at an order's own
 	// price when that order's fill brings it there, or before the next order,
 	// which then never fills.
-	const sideLiquidation = (side: PositionSide): Decimal | null => {
+	const sideLiquidation = (
+		side: PositionSide,
+		mmr: Decimal,
+	): Decimal | null => {
 		const isLongSide = side === "long";
 		const beyond = (price: Decimal, level: Decimal) =>
 			isLongSide ? price.gte(level) : price.lte(level);
@@ -349,7 +363,7 @@ export function calculateFuturesGrid(
 			fillSum = fillSum.plus(fill);
 			const next = fills.at(index + 1);
 			if (next?.eq(fill)) continue;
-			const price = positionLiquidation(isLongSide, fillSum, index + 1);
+			const price = positionLiquidation(isLongSide, fillSum, index + 1, mmr);
 			if (price && beyond(price, fill)) return fill;
 			if (!next || (price && beyond(price, next))) return price;
 		}
@@ -378,10 +392,15 @@ export function calculateFuturesGrid(
 	const stepPercents = extremes(steps, (trade) => trade.stepPercent);
 
 	return {
-		liquidations: (direction === "neutral"
-			? (["long", "short"] as const)
-			: [direction]
-		).map((side) => ({ price: sideLiquidation(side), side })),
+		liquidations:
+			maintenanceMarginRate &&
+			(direction === "neutral"
+				? (["long", "short"] as const)
+				: [direction]
+			).map((side) => ({
+				price: sideLiquidation(side, maintenanceMarginRate),
+				side,
+			})),
 		lowerPrice,
 		orderQuantity: quantity,
 		stepPercentMaximum: stepPercents.maximum.stepPercent,

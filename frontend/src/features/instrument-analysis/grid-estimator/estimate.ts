@@ -8,8 +8,6 @@ import { validPositiveNumber } from "@/features/instrument-analysis/grid-estimat
 import { calculateArithmeticSpotGrid } from "@/features/instrument-analysis/grid-estimator/calculator/arithmetic-spot-grid";
 import {
 	calculateFuturesGrid,
-	FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
-	type FuturesContract,
 	type FuturesGridEstimate,
 	type FuturesGridCountFits,
 	type FuturesGridLiquidation,
@@ -42,6 +40,7 @@ import {
 	TRADE_COMPARISON_DIGITS,
 } from "@/features/instrument-analysis/grid-estimator/config";
 import type {
+	FuturesContractTerms,
 	FuturesGridOptions,
 	GridCalculation,
 	GridCalculatorFormValues,
@@ -111,16 +110,11 @@ export function calculateSpotGridInput(
 	);
 }
 
-/**
- * Calculates a futures grid with the general maintenance margin rate. `lot`
- * is the market's quantity step (see `FuturesGridInput`), or null without its
- * Binance limits.
- */
+/** Calculates a futures grid on the terms of its contract. */
 export function calculateFuturesGridInput(
 	input: GridInput,
 	{ currentPrice, ...options }: FuturesGridOptions,
-	contract: FuturesContract,
-	lot: Decimal | null,
+	terms: FuturesContractTerms,
 ): GridCalculation<FuturesGridEstimate> | null {
 	return calculateGrid(input, () => {
 		if (currentPrice === null)
@@ -128,10 +122,8 @@ export function calculateFuturesGridInput(
 		return calculateFuturesGrid({
 			...input,
 			...options,
-			contract,
+			...terms,
 			currentPrice,
-			lot,
-			maintenanceMarginRate: FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 		});
 	});
 }
@@ -157,15 +149,26 @@ function orderQuantityText(
 	return `Order quantity: ${amount}`;
 }
 
-// The quantity step of a futures market's orders: the USDT-M lot step in
-// coins, or the COIN-M contract value in USD; null without its limits.
-function futuresLot(
-	market: Exclude<GridMarket, "spot">,
+/**
+ * Returns the terms of a futures market's contract; those missing from its
+ * Binance limits are null. The lot is the USDT-M lot step in coins, or the
+ * COIN-M contract value in USD.
+ */
+export function futuresContractTerms(
+	market: FuturesMarket,
 	limits: GridLimitsResponse | null,
-): Decimal | null {
+): FuturesContractTerms {
 	const lot =
 		market === "usdm" ? limits?.usdm?.step_size : limits?.coinm?.contract_size;
-	return validPositiveNumber(lot) ? new GridDecimal(lot) : null;
+	const rate = limits?.[market]?.maintenance_margin_rate;
+	return {
+		contract: FUTURES_CONTRACTS[market],
+		lot: validPositiveNumber(lot) ? new GridDecimal(lot) : null,
+		maintenanceMarginRate: validPositiveNumber(rate)
+			? new GridDecimal(rate)
+			: null,
+		maxLeverage: limits?.[market]?.max_leverage ?? null,
+	};
 }
 
 function profitSplit(
@@ -436,18 +439,18 @@ export function gridMarketEstimate(
 			values: spotGridEstimateValues(calculation?.estimate ?? null),
 		};
 	}
-	const lot = futuresLot(market, limits);
-	const calculation = calculateFuturesGridInput(
-		input,
-		options,
-		FUTURES_CONTRACTS[market],
-		lot,
-	);
+	const terms = futuresContractTerms(market, limits);
+	const calculation = calculateFuturesGridInput(input, options, terms);
 	const futuresEstimate = calculation?.estimate ?? null;
 	return {
 		error: calculation?.error ?? null,
 		futuresEstimate,
-		values: futuresGridEstimateValues(futuresEstimate, market, baseAsset, lot),
+		values: futuresGridEstimateValues(
+			futuresEstimate,
+			market,
+			baseAsset,
+			terms.lot,
+		),
 	};
 }
 
@@ -468,10 +471,8 @@ export function gridMarketCountFits(
 		{
 			...input,
 			...options,
-			contract: FUTURES_CONTRACTS[market],
+			...futuresContractTerms(market, limits),
 			currentPrice,
-			lot: futuresLot(market, limits),
-			maintenanceMarginRate: FUTURES_GRID_MAINTENANCE_MARGIN_RATE,
 		},
 		gridCounts.min,
 		gridCounts.max,

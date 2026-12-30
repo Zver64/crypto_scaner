@@ -10,7 +10,10 @@ import {
 import { themeToVars } from "@mantine/vanilla-extract";
 import type Decimal from "decimal.js";
 
-import type { FuturesGridEstimate } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
+import type {
+	FuturesGridEstimate,
+	FuturesGridLiquidation,
+} from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 import {
 	formatAmount,
 	liquidationRangeBar,
@@ -20,6 +23,7 @@ import { LegendItem } from "@/features/instrument-analysis/grid-estimator/legend
 interface LiquidationRangeBarProps {
 	currentPrice: number | null;
 	estimate: FuturesGridEstimate;
+	liquidations: readonly FuturesGridLiquidation[];
 	priceUnit: string;
 }
 
@@ -31,12 +35,13 @@ const MARKER_WIDTH = 3;
 export function LiquidationRangeBar({
 	currentPrice,
 	estimate,
+	liquidations,
 	priceUnit,
 }: LiquidationRangeBarProps) {
 	const formatPrice = (price: Decimal | number) =>
 		formatAmount(price, priceUnit);
 	const { colors } = themeToVars(useMantineTheme());
-	const { liquidations, lowerPrice, upperPrice } = estimate;
+	const { lowerPrice, upperPrice } = estimate;
 	const bar = liquidationRangeBar(
 		lowerPrice,
 		upperPrice,

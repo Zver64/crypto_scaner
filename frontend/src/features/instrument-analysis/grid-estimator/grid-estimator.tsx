@@ -8,9 +8,9 @@ import {
 import { themeToVars } from "@mantine/vanilla-extract";
 
 import { SegmentedValueGroup } from "@/components/segmented-value-group";
-import { FUTURES_GRID_MAINTENANCE_MARGIN_RATE } from "@/features/instrument-analysis/grid-estimator/calculator/futures-grid";
 import { GRID_TYPE_OPTIONS } from "@/features/instrument-analysis/grid-estimator/config";
 import {
+	futuresContractTerms,
 	marginAsset,
 	profitSplitRows,
 } from "@/features/instrument-analysis/grid-estimator/estimate";
@@ -58,7 +58,10 @@ export function GridEstimator({
 	const { colors } = themeToVars(useMantineTheme());
 	const { anchor } = bounds;
 	const hasAnchor = anchor !== null;
-	const isFutures = market !== "spot";
+	const terms =
+		market === "spot"
+			? null
+			: futuresContractTerms(market, marketOptions.gridLimits);
 	const selectedRangePercent = formValues.rangePercent;
 	const canSelectRange =
 		hourlyRange !== null && dailyRange !== null && dailyRange > hourlyRange;
@@ -82,8 +85,13 @@ export function GridEstimator({
 					/>
 				)}
 			</form.Field>
-			{isFutures ? (
-				<FuturesControls disabled={disabled} form={form} market={market} />
+			{terms ? (
+				<FuturesControls
+					contractMaxLeverage={terms.maxLeverage}
+					disabled={disabled}
+					form={form}
+					market={market}
+				/>
 			) : null}
 			<Stack gap="sm">
 				<MarkupSliders
@@ -165,10 +173,11 @@ export function GridEstimator({
 				</Alert>
 			) : null}
 			<Stack aria-live="polite" gap="md">
-				{futuresEstimate ? (
+				{futuresEstimate?.liquidations ? (
 					<LiquidationRangeBar
 						currentPrice={anchor}
 						estimate={futuresEstimate}
+						liquidations={futuresEstimate.liquidations}
 						priceUnit={priceUnit}
 					/>
 				) : null}
@@ -181,12 +190,12 @@ export function GridEstimator({
 					})}
 				/>
 			</Stack>
-			{isFutures ? (
+			{terms?.maintenanceMarginRate ? (
 				<Text c="dimmed" size="sm">
 					Liquidation assumes the price moves straight to it without a completed
 					trade, with a{" "}
 					{formatRangePercent(
-						FUTURES_GRID_MAINTENANCE_MARGIN_RATE.times(100).toNumber(),
+						terms.maintenanceMarginRate.times(100).toNumber(),
 					)}{" "}
 					maintenance margin and no fees.
 				</Text>

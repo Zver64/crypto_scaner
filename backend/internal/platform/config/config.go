@@ -40,7 +40,10 @@ type ServerConfig struct {
 	SyncRetryAttempts        int
 	ShutdownTimeout          time.Duration
 	CoinGeckoDemoAPIKey      string
-	APIDocsEnabled           bool
+	// BinanceAPIKey and BinanceAPISecret are both set or both empty.
+	BinanceAPIKey    string
+	BinanceAPISecret string
+	APIDocsEnabled   bool
 }
 
 // LoadServer reads and validates server configuration from the environment.
@@ -70,6 +73,11 @@ func LoadServer() (ServerConfig, error) {
 		return ServerConfig{}, err
 	}
 	cfg.CoinGeckoDemoAPIKey = os.Getenv("COINGECKO_DEMO_API_KEY")
+	cfg.BinanceAPIKey = strings.TrimSpace(os.Getenv("BINANCE_API_KEY"))
+	cfg.BinanceAPISecret = strings.TrimSpace(os.Getenv("BINANCE_API_SECRET"))
+	if (cfg.BinanceAPIKey == "") != (cfg.BinanceAPISecret == "") {
+		return ServerConfig{}, fmt.Errorf("BINANCE_API_KEY and BINANCE_API_SECRET must be set together")
+	}
 	if cfg.APIDocsEnabled, err = boolean("API_DOCS_ENABLED", false); err != nil {
 		return ServerConfig{}, err
 	}

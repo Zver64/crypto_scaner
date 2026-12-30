@@ -59,4 +59,16 @@ export interface UsdmGridLimits {
      * @minimum 0
      */
   min_notional: number;
+  /**
+     * Maintenance margin rate of the contract's first leverage bracket, as a share of the position value; null when it is unavailable.
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  maintenance_margin_rate: number | null;
+  /**
+     * Maximum leverage of the contract's first leverage bracket; null when it is unavailable.
+     * @minimum 1
+     * @nullable
+     */
+  max_leverage: number | null;
 }

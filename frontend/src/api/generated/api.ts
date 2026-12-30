@@ -1457,6 +1457,11 @@ export const getGetInstrumentGridLimitsUrl = (symbol: string,) => {
  * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
  * `contract_size` converts contracts to USD and `equal_qty_precision`
  * is the precision of their base-asset equivalent.
+ *
+ * Liquidation price and leverage inputs of a futures market:
+ * `maintenance_margin_rate` and `max_leverage` of the contract's first
+ * leverage bracket. Both are null when the backend has no Binance API
+ * key or Binance's leverage brackets are unavailable.
  * @summary Get the Binance grid bot limits of an instrument
  * @param symbol Market symbol.
  */
@@ -1529,6 +1534,11 @@ export type GetInstrumentGridLimitsQueryError = ErrorType<BadRequestResponse | U
  * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
  * `contract_size` converts contracts to USD and `equal_qty_precision`
  * is the precision of their base-asset equivalent.
+ *
+ * Liquidation price and leverage inputs of a futures market:
+ * `maintenance_margin_rate` and `max_leverage` of the contract's first
+ * leverage bracket. Both are null when the backend has no Binance API
+ * key or Binance's leverage brackets are unavailable.
  * @summary Get the Binance grid bot limits of an instrument
  * @param symbol Market symbol.
  */
@@ -1566,6 +1576,11 @@ export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof get
  * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
  * `contract_size` converts contracts to USD and `equal_qty_precision`
  * is the precision of their base-asset equivalent.
+ *
+ * Liquidation price and leverage inputs of a futures market:
+ * `maintenance_margin_rate` and `max_leverage` of the contract's first
+ * leverage bracket. Both are null when the backend has no Binance API
+ * key or Binance's leverage brackets are unavailable.
  * @summary Get the Binance grid bot limits of an instrument
  * @param symbol Market symbol.
  */
@@ -1603,6 +1618,11 @@ export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof get
  * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
  * `contract_size` converts contracts to USD and `equal_qty_precision`
  * is the precision of their base-asset equivalent.
+ *
+ * Liquidation price and leverage inputs of a futures market:
+ * `maintenance_margin_rate` and `max_leverage` of the contract's first
+ * leverage bracket. Both are null when the backend has no Binance API
+ * key or Binance's leverage brackets are unavailable.
  * @summary Get the Binance grid bot limits of an instrument
  * @param symbol Market symbol.
  */
@@ -1634,6 +1654,11 @@ export function useGetInstrumentGridLimits<TData = Awaited<ReturnType<typeof get
  * at `average_price` (spot) or `mark_price` (futures). On COIN-M,
  * `contract_size` converts contracts to USD and `equal_qty_precision`
  * is the precision of their base-asset equivalent.
+ *
+ * Liquidation price and leverage inputs of a futures market:
+ * `maintenance_margin_rate` and `max_leverage` of the contract's first
+ * leverage bracket. Both are null when the backend has no Binance API
+ * key or Binance's leverage brackets are unavailable.
  * @summary Get the Binance grid bot limits of an instrument
  * @param symbol Market symbol.
  */

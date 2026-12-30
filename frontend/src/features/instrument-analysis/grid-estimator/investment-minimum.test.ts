@@ -21,7 +21,9 @@ const limits: GridLimitsResponse = {
 	},
 	symbol: "BTCUSDT",
 	usdm: {
+		maintenance_margin_rate: null,
 		mark_price: 62432,
+		max_leverage: null,
 		min_notional: 50,
 		min_qty: 0.001,
 		step_size: 0.001,

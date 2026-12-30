@@ -139,7 +139,8 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	if err != nil {
 		return app{}, fmt.Errorf("initialize favorites service: %w", err)
 	}
-	coinM := binance.NewCoinM()
+	binanceCredentials := binance.Credentials{APIKey: cfg.BinanceAPIKey, APISecret: cfg.BinanceAPISecret}
+	coinM := binance.NewCoinM(logger, binanceCredentials)
 	coinMPerpetuals, err := perpetuals.NewSynchronizer(coinM, store, logger, 24*time.Hour, time.Minute)
 	if err != nil {
 		return app{}, fmt.Errorf("initialize COIN-M perpetuals synchronizer: %w", err)
@@ -202,7 +203,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 		Analysis:      analysisService,
 		MarketTables:  marketTables,
 		History:       store,
-		GridLimits:    gridlimits.New(exchange, binance.NewUsdM(), coinM, store, logger, gridlimits.Options{}),
+		GridLimits:    gridlimits.New(exchange, binance.NewUsdM(logger, binanceCredentials), coinM, store, logger, gridlimits.Options{}),
 		Sessions:      sessions,
 		TelegramLogin: telegramLogin,
 		Authenticator: auth.NewAuthenticator(sessions, apiTokens, cfg.AdminTelegramID),

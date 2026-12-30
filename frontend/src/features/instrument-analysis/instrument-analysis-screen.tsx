@@ -41,6 +41,8 @@ export function InstrumentAnalysisScreen({
 	);
 	const chart = (
 		<CoinChart
+			drawings={page.drawings}
+			drawingsEditable={wide}
 			failed={page.indicators.failed}
 			fillHeight={wide}
 			priceLevels={page.gridLevels ?? undefined}

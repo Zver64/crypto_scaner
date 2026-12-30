@@ -65,6 +65,7 @@ func TestPostgresMigrationLifecycleAndSchemaOwnership(t *testing.T) {
 
 	wantRelations := []string{
 		"app.api_tokens",
+		"app.chart_drawings",
 		"app.coingecko_asset_mappings",
 		"app.coingecko_mapping_bootstrap",
 		"app.coingecko_market_caps",
@@ -122,7 +123,8 @@ func TestPostgresMigrationLifecycleAndSchemaOwnership(t *testing.T) {
 		"candles_instrument_id_fkey", "candles_low_positive", "candles_low_valid", "candles_open_positive",
 		"candles_pkey", "candles_quote_volume_nonnegative", "candles_supported_interval",
 		"candles_time_order", "candles_trade_count_nonnegative", "candles_values_finite",
-		"candles_volume_nonnegative", "coingecko_asset_mappings_coin_id_matches_status",
+		"candles_volume_nonnegative", "chart_drawings_instrument_id_fkey", "chart_drawings_pkey",
+		"chart_drawings_user_id_fkey", "coingecko_asset_mappings_coin_id_matches_status",
 		"coingecko_asset_mappings_pkey", "coingecko_asset_mappings_status_check",
 		"coingecko_mapping_bootstrap_id_check", "coingecko_mapping_bootstrap_pkey",
 		"coingecko_market_caps_market_cap_usd_check", "coingecko_market_caps_pkey", "coinm_perpetuals_pkey",

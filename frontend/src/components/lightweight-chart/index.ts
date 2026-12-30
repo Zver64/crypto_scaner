@@ -13,5 +13,6 @@ export {
 	itemAt,
 	itemCount,
 	itemIndex,
+	itemIndexBefore,
 	seriesItems,
 } from "@/components/lightweight-chart/utils";

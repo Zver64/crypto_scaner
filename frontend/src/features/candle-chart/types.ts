@@ -20,6 +20,7 @@ import type {
 	SeriesFillPoint,
 	SeriesItems,
 } from "@/components/lightweight-chart";
+import type { ChartDrawings } from "@/features/candle-chart/drawings/types";
 
 export interface PriceCandle {
 	open_time: string;
@@ -215,6 +216,10 @@ export interface ChartTradeMarkers {
 export interface PriceHistoryChartProps {
 	// Adds a toggle that draws the comparison line.
 	comparison?: PriceComparison;
+	// The user's drawings, shown over the candles.
+	drawings?: ChartDrawings;
+	// Adds the toolbar that draws and edits them.
+	drawingsEditable?: boolean;
 	// Immutable snapshots have no connection status or current live candle.
 	live?: boolean;
 	// Stretches the chart over the free height of its flex column parent,

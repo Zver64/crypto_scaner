@@ -7,6 +7,7 @@ import {
 	getGetReadinessQueryKey,
 	useDeleteSession,
 } from "@/api/generated/api";
+import { closeSavedDrawingsQueues } from "@/features/chart-drawings/saved-drawings";
 
 // Drops the signed-out user's data, then refetches the current user, whose 401
 // shows the sign-in screen.
@@ -31,6 +32,7 @@ export function SignOutButton() {
 		mutation: {
 			onSuccess: async () => {
 				// The session has ended, so unsaved changes cannot be kept anymore.
+				closeSavedDrawingsQueues(queryClient);
 				await navigate({ ignoreBlocker: true, to: "/" });
 				resetQueries(queryClient);
 			},

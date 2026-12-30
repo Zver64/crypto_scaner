@@ -78,6 +78,7 @@ type Dependencies struct {
 	LiveCandles chart.LiveCandles
 	Favorites   Favorites
 	Alerts      PriceAlerts
+	Drawings    Drawings
 	// ScannerIndicators and IndicatorTypes serve the administrator settings.
 	ScannerIndicators ScannerIndicators
 	IndicatorTypes    IndicatorTypes

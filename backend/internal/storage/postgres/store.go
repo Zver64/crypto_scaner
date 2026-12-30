@@ -9,6 +9,7 @@ import (
 
 	"crypto-scanner/internal/alerts"
 	"crypto-scanner/internal/auth"
+	"crypto-scanner/internal/drawings"
 	"crypto-scanner/internal/favorites"
 	"crypto-scanner/internal/market"
 	"crypto-scanner/internal/marketcap"
@@ -38,6 +39,7 @@ var (
 	_ favorites.Store       = (*Store)(nil)
 	_ alerts.CRUDStore      = (*Store)(nil)
 	_ alerts.MonitorStore   = (*Store)(nil)
+	_ drawings.Store        = (*Store)(nil)
 	_ marketcap.Store       = (*Store)(nil)
 	_ strategy.Store        = (*Store)(nil)
 	_ strategy.MonitorStore = (*Store)(nil)
@@ -91,8 +93,8 @@ func timePointer(value pgtype.Timestamptz) *time.Time {
 	return &result
 }
 
-// lockUser serializes the user's favorite and price alert writes and returns
-// the user's Telegram ID.
+// lockUser serializes the user's favorite, price alert, and chart drawing
+// writes and returns the user's Telegram ID.
 func lockUser(ctx context.Context, queries *generated.Queries, userID int64) (int64, error) {
 	telegramID, err := queries.LockUser(ctx, userID)
 	if err != nil {

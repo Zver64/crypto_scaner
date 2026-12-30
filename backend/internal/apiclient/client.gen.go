@@ -28,6 +28,8 @@ const (
 	APIErrorCodeApiTokenNotFound         APIErrorCode = "api_token_not_found"
 	APIErrorCodeBacktestBusy             APIErrorCode = "backtest_busy"
 	APIErrorCodeBacktestTooHeavy         APIErrorCode = "backtest_too_heavy"
+	APIErrorCodeDrawingIdTaken           APIErrorCode = "drawing_id_taken"
+	APIErrorCodeDrawingLimit             APIErrorCode = "drawing_limit"
 	APIErrorCodeDuplicateTarget          APIErrorCode = "duplicate_target"
 	APIErrorCodeFavoriteHasAlerts        APIErrorCode = "favorite_has_alerts"
 	APIErrorCodeFavoriteNotFound         APIErrorCode = "favorite_not_found"
@@ -69,6 +71,10 @@ func (e APIErrorCode) Valid() bool {
 	case APIErrorCodeBacktestBusy:
 		return true
 	case APIErrorCodeBacktestTooHeavy:
+		return true
+	case APIErrorCodeDrawingIdTaken:
+		return true
+	case APIErrorCodeDrawingLimit:
 		return true
 	case APIErrorCodeDuplicateTarget:
 		return true
@@ -231,6 +237,63 @@ const (
 func (e ChartAreaShapeKind) Valid() bool {
 	switch e {
 	case Area:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChartDrawingColor.
+const (
+	Blue   ChartDrawingColor = "blue"
+	Gray   ChartDrawingColor = "gray"
+	Green  ChartDrawingColor = "green"
+	Orange ChartDrawingColor = "orange"
+	Red    ChartDrawingColor = "red"
+	Violet ChartDrawingColor = "violet"
+	Yellow ChartDrawingColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the ChartDrawingColor enum.
+func (e ChartDrawingColor) Valid() bool {
+	switch e {
+	case Blue:
+		return true
+	case Gray:
+		return true
+	case Green:
+		return true
+	case Orange:
+		return true
+	case Red:
+		return true
+	case Violet:
+		return true
+	case Yellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChartDrawingKind.
+const (
+	HorizontalLine  ChartDrawingKind = "horizontal_line"
+	Ray             ChartDrawingKind = "ray"
+	Segment         ChartDrawingKind = "segment"
+	TrianglePattern ChartDrawingKind = "triangle_pattern"
+)
+
+// Valid indicates whether the value is a known member of the ChartDrawingKind enum.
+func (e ChartDrawingKind) Valid() bool {
+	switch e {
+	case HorizontalLine:
+		return true
+	case Ray:
+		return true
+	case Segment:
+		return true
+	case TrianglePattern:
 		return true
 	default:
 		return false
@@ -1120,6 +1183,57 @@ type ChartAreaShape struct {
 
 // ChartAreaShapeKind defines model for ChartAreaShape.Kind.
 type ChartAreaShapeKind string
+
+// ChartDrawing defines model for ChartDrawing.
+type ChartDrawing struct {
+	Color ChartDrawingColor `json:"color"`
+
+	// Id UUID the client gives a drawing, unique among the drawings of the user.
+	Id ChartDrawingID `json:"id"`
+
+	// Kind Shape of a drawing, which sets the number of its points:
+	// `horizontal_line` has 1, `segment` and `ray` have 2,
+	// `triangle_pattern` has 4: its peaks and troughs in turn.
+	Kind   ChartDrawingKind    `json:"kind"`
+	Points []ChartDrawingPoint `json:"points"`
+	Width  int                 `json:"width"`
+}
+
+// ChartDrawingColor defines model for ChartDrawingColor.
+type ChartDrawingColor string
+
+// ChartDrawingID UUID the client gives a drawing, unique among the drawings of the user.
+type ChartDrawingID = openapi_types.UUID
+
+// ChartDrawingInput defines model for ChartDrawingInput.
+type ChartDrawingInput struct {
+	Color ChartDrawingColor `json:"color"`
+
+	// Kind Shape of a drawing, which sets the number of its points:
+	// `horizontal_line` has 1, `segment` and `ray` have 2,
+	// `triangle_pattern` has 4: its peaks and troughs in turn.
+	Kind   ChartDrawingKind    `json:"kind"`
+	Points []ChartDrawingPoint `json:"points"`
+	Width  int                 `json:"width"`
+}
+
+// ChartDrawingKind Shape of a drawing, which sets the number of its points:
+// `horizontal_line` has 1, `segment` and `ray` have 2,
+// `triangle_pattern` has 4: its peaks and troughs in turn.
+type ChartDrawingKind string
+
+// ChartDrawingPoint defines model for ChartDrawingPoint.
+type ChartDrawingPoint struct {
+	Price float64 `json:"price"`
+
+	// Time From 1970 through 2199, not necessarily the time of a candle. A `horizontal_line` ignores it.
+	Time time.Time `json:"time"`
+}
+
+// ChartDrawingsResponse defines model for ChartDrawingsResponse.
+type ChartDrawingsResponse struct {
+	Items []ChartDrawing `json:"items"`
+}
 
 // ChartIndicatorCatalog defines model for ChartIndicatorCatalog.
 type ChartIndicatorCatalog struct {
@@ -2295,6 +2409,9 @@ type BacktestTooHeavy = ErrorResponse
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorResponse
 
+// ChartDrawingConflict defines model for ChartDrawingConflict.
+type ChartDrawingConflict = ErrorResponse
+
 // FavoriteConflict defines model for FavoriteConflict.
 type FavoriteConflict = ErrorResponse
 
@@ -2409,6 +2526,9 @@ type AnalyzeMarketJSONRequestBody = MarketAnalysisRequest
 
 // CreatePriceAlertJSONRequestBody defines body for CreatePriceAlert for application/json ContentType.
 type CreatePriceAlertJSONRequestBody = PriceAlertInput
+
+// SaveChartDrawingJSONRequestBody defines body for SaveChartDrawing for application/json ContentType.
+type SaveChartDrawingJSONRequestBody = ChartDrawingInput
 
 // AsSavedBacktestedStrategy returns the union data inside the BacktestedStrategy as a SavedBacktestedStrategy
 func (t BacktestedStrategy) AsSavedBacktestedStrategy() (SavedBacktestedStrategy, error) {
@@ -3285,6 +3405,34 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/instruments/{symbol}/candles (the `ListInstrumentCandles` operationId).
 	ListInstrumentCandles(ctx context.Context, symbol Symbol, params *ListInstrumentCandlesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListChartDrawings List the current user's chart drawings of an instrument
+	//
+	// Corresponds with GET /api/v1/instruments/{symbol}/drawings (the `ListChartDrawings` operationId).
+	ListChartDrawings(ctx context.Context, symbol Symbol, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteChartDrawing Delete a chart drawing
+	//
+	// Corresponds with DELETE /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `DeleteChartDrawing` operationId).
+	DeleteChartDrawing(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveChartDrawingWithBody Create a chart drawing or replace it whole
+	//
+	// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+	SaveChartDrawingWithBody(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveChartDrawing Create a chart drawing or replace it whole
+	//
+	// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+	SaveChartDrawing(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, body SaveChartDrawingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstrumentGridLimits Get the Binance grid bot limits of an instrument
 	//
@@ -4233,6 +4381,74 @@ func (c *Client) CreatePriceAlert(ctx context.Context, symbol Symbol, body Creat
 // Corresponds with GET /api/v1/instruments/{symbol}/candles (the `ListInstrumentCandles` operationId).
 func (c *Client) ListInstrumentCandles(ctx context.Context, symbol Symbol, params *ListInstrumentCandlesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListInstrumentCandlesRequest(c.Server, symbol, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListChartDrawings List the current user's chart drawings of an instrument
+//
+// Corresponds with GET /api/v1/instruments/{symbol}/drawings (the `ListChartDrawings` operationId).
+func (c *Client) ListChartDrawings(ctx context.Context, symbol Symbol, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChartDrawingsRequest(c.Server, symbol)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteChartDrawing Delete a chart drawing
+//
+// Corresponds with DELETE /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `DeleteChartDrawing` operationId).
+func (c *Client) DeleteChartDrawing(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteChartDrawingRequest(c.Server, symbol, drawingId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveChartDrawingWithBody Create a chart drawing or replace it whole
+//
+// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+func (c *Client) SaveChartDrawingWithBody(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveChartDrawingRequestWithBody(c.Server, symbol, drawingId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveChartDrawing Create a chart drawing or replace it whole
+//
+// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+func (c *Client) SaveChartDrawing(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, body SaveChartDrawingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveChartDrawingRequest(c.Server, symbol, drawingId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5738,6 +5954,135 @@ func NewListInstrumentCandlesRequest(server string, symbol Symbol, params *ListI
 	return req, nil
 }
 
+// NewListChartDrawingsRequest constructs an http.Request for the ListChartDrawings method
+func NewListChartDrawingsRequest(server string, symbol Symbol) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "symbol", symbol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/instruments/" + pathParam0 + "/drawings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteChartDrawingRequest constructs an http.Request for the DeleteChartDrawing method
+func NewDeleteChartDrawingRequest(server string, symbol Symbol, drawingId ChartDrawingID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "symbol", symbol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "drawing_id", drawingId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/instruments/" + pathParam0 + "/drawings/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSaveChartDrawingRequest calls the generic SaveChartDrawing builder with application/json body
+func NewSaveChartDrawingRequest(server string, symbol Symbol, drawingId ChartDrawingID, body SaveChartDrawingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSaveChartDrawingRequestWithBody(server, symbol, drawingId, "application/json", bodyReader)
+}
+
+// NewSaveChartDrawingRequestWithBody constructs an http.Request for the SaveChartDrawing method, with any body, and a specified content type
+func NewSaveChartDrawingRequestWithBody(server string, symbol Symbol, drawingId ChartDrawingID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "symbol", symbol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "drawing_id", drawingId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/instruments/" + pathParam0 + "/drawings/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInstrumentGridLimitsRequest constructs an http.Request for the GetInstrumentGridLimits method
 func NewGetInstrumentGridLimitsRequest(server string, symbol Symbol) (*http.Request, error) {
 	var err error
@@ -6371,6 +6716,38 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/instruments/{symbol}/candles (the `ListInstrumentCandles` operationId).
 	ListInstrumentCandlesWithResponse(ctx context.Context, symbol Symbol, params *ListInstrumentCandlesParams, reqEditors ...RequestEditorFn) (*ListInstrumentCandlesResponse, error)
+
+	// ListChartDrawingsWithResponse List the current user's chart drawings of an instrument
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/instruments/{symbol}/drawings (the `ListChartDrawings` operationId).
+	ListChartDrawingsWithResponse(ctx context.Context, symbol Symbol, reqEditors ...RequestEditorFn) (*ListChartDrawingsResponse, error)
+
+	// DeleteChartDrawingWithResponse Delete a chart drawing
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `DeleteChartDrawing` operationId).
+	DeleteChartDrawingWithResponse(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, reqEditors ...RequestEditorFn) (*DeleteChartDrawingResponse, error)
+
+	// SaveChartDrawingWithBodyWithResponse Create a chart drawing or replace it whole
+	//
+	// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+	SaveChartDrawingWithBodyWithResponse(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveChartDrawingResponse, error)
+
+	// SaveChartDrawingWithResponse Create a chart drawing or replace it whole
+	//
+	// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+	SaveChartDrawingWithResponse(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, body SaveChartDrawingJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveChartDrawingResponse, error)
 
 	// GetInstrumentGridLimitsWithResponse Get the Binance grid bot limits of an instrument
 	//
@@ -8917,6 +9294,220 @@ func (r ListInstrumentCandlesResponse) ContentType() string {
 	return ""
 }
 
+type ListChartDrawingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChartDrawingsResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthenticated
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccessDenied
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListChartDrawingsResponse) GetJSON200() *ChartDrawingsResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListChartDrawingsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListChartDrawingsResponse) GetJSON401() *Unauthenticated {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListChartDrawingsResponse) GetJSON403() *AccessDenied {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListChartDrawingsResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListChartDrawingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChartDrawingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChartDrawingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChartDrawingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteChartDrawingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthenticated
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccessDenied
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteChartDrawingResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteChartDrawingResponse) GetJSON401() *Unauthenticated {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteChartDrawingResponse) GetJSON403() *AccessDenied {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteChartDrawingResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteChartDrawingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteChartDrawingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteChartDrawingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteChartDrawingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SaveChartDrawingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChartDrawing
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthenticated
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AccessDenied
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *SymbolNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ChartDrawingConflict
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON200() *ChartDrawing {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON401() *Unauthenticated {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON403() *AccessDenied {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON404() *SymbolNotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON409() *ChartDrawingConflict {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SaveChartDrawingResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SaveChartDrawingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SaveChartDrawingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SaveChartDrawingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SaveChartDrawingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstrumentGridLimitsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9912,6 +10503,62 @@ func (c *ClientWithResponses) ListInstrumentCandlesWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseListInstrumentCandlesResponse(rsp)
+}
+
+// ListChartDrawingsWithResponse List the current user's chart drawings of an instrument
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/instruments/{symbol}/drawings (the `ListChartDrawings` operationId).
+func (c *ClientWithResponses) ListChartDrawingsWithResponse(ctx context.Context, symbol Symbol, reqEditors ...RequestEditorFn) (*ListChartDrawingsResponse, error) {
+	rsp, err := c.ListChartDrawings(ctx, symbol, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChartDrawingsResponse(rsp)
+}
+
+// DeleteChartDrawingWithResponse Delete a chart drawing
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `DeleteChartDrawing` operationId).
+func (c *ClientWithResponses) DeleteChartDrawingWithResponse(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, reqEditors ...RequestEditorFn) (*DeleteChartDrawingResponse, error) {
+	rsp, err := c.DeleteChartDrawing(ctx, symbol, drawingId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteChartDrawingResponse(rsp)
+}
+
+// SaveChartDrawingWithBodyWithResponse Create a chart drawing or replace it whole
+//
+// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+func (c *ClientWithResponses) SaveChartDrawingWithBodyWithResponse(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveChartDrawingResponse, error) {
+	rsp, err := c.SaveChartDrawingWithBody(ctx, symbol, drawingId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveChartDrawingResponse(rsp)
+}
+
+// SaveChartDrawingWithResponse Create a chart drawing or replace it whole
+//
+// The client chooses the id. Repeating the request changes nothing, and the last write wins.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/instruments/{symbol}/drawings/{drawing_id} (the `SaveChartDrawing` operationId).
+func (c *ClientWithResponses) SaveChartDrawingWithResponse(ctx context.Context, symbol Symbol, drawingId ChartDrawingID, body SaveChartDrawingJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveChartDrawingResponse, error) {
+	rsp, err := c.SaveChartDrawing(ctx, symbol, drawingId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveChartDrawingResponse(rsp)
 }
 
 // GetInstrumentGridLimitsWithResponse Get the Binance grid bot limits of an instrument
@@ -11998,6 +12645,178 @@ func ParseListInstrumentCandlesResponse(rsp *http.Response) (*ListInstrumentCand
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListChartDrawingsResponse parses an HTTP response from a ListChartDrawingsWithResponse call
+func ParseListChartDrawingsResponse(rsp *http.Response) (*ListChartDrawingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChartDrawingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChartDrawingsResponse
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccessDenied
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteChartDrawingResponse parses an HTTP response from a DeleteChartDrawingWithResponse call
+func ParseDeleteChartDrawingResponse(rsp *http.Response) (*DeleteChartDrawingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteChartDrawingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccessDenied
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSaveChartDrawingResponse parses an HTTP response from a SaveChartDrawingWithResponse call
+func ParseSaveChartDrawingResponse(rsp *http.Response) (*SaveChartDrawingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SaveChartDrawingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChartDrawing
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AccessDenied
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest SymbolNotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ChartDrawingConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest InternalError

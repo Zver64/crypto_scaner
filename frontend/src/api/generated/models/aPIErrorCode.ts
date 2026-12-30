@@ -43,6 +43,8 @@ export const APIErrorCode = {
   api_token_not_found: 'api_token_not_found',
   backtest_busy: 'backtest_busy',
   backtest_too_heavy: 'backtest_too_heavy',
+  drawing_id_taken: 'drawing_id_taken',
+  drawing_limit: 'drawing_limit',
   duplicate_target: 'duplicate_target',
   favorite_has_alerts: 'favorite_has_alerts',
   favorite_not_found: 'favorite_not_found',

@@ -37,6 +37,7 @@ tags:
   - name: Market Data
   - name: Favorites
   - name: Price Alerts
+  - name: Chart Drawings
   - name: Administration
 paths:
   /health/live:
@@ -476,6 +477,61 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/AccessDenied" }
         "404": { $ref: "#/components/responses/AlertNotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/instruments/{symbol}/drawings:
+    get:
+      operationId: listChartDrawings
+      summary: List the current user's chart drawings of an instrument
+      tags: [Chart Drawings]
+      security: [{ sessionToken: [] }]
+      x-access: user
+      parameters: [{ $ref: "#/components/parameters/Symbol" }]
+      responses:
+        "200":
+          description: Drawings in creation order; empty for an unknown symbol.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ChartDrawingsResponse" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AccessDenied" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/v1/instruments/{symbol}/drawings/{drawing_id}:
+    put:
+      operationId: saveChartDrawing
+      summary: Create a chart drawing or replace it whole
+      description: The client chooses the id. Repeating the request changes nothing, and the last write wins.
+      tags: [Chart Drawings]
+      security: [{ sessionToken: [] }]
+      x-access: user
+      parameters:
+        - { $ref: "#/components/parameters/Symbol" }
+        - { $ref: "#/components/parameters/ChartDrawingID" }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ChartDrawingInput" } } }
+      responses:
+        "200":
+          description: Saved drawing.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ChartDrawing" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AccessDenied" }
+        "404": { $ref: "#/components/responses/SymbolNotFound" }
+        "409": { $ref: "#/components/responses/ChartDrawingConflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    delete:
+      operationId: deleteChartDrawing
+      summary: Delete a chart drawing
+      tags: [Chart Drawings]
+      security: [{ sessionToken: [] }]
+      x-access: user
+      parameters:
+        - { $ref: "#/components/parameters/Symbol" }
+        - { $ref: "#/components/parameters/ChartDrawingID" }
+      responses:
+        "204": { description: The instrument has no such drawing of the current user any more. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/AccessDenied" }
         "500": { $ref: "#/components/responses/InternalError" }
   /api/v1/me:
     get:
@@ -1047,6 +1103,11 @@ components:
         type: integer
         format: int64
         minimum: 1
+    ChartDrawingID:
+      name: drawing_id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ChartDrawingID" }
     ScannerIndicatorID:
       name: indicator_id
       in: path
@@ -1133,6 +1194,12 @@ components:
       content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
     AlertConflict:
       description: Duplicate target or per-instrument alert limit.
+      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+    ChartDrawingConflict:
+      description: |
+        `drawing_limit`: the user has the maximum number of drawings on the
+        instrument (`details.limit`). `drawing_id_taken`: the id belongs to a
+        drawing of the user on another instrument.
       content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
     AdministratorRequired:
       description: The user has no access or is not the scanner administrator.
@@ -1284,6 +1351,64 @@ components:
         items: { type: array, items: { $ref: "#/components/schemas/PriceAlert" } }
         count: { type: integer, minimum: 0 }
         limit: { type: integer, const: 10 }
+    ChartDrawingID:
+      description: UUID the client gives a drawing, unique among the drawings of the user.
+      type: string
+      format: uuid
+      pattern: "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    ChartDrawingKind:
+      type: string
+      description: |
+        Shape of a drawing, which sets the number of its points:
+        `horizontal_line` has 1, `segment` and `ray` have 2,
+        `triangle_pattern` has 4: its peaks and troughs in turn.
+      enum: [horizontal_line, segment, ray, triangle_pattern]
+    ChartDrawingColor:
+      type: string
+      enum: [yellow, blue, green, red, orange, violet, gray]
+    ChartDrawingPoint:
+      type: object
+      additionalProperties: false
+      required: [time, price]
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: From 1970 through 2199, not necessarily the time of a candle. A `horizontal_line` ignores it.
+        price:
+          type: number
+          format: double
+    ChartDrawingInput:
+      type: object
+      additionalProperties: false
+      required: [kind, points, color, width]
+      properties:
+        kind: { $ref: "#/components/schemas/ChartDrawingKind" }
+        points:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/ChartDrawingPoint" }
+        color: { $ref: "#/components/schemas/ChartDrawingColor" }
+        width: { type: integer, minimum: 1, maximum: 4 }
+    ChartDrawing:
+      type: object
+      additionalProperties: false
+      required: [id, kind, points, color, width]
+      properties:
+        id: { $ref: "#/components/schemas/ChartDrawingID" }
+        kind: { $ref: "#/components/schemas/ChartDrawingKind" }
+        points:
+          type: array
+          items: { $ref: "#/components/schemas/ChartDrawingPoint" }
+        color: { $ref: "#/components/schemas/ChartDrawingColor" }
+        width: { type: integer }
+    ChartDrawingsResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ChartDrawing" } }
     LivenessResponse:
       type: object
       additionalProperties: false
@@ -2287,6 +2412,8 @@ components:
             - api_token_not_found
             - backtest_busy
             - backtest_too_heavy
+            - drawing_id_taken
+            - drawing_limit
             - duplicate_target
             - favorite_has_alerts
             - favorite_not_found

@@ -15,6 +15,7 @@ import (
 	"crypto-scanner/internal/alerts"
 	"crypto-scanner/internal/analysis"
 	"crypto-scanner/internal/auth"
+	"crypto-scanner/internal/drawings"
 	"crypto-scanner/internal/favorites"
 	"crypto-scanner/internal/indicator"
 	"crypto-scanner/internal/market"
@@ -23,6 +24,8 @@ import (
 	"crypto-scanner/internal/scannerindicator"
 	"crypto-scanner/internal/storage/postgres"
 	"crypto-scanner/internal/strategy"
+
+	"github.com/google/uuid"
 )
 
 func TestPostgresStoreContracts(t *testing.T) {
@@ -341,6 +344,108 @@ func TestPostgresStoreContracts(t *testing.T) {
 		if _, err := store.RemoveFavorite(ctx, owner.ID, "ETHUSDT", true); err != nil {
 			t.Fatalf("clean concurrent alerts: %v", err)
 		}
+	})
+
+	t.Run("drawings belong to their user and instrument, keep their order, and are limited", func(t *testing.T) {
+		owner, _, err := store.GrantAccess(ctx, 301, "", "Owner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, _, err := store.GrantAccess(ctx, 302, "", "Other")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := db.Exec(ctx, `DELETE FROM app.users WHERE telegram_id IN (301, 302)`); err != nil {
+				t.Errorf("clean drawing owners: %v", err)
+			}
+		})
+		assertDrawings := func(userID int64, symbol string, want ...drawings.Drawing) {
+			t.Helper()
+			got, err := store.ListDrawings(ctx, userID, symbol)
+			if err != nil || len(got) != len(want) || len(want) > 0 && !reflect.DeepEqual(got, want) {
+				t.Fatalf("ListDrawings(%d, %s) = %+v, %v; want %+v", userID, symbol, got, err, want)
+			}
+		}
+
+		first, second := segment(), segment()
+		for _, drawing := range []drawings.Drawing{first, second} {
+			if err := store.SaveDrawing(ctx, owner.ID, "BTCUSDT", drawing); err != nil {
+				t.Fatal(err)
+			}
+		}
+		first.Kind, first.Points, first.Color, first.Width = drawings.HorizontalLine, first.Points[:1], drawings.Red, 4
+		if err := store.SaveDrawing(ctx, owner.ID, "BTCUSDT", first); err != nil {
+			t.Fatal(err)
+		}
+		assertDrawings(owner.ID, "BTCUSDT", first, second)
+
+		if err := store.SaveDrawing(ctx, owner.ID, "ETHUSDT", first); !errors.Is(err, drawings.ErrIDTaken) {
+			t.Fatalf("save of an id used on another instrument = %v, want ErrIDTaken", err)
+		}
+		if err := store.SaveDrawing(ctx, owner.ID, "MISSINGUSDT", segment()); !errors.Is(err, market.ErrInstrumentNotFound) {
+			t.Fatalf("save on an unknown instrument = %v, want ErrInstrumentNotFound", err)
+		}
+
+		// Another user may use the same id, and changes only their own drawing.
+		foreign := segment()
+		foreign.ID = first.ID
+		if err := store.SaveDrawing(ctx, other.ID, "ETHUSDT", foreign); err != nil {
+			t.Fatal(err)
+		}
+		assertDrawings(other.ID, "BTCUSDT")
+		assertDrawings(other.ID, "ETHUSDT", foreign)
+		if err := store.DeleteDrawing(ctx, other.ID, "BTCUSDT", second.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.DeleteDrawing(ctx, owner.ID, "ETHUSDT", first.ID); err != nil {
+			t.Fatal(err)
+		}
+		assertDrawings(owner.ID, "BTCUSDT", first, second)
+		for range 2 {
+			if err := store.DeleteDrawing(ctx, owner.ID, "BTCUSDT", second.ID); err != nil {
+				t.Fatalf("DeleteDrawing() = %v", err)
+			}
+		}
+		assertDrawings(owner.ID, "BTCUSDT", first)
+
+		for range drawings.MaxPerInstrument - 2 {
+			if err := store.SaveDrawing(ctx, owner.ID, "BTCUSDT", segment()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const concurrent = 5
+		results := make(chan error, concurrent)
+		for range concurrent {
+			go func() { results <- store.SaveDrawing(ctx, owner.ID, "BTCUSDT", segment()) }()
+		}
+		var succeeded, limited int
+		for range concurrent {
+			switch err := <-results; {
+			case err == nil:
+				succeeded++
+			case errors.Is(err, drawings.ErrLimit):
+				limited++
+			default:
+				t.Errorf("concurrent save = %v", err)
+			}
+		}
+		if succeeded != 1 || limited != concurrent-1 {
+			t.Fatalf("concurrent saves at the last free place: %d succeeded and %d limited", succeeded, limited)
+		}
+		first.Color = drawings.Green
+		if err := store.SaveDrawing(ctx, owner.ID, "BTCUSDT", first); err != nil {
+			t.Fatalf("replacement at the limit = %v", err)
+		}
+		if err := store.SaveDrawing(ctx, owner.ID, "ETHUSDT", segment()); err != nil {
+			t.Fatalf("save on another instrument = %v", err)
+		}
+
+		if _, err := store.DeleteUser(ctx, owner.TelegramID); err != nil {
+			t.Fatal(err)
+		}
+		assertDrawings(owner.ID, "BTCUSDT")
+		assertDrawings(other.ID, "ETHUSDT", foreign)
 	})
 
 	t.Run("database selection excludes stablecoins before ranking and limit", func(t *testing.T) {
@@ -765,6 +870,9 @@ func TestPostgresStoreContracts(t *testing.T) {
 		if _, err := store.UpsertCandlesWithChanges(ctx, []market.Candle{{InstrumentID: goneID, Interval: market.IntervalDay, OpenTime: open, CloseTime: open.Add(24*time.Hour - time.Millisecond), Open: 1, High: 1, Low: 1, Close: 1}}); err != nil {
 			t.Fatal(err)
 		}
+		if err := store.SaveDrawing(ctx, owner.ID, delisted.Symbol, segment()); err != nil {
+			t.Fatal(err)
+		}
 		if err := store.ApplyInstrumentSnapshot(ctx, listed); err != nil {
 			t.Fatal(err)
 		}
@@ -775,9 +883,9 @@ func TestPostgresStoreContracts(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(symbols, []string{"GONEUSDT"}) {
 			t.Fatalf("deletion after the grace period = %v, %v; want only GONEUSDT", symbols, err)
 		}
-		var remaining, candles int
-		if err := db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE symbol = 'KEPTUSDT'), (SELECT count(*) FROM binance_spot.candles WHERE instrument_id = $1) FROM binance_spot.instruments`, goneID).Scan(&remaining, &candles); err != nil || remaining != 1 || candles != 0 {
-			t.Fatalf("favorited instrument kept = %d, candles of the deleted one = %d, %v", remaining, candles, err)
+		var remaining, candles, drawn int
+		if err := db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE symbol = 'KEPTUSDT'), (SELECT count(*) FROM binance_spot.candles WHERE instrument_id = $1), (SELECT count(*) FROM app.chart_drawings WHERE instrument_id = $1) FROM binance_spot.instruments`, goneID).Scan(&remaining, &candles, &drawn); err != nil || remaining != 1 || candles != 0 || drawn != 0 {
+			t.Fatalf("favorited instrument kept = %d, candles of the deleted one = %d, its drawings = %d, %v", remaining, candles, drawn, err)
 		}
 	})
 
@@ -998,3 +1106,12 @@ func takeMessages(t *testing.T, store *postgres.Store, telegramID int64) []strin
 }
 
 func timePointer(value time.Time) *time.Time { return &value }
+
+// segment is a new drawing with an id of its own.
+func segment() drawings.Drawing {
+	start := time.Date(2026, time.March, 1, 0, 0, 0, 0, time.UTC)
+	return drawings.Drawing{
+		ID: uuid.New(), Kind: drawings.Segment, Color: drawings.Blue, Width: 2,
+		Points: []drawings.Point{{Time: start, Price: 0.1}, {Time: start.Add(time.Hour), Price: -2.5e-7}},
+	}
+}

@@ -25,6 +25,7 @@ var stubDependencies = httpapi.Dependencies{
 	LiveCandles:       struct{ chart.LiveCandles }{},
 	Favorites:         struct{ httpapi.Favorites }{},
 	Alerts:            struct{ httpapi.PriceAlerts }{},
+	Drawings:          struct{ httpapi.Drawings }{},
 	ScannerIndicators: struct{ httpapi.ScannerIndicators }{},
 	IndicatorTypes:    struct{ httpapi.IndicatorTypes }{},
 	Users:             struct{ httpapi.Users }{},

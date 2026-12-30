@@ -1,4 +1,5 @@
 import { CandlestickSeries, type IRange } from "lightweight-charts";
+import type { ReactNode } from "react";
 
 import {
 	Series,
@@ -13,7 +14,6 @@ import {
 import { MinMaxMarkers } from "@/features/candle-chart/min-max-markers";
 import { MinMaxPriceLines } from "@/features/candle-chart/min-max-price-lines";
 import { PriceLevelLines } from "@/features/candle-chart/price-level-lines";
-import { PriceMeasure } from "@/features/candle-chart/price-measure";
 import type {
 	ChartCandle,
 	ChartCandleSlot,
@@ -23,13 +23,12 @@ import type {
 import { getVisibleMinMax, isChartCandle } from "@/features/candle-chart/utils";
 
 interface CandleSeriesProps {
+	// The tools attached to the candles.
+	children: ReactNode;
 	// The close of the latest candle, which colors the price level steps.
 	currentPrice?: number;
 	data: SeriesItems<ChartCandleSlot>;
 	markers?: readonly ChartMarker[];
-	// The price measuring tool is selected.
-	measureArmed: boolean;
-	onMeasureDisarm(): void;
 	priceLevels?: readonly number[];
 	priceResolution: ValueResolution;
 	onActiveCandleChange(candle: ChartCandle | null): void;
@@ -37,12 +36,11 @@ interface CandleSeriesProps {
 }
 
 export function CandleSeries({
+	children,
 	currentPrice,
 	data,
 	markers,
-	measureArmed,
 	onActiveCandleChange,
-	onMeasureDisarm,
 	priceLevels,
 	priceResolution,
 	visibleRange,
@@ -78,7 +76,7 @@ export function CandleSeries({
 			) : markers ? (
 				<SeriesMarkers markers={markers} />
 			) : null}
-			<PriceMeasure armed={measureArmed} onDisarm={onMeasureDisarm} />
+			{children}
 		</Series>
 	);
 }

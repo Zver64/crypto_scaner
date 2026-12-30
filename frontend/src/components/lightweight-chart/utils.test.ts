@@ -2,6 +2,7 @@ import type { UTCTimestamp } from "lightweight-charts";
 import { describe, expect, it } from "vitest";
 
 import {
+	changedOptions,
 	itemIndex,
 	itemsInRange,
 	itemUpdates,
@@ -99,4 +100,14 @@ describe("item search", () => {
 		expect(times(55, 99)).toEqual([50, 60]);
 		expect(times(-9, 99)).toEqual([10, 20, 30, 40, 50, 60]);
 	});
+});
+
+it("applies only the options that changed", () => {
+	const timeScale = { barSpacing: 7.5 };
+	expect(
+		changedOptions(
+			{ handleScroll: true, timeScale },
+			{ handleScroll: false, timeScale: { ...timeScale } },
+		),
+	).toEqual({ handleScroll: false });
 });

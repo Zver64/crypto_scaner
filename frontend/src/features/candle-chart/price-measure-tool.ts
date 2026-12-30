@@ -27,6 +27,11 @@ interface PriceMeasureToolOptions {
 	// Called when the tool disarms itself: a measurement placed with it is done
 	// or cleared.
 	onDisarm(): void;
+	// Called when a measurement starts to follow the pointer, and when it no
+	// longer does.
+	onMeasuringChange(measuring: boolean): void;
+	// Whether another tool took the click just made.
+	isClickTaken(): boolean;
 }
 
 export interface PriceMeasureTool extends ISeriesPrimitive<Time> {
@@ -34,6 +39,8 @@ export interface PriceMeasureTool extends ISeriesPrimitive<Time> {
 	// so the owner calls detached then to remove the event listeners.
 	detached(): void;
 	setArmed(armed: boolean): void;
+	// Drops the measurement that follows the pointer.
+	cancel(): void;
 }
 
 // Where a finger touched the chart and where the crosshair was then.
@@ -66,7 +73,9 @@ interface MeasureBox {
 // clears the measurement. Points snap to the open, high, low or close of a
 // candle.
 export function createPriceMeasureTool({
+	isClickTaken,
 	onDisarm,
+	onMeasuringChange,
 }: PriceMeasureToolOptions): PriceMeasureTool {
 	let host: SeriesAttachedParameter<Time> | null = null;
 	let measure: PriceMeasure | null = null;
@@ -115,8 +124,11 @@ export function createPriceMeasureTool({
 		zOrder: () => "top",
 	};
 
+	const isMeasuring = () => measure !== null && !measure.done;
 	const show = (next: PriceMeasure | null) => {
+		const wasMeasuring = isMeasuring();
 		measure = next;
+		if (isMeasuring() !== wasMeasuring) onMeasuringChange(!wasMeasuring);
 		host?.requestUpdate();
 	};
 	// The price of the candle nearest to a point of the candle pane.
@@ -140,6 +152,9 @@ export function createPriceMeasureTool({
 		host?.chart.setCrosshairPosition(point.price, point.time, host.series);
 		moveEnd(point);
 	};
+	const cancel = () => {
+		if (isMeasuring()) show(null);
+	};
 	const setArmed = (next: boolean) => {
 		if (next === armed) return;
 		armed = next;
@@ -148,7 +163,7 @@ export function createPriceMeasureTool({
 		if (host === null) return;
 		if (!armed) {
 			host.chart.clearCrosshairPosition();
-			if (measure !== null && !measure.done) show(null);
+			cancel();
 			return;
 		}
 		const at = pointAt(
@@ -184,7 +199,8 @@ export function createPriceMeasureTool({
 					disarm();
 					return;
 				}
-				const starts = armed || sourceEvent?.shiftKey === true;
+				const starts =
+					armed || (sourceEvent?.shiftKey === true && !isClickTaken());
 				show(starts && at !== null ? { done: false, from: at, to: at } : null);
 			};
 			const handleCrosshairMove: MouseEventHandler<Time> = ({
@@ -243,10 +259,12 @@ export function createPriceMeasureTool({
 				window.removeEventListener("keydown", handleKeyDown);
 			};
 		},
+		cancel,
 		detached() {
 			detach?.();
 			detach = null;
 			host = null;
+			cancel();
 		},
 		paneViews: () => [view],
 		setArmed,

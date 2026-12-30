@@ -136,7 +136,7 @@ const lockUser = `-- name: LockUser :one
 SELECT telegram_id FROM app.users WHERE id = $1 FOR UPDATE
 `
 
-// Serializes a user's favorite and price alert writes.
+// Serializes a user's favorite, price alert, and chart drawing writes.
 func (q *Queries) LockUser(ctx context.Context, id int64) (int64, error) {
 	row := q.db.QueryRow(ctx, lockUser, id)
 	var telegram_id int64

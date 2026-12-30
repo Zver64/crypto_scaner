@@ -18,6 +18,9 @@ export interface ChartCanvasProps {
 	"aria-label"?: string;
 	children: ReactNode;
 	className?: string;
+	// Whether a double click just made must not reset the heights of the panes,
+	// such as two clicks of a drawing tool.
+	keepsPaneHeights?(): boolean;
 	onVisibleLogicalRangeChange?(range: IRange<number> | null): void;
 	options: DeepPartial<TimeChartOptions>;
 	paneStretchFactors?: readonly number[];

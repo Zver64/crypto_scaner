@@ -30,5 +30,5 @@ VALUES ($1)
 ON CONFLICT (telegram_id) DO NOTHING;
 
 -- name: LockUser :one
--- Serializes a user's favorite and price alert writes.
+-- Serializes a user's favorite, price alert, and chart drawing writes.
 SELECT telegram_id FROM app.users WHERE id = $1 FOR UPDATE;

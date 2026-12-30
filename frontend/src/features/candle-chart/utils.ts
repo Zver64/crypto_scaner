@@ -741,7 +741,10 @@ function candleMarker(
 
 // Open time of the candle containing the given time, on the exchange's UTC
 // boundaries: weeks start on Monday, months on the first day.
-function candleOpenTime(value: string, interval: CandleInterval): UTCTimestamp {
+export function candleOpenTime(
+	value: string,
+	interval: CandleInterval,
+): UTCTimestamp {
 	const date = new Date(value);
 	if (interval === CandleInterval["1h"]) {
 		date.setUTCMinutes(0, 0, 0);

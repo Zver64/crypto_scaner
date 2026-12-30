@@ -3,6 +3,7 @@ import equal from "fast-deep-equal";
 
 import { criterionKeys } from "@/features/analysis/identifiers";
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
+import { useChartDrawings } from "@/features/chart-drawings/use-chart-drawings";
 import { gridCalculatorLevels } from "@/features/instrument-analysis/grid-estimator/estimate";
 import type { GridCalculatorFormValues } from "@/features/instrument-analysis/grid-estimator/types";
 import { useGridCalculatorForm } from "@/features/instrument-analysis/grid-estimator/use-grid-calculator-form";
@@ -40,6 +41,8 @@ export function useCoinPage(symbol: string, settings: VolatilitySettings) {
 		indicators.catalogs,
 		permission.allowed,
 	);
+	// Kept with their undo history while the page is open, whatever its layout.
+	const drawings = useChartDrawings(symbol, permission.allowed);
 	const current =
 		analysis.result?.symbol === symbol ? analysis.result : undefined;
 	const rangePercent = (key: string) => {
@@ -82,6 +85,7 @@ export function useCoinPage(symbol: string, settings: VolatilitySettings) {
 		// Shown once its prices are known.
 		calculatorReady,
 		chartSource,
+		drawings,
 		indicators,
 		gridLevels: calculatorReady ? gridLevels : null,
 	};

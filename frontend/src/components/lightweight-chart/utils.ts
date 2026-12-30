@@ -31,6 +31,26 @@ export function itemIndex(
 	return itemAt(items, index)?.time === time ? index : -1;
 }
 
+// The index of the last item at a time or before it, or -1.
+export function itemIndexBefore(
+	items: SeriesItems<{ time: number }>,
+	time: number,
+): number {
+	return firstIndex(items, (item) => item.time > time) - 1;
+}
+
+// The options whose values differ from the previous ones.
+export function changedOptions<T extends object>(
+	previous: T,
+	next: T,
+): Partial<T> {
+	const changed: Partial<T> = {};
+	for (const key of Object.keys(next) as (keyof T)[]) {
+		if (!equal(previous[key], next[key])) changed[key] = next[key];
+	}
+	return changed;
+}
+
 // The items in a range of the logical positions position returns, with one
 // more on each side, since what joins two items reaches over the edge.
 export function itemsInRange<T>(

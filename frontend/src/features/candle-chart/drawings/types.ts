@@ -1,0 +1,127 @@
+import type {
+	CandleInterval,
+	ChartDrawing,
+	ChartDrawingKind,
+} from "@/api/generated/models";
+import type { SeriesItems } from "@/components/lightweight-chart";
+import type { ChartCandleSlot } from "@/features/candle-chart/types";
+
+// Places on the candle pane are in pixels from its top left corner.
+export interface ScreenPoint {
+	x: number;
+	y: number;
+}
+export interface ScreenSize {
+	width: number;
+	height: number;
+}
+export interface ScreenLine {
+	from: ScreenPoint;
+	to: ScreenPoint;
+}
+export interface ScreenBox extends ScreenSize {
+	left: number;
+	top: number;
+}
+
+// The tool the pointer uses on the chart: the ruler or a drawing.
+export type ChartTool = "measure" | ChartDrawingKind;
+
+// A created drawing has no before, a deleted one has no after.
+export type DrawingChange =
+	| { before: null; after: ChartDrawing }
+	| { before: ChartDrawing; after: ChartDrawing | null };
+
+// Saves changes and takes them back.
+export interface DrawingHistory {
+	commit(change: DrawingChange): void;
+	undo(): void;
+	redo(): void;
+}
+
+export interface ChartDrawings {
+	history: DrawingHistory;
+	items: readonly ChartDrawing[];
+	// Until the saved drawings arrive, nothing can be drawn.
+	loaded: boolean;
+	// While locked, no drawing can be moved or deleted.
+	locked: boolean;
+	setLocked(locked: boolean): void;
+}
+
+// The scales of the candle pane. A position is the index of a candle slot,
+// which continues before the first and after the last one.
+export interface ChartScales {
+	pane: ScreenSize;
+	positionToX(position: number): number | null;
+	xToPosition(x: number): number | null;
+	priceToY(price: number): number | null;
+	yToPrice(y: number): number | null;
+}
+
+export interface DrawingCandles {
+	interval: CandleInterval;
+	slots: SeriesItems<ChartCandleSlot>;
+}
+
+export interface DrawingViewport extends ChartScales, DrawingCandles {
+	// The font size of the chart, which the size of the labels depends on.
+	fontSize: number;
+}
+
+// A letter in a badge over or under a point.
+export interface DrawingLabel {
+	point: ScreenPoint;
+	side: "above" | "below";
+	text: string;
+}
+
+// What a drawing consists of on the screen. The dashed lines and the area may
+// reach very far outside the pane.
+export interface DrawingShape {
+	lines: ScreenLine[];
+	dashedLines: ScreenLine[];
+	// The outline of the filled area.
+	area: ScreenPoint[] | null;
+	labels: DrawingLabel[];
+}
+
+// A drawing where it is on the screen.
+export interface DrawnDrawing extends DrawingShape {
+	drawing: ChartDrawing;
+	points: ScreenPoint[];
+}
+
+export type DrawingPart =
+	| { kind: "point"; index: number }
+	| { kind: "line" }
+	| { kind: "area" };
+
+export interface DrawingHit {
+	drawing: ChartDrawing;
+	part: DrawingPart;
+}
+
+export interface DrawingScene {
+	// In drawing order, the unfinished drawing last.
+	drawings: DrawnDrawing[];
+	// The points of the selected or unfinished drawing.
+	handles: { color: ChartDrawing["color"]; points: ScreenPoint[] } | null;
+	// The visible place of the selected drawing.
+	selection: ScreenBox | null;
+}
+
+// Where the panel of the selected drawing is placed, on the whole chart.
+export interface DrawingPanelAnchor {
+	box: ScreenBox;
+	// The candle pane, which the panel stays inside.
+	pane: ScreenBox;
+}
+
+export type DrawingCommand =
+	| "cancel"
+	| "copy"
+	| "paste"
+	| "redo"
+	| "remove"
+	| "undo";

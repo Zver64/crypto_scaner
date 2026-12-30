@@ -12,7 +12,8 @@ import {
 	useMatches,
 } from "@mantine/core";
 import { IconRuler } from "@tabler/icons-react";
-import { type CSSProperties, useState } from "react";
+import { CrosshairMode } from "lightweight-charts";
+import { type CSSProperties, useState, useSyncExternalStore } from "react";
 
 import type { CandleInterval, ChartPlacement } from "@/api/generated/models";
 import { ChartCanvas, itemAt, itemIndex } from "@/components/lightweight-chart";
@@ -32,6 +33,11 @@ import {
 	loadOlderThreshold,
 	minVisibleBars,
 } from "@/features/candle-chart/config";
+import { DrawingLayer } from "@/features/candle-chart/drawings/drawing-layer";
+import { DrawingPanel } from "@/features/candle-chart/drawings/drawing-panel";
+import { DrawingToolbar } from "@/features/candle-chart/drawings/drawing-toolbar";
+import { createDrawingEditor } from "@/features/candle-chart/drawings/editor";
+import { createPanelAnchorStore } from "@/features/candle-chart/drawings/panel-anchor-store";
 import { IndicatorLegend } from "@/features/candle-chart/indicator-legend";
 import {
 	chartIntervalOptions,
@@ -40,6 +46,7 @@ import {
 import { LineShapeSeries } from "@/features/candle-chart/line-shape-series";
 import { LiveStatus } from "@/features/candle-chart/live-status";
 import { MarkersShapeSeries } from "@/features/candle-chart/markers-shape-series";
+import { PriceMeasure } from "@/features/candle-chart/price-measure";
 import { SegmentsShapeSeries } from "@/features/candle-chart/segments-shape-series";
 import type {
 	ChartCandle,
@@ -68,6 +75,8 @@ export type {
 // while rendering and needs no memoization.
 export function PriceHistoryChart({
 	comparison,
+	drawings,
+	drawingsEditable = false,
 	fillHeight = false,
 	intervals,
 	live = true,
@@ -84,7 +93,19 @@ export function PriceHistoryChart({
 		: chartIntervalOptions;
 	const [activeCandle, setActiveCandle] = useState<ChartCandle | null>(null);
 	const [comparing, setComparing] = useState(false);
-	const [measureArmed, setMeasureArmed] = useState(false);
+	const [editor] = useState(createDrawingEditor);
+	const [panelAnchor] = useState(createPanelAnchorStore);
+	const { grab, selectedId, tool } = useSyncExternalStore(
+		editor.subscribe,
+		editor.getState,
+		editor.getState,
+	);
+	const measureArmed = tool === "measure";
+	const drawing = tool !== null && !measureArmed;
+	const selectedDrawing =
+		drawingsEditable && (grab === null || grab === "held")
+			? drawings?.items.find(({ id }) => id === selectedId)
+			: undefined;
 	usePriceComparison(comparison, comparing);
 	const colorScheme = useComputedColorScheme("dark");
 	// Phones give the chart the full card width and size it from the screen.
@@ -184,128 +205,180 @@ export function PriceHistoryChart({
 						</Button>
 					) : null}
 					<ActionIcon
-						onClick={() => setMeasureArmed(!measureArmed)}
+						onClick={() => editor.selectTool(measureArmed ? null : "measure")}
 						size="input-sm"
 						variant={measureArmed ? "filled" : "default"}
 					>
 						<IconRuler size={18} />
 					</ActionIcon>
 				</Group>
-				<Box pos="relative" style={fillStyle}>
-					{!hasCandles && !isLoading ? (
-						<Text c="dimmed">No closed candles are available.</Text>
+				<Group
+					align="stretch"
+					flex={fillHeight ? 1 : undefined}
+					gap="xs"
+					wrap="nowrap"
+				>
+					{drawings && drawingsEditable ? (
+						<DrawingToolbar
+							disabled={!drawings.loaded}
+							locked={drawings.locked}
+							onLockedChange={drawings.setLocked}
+							onSelect={editor.selectTool}
+							tool={tool}
+						/>
 					) : null}
-					<ChartCanvas
-						key={`${symbol}:${interval}`}
-						aria-label={`${symbol}: ${interval} candlestick history${live ? " with the current live candle" : " of the completed backtest"}. ${candleCount} candles loaded.${hasMore ? " Scroll left to load older candles." : " Earliest stored candle reached."}`}
-						onVisibleLogicalRangeChange={onVisibleLogicalRangeChange}
-						options={{
-							...baseOptions,
-							// A finger dragged on the chart moves the measurement instead.
-							handleScale: !measureArmed,
-							handleScroll: !measureArmed,
-							layout: {
-								...baseOptions.layout,
-								fontSize: chartFontSize[compact ? "compact" : "regular"],
-							},
-							// The left scale belongs to the comparison line.
-							leftPriceScale: {
-								...baseOptions.leftPriceScale,
-								visible: comparing,
-							},
-						}}
-						paneStretchFactors={[candleHeight, ...panes.map(() => paneHeight)]}
-						ref={chartRef}
-						role="img"
-						style={
-							fillHeight
-								? { flex: 1, minHeight: chartHeight, width: "100%" }
-								: { height: chartHeight, width: "100%" }
-						}
-					>
-						{/* Added first so the volume bars are drawn behind the candles. As the
-						first series to receive data, it also records the viewport first. */}
-						<VolumeSeries
-							data={series.volumes}
-							onBeforeDataChange={onBeforeDataChange}
-						/>
-						<CandleSeries
-							currentPrice={currentPrice}
-							data={series.candles}
-							markers={candleMarkers}
-							measureArmed={measureArmed}
-							onActiveCandleChange={setActiveCandle}
-							onMeasureDisarm={() => setMeasureArmed(false)}
-							priceLevels={priceLevels}
-							priceResolution={series.priceResolution}
-							visibleRange={visibleRange}
-						/>
-						{lines("overlay").map((shape) => (
-							<LineShapeSeries key={shape.id} shape={shape} />
-						))}
-						{comparison && comparing ? (
-							<ComparisonSeries comparison={comparison} interval={interval} />
+					<Box flex={1} miw={0} pos="relative" style={fillStyle}>
+						{!hasCandles && !isLoading ? (
+							<Text c="dimmed">No closed candles are available.</Text>
 						) : null}
-						{lines("volume").map((shape) => (
-							<LineShapeSeries key={shape.id} shape={shape} />
-						))}
-						{lines("pane").map((shape) => (
-							<LineShapeSeries key={shape.id} shape={shape} />
-						))}
-						{/* Added after the lines whose panes and scales they share, so the
-						lines keep the format of their scales. Markers on the candles are
-						among the markers of the candles. */}
-						{shapes.map((shape) => {
-							switch (shape.kind) {
-								case "area":
-									return <AreaShapeSeries key={shape.id} shape={shape} />;
-								case "markers":
-									return <MarkersShapeSeries key={shape.id} shape={shape} />;
-								case "segments":
-									return <SegmentsShapeSeries key={shape.id} shape={shape} />;
+						<ChartCanvas
+							key={`${symbol}:${interval}`}
+							aria-label={`${symbol}: ${interval} candlestick history${live ? " with the current live candle" : " of the completed backtest"}. ${candleCount} candles loaded.${hasMore ? " Scroll left to load older candles." : " Earliest stored candle reached."}`}
+							onVisibleLogicalRangeChange={onVisibleLogicalRangeChange}
+							options={{
+								...baseOptions,
+								crosshair: {
+									// A point of a drawing may be at any price.
+									mode:
+										drawing || grab === "point"
+											? CrosshairMode.Normal
+											: baseOptions.crosshair.mode,
+								},
+								// A finger dragged on the chart moves the measurement instead,
+								// and a held drawing moves with the pointer.
+								handleScale: !measureArmed,
+								handleScroll: !measureArmed && grab === null,
+								layout: {
+									...baseOptions.layout,
+									fontSize: chartFontSize[compact ? "compact" : "regular"],
+								},
+								// The left scale belongs to the comparison line.
+								leftPriceScale: {
+									...baseOptions.leftPriceScale,
+									visible: comparing,
+								},
+							}}
+							keepsPaneHeights={editor.tookDoubleClick}
+							paneStretchFactors={[
+								candleHeight,
+								...panes.map(() => paneHeight),
+							]}
+							ref={chartRef}
+							role="img"
+							style={
+								fillHeight
+									? { flex: 1, minHeight: chartHeight, width: "100%" }
+									: { height: chartHeight, width: "100%" }
 							}
-							return null;
-						})}
-					</ChartCanvas>
-					{/* The status, readout and legend lie over the chart, so they take
-					no height of their own and let the pointer through. */}
-					<Stack
-						gap={2}
-						left={0}
-						maw="75%"
-						pl={compact ? paperPadding : 0}
-						pos="absolute"
-						style={{ pointerEvents: "none", zIndex: 3 }}
-						top={0}
-					>
-						{live ? (
-							<LiveStatus
-								connection={connection}
-								error={error}
-								freshness={freshness}
+						>
+							{/* Added first so the volume bars are drawn behind the candles. As the
+							first series to receive data, it also records the viewport first. */}
+							<VolumeSeries
+								data={series.volumes}
+								onBeforeDataChange={onBeforeDataChange}
+							/>
+							<CandleSeries
+								currentPrice={currentPrice}
+								data={series.candles}
+								markers={candleMarkers}
+								onActiveCandleChange={setActiveCandle}
+								priceLevels={priceLevels}
+								priceResolution={series.priceResolution}
+								visibleRange={visibleRange}
+							>
+								<PriceMeasure
+									armed={measureArmed}
+									blocked={drawing}
+									isClickTaken={editor.tookClick}
+									onDisarm={() => editor.selectTool(null)}
+									onMeasuringChange={editor.setMeasuring}
+								/>
+								{drawings ? (
+									<DrawingLayer
+										drawings={drawings}
+										editable={drawingsEditable && drawings.loaded}
+										editor={editor}
+										interval={interval}
+										panelAnchor={panelAnchor}
+										slots={series.candles}
+									/>
+								) : null}
+							</CandleSeries>
+							{lines("overlay").map((shape) => (
+								<LineShapeSeries key={shape.id} shape={shape} />
+							))}
+							{comparison && comparing ? (
+								<ComparisonSeries comparison={comparison} interval={interval} />
+							) : null}
+							{lines("volume").map((shape) => (
+								<LineShapeSeries key={shape.id} shape={shape} />
+							))}
+							{lines("pane").map((shape) => (
+								<LineShapeSeries key={shape.id} shape={shape} />
+							))}
+							{/* Added after the lines whose panes and scales they share, so the
+							lines keep the format of their scales. Markers on the candles are
+							among the markers of the candles. */}
+							{shapes.map((shape) => {
+								switch (shape.kind) {
+									case "area":
+										return <AreaShapeSeries key={shape.id} shape={shape} />;
+									case "markers":
+										return <MarkersShapeSeries key={shape.id} shape={shape} />;
+									case "segments":
+										return <SegmentsShapeSeries key={shape.id} shape={shape} />;
+								}
+								return null;
+							})}
+						</ChartCanvas>
+						{/* The status, readout and legend lie over the chart, so they take
+						no height of their own and let the pointer through. */}
+						<Stack
+							gap={2}
+							left={0}
+							maw="75%"
+							pl={compact ? paperPadding : 0}
+							pos="absolute"
+							style={{ pointerEvents: "none", zIndex: 3 }}
+							top={0}
+						>
+							{live ? (
+								<LiveStatus
+									connection={connection}
+									error={error}
+									freshness={freshness}
+								/>
+							) : null}
+							{readoutCandle ? <ChartReadout candle={readoutCandle} /> : null}
+							{readoutCandle ? <IndicatorLegend groups={legendGroups} /> : null}
+						</Stack>
+						{drawings && selectedDrawing ? (
+							<DrawingPanel
+								anchor={panelAnchor}
+								drawing={selectedDrawing}
+								editor={editor}
+								locked={drawings.locked}
 							/>
 						) : null}
-						{readoutCandle ? <ChartReadout candle={readoutCandle} /> : null}
-						{readoutCandle ? <IndicatorLegend groups={legendGroups} /> : null}
-					</Stack>
-					{isLoading && !hasCandles ? (
-						<Center inset={0} pos="absolute">
-							<Loader aria-label={`Loading ${interval} candle history`} />
-						</Center>
-					) : null}
-					{/* A filling chart keeps the line's place, so the canvas does not
-					resize while older candles load. */}
-					{isLoadingMore || fillHeight ? (
-						<Text
-							c="dimmed"
-							size="xs"
-							style={isLoadingMore ? undefined : { visibility: "hidden" }}
-							ta="center"
-						>
-							Loading older candles…
-						</Text>
-					) : null}
-				</Box>
+						{isLoading && !hasCandles ? (
+							<Center inset={0} pos="absolute">
+								<Loader aria-label={`Loading ${interval} candle history`} />
+							</Center>
+						) : null}
+						{/* A filling chart keeps the line's place, so the canvas does not
+						resize while older candles load. */}
+						{isLoadingMore || fillHeight ? (
+							<Text
+								c="dimmed"
+								size="xs"
+								style={isLoadingMore ? undefined : { visibility: "hidden" }}
+								ta="center"
+							>
+								Loading older candles…
+							</Text>
+						) : null}
+					</Box>
+				</Group>
 			</Stack>
 		</PageBlock>
 	);

@@ -14,6 +14,7 @@ import (
 	"crypto-scanner/internal/chart"
 	"crypto-scanner/internal/closedindicator"
 	"crypto-scanner/internal/coingecko"
+	"crypto-scanner/internal/drawings"
 	"crypto-scanner/internal/exchange/binance"
 	"crypto-scanner/internal/favorites"
 	"crypto-scanner/internal/httpapi"
@@ -154,6 +155,10 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 	if err != nil {
 		return app{}, fmt.Errorf("initialize price alert service: %w", err)
 	}
+	drawingService, err := drawings.New(store)
+	if err != nil {
+		return app{}, fmt.Errorf("initialize drawings service: %w", err)
+	}
 
 	// Events, once every service exists and before any runs. Listeners never
 	// block, since HTTP handlers raise access and favorite changes.
@@ -212,6 +217,7 @@ func buildApp(ctx context.Context, cfg config.ServerConfig, logger *slog.Logger,
 		LiveCandles:   liveService,
 		Favorites:     favoriteService,
 		Alerts:        alertService,
+		Drawings:      drawingService,
 
 		ScannerIndicators: scannerIndicators,
 		IndicatorTypes:    indicatorRegistry,

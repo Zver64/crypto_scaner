@@ -70,6 +70,10 @@ import type {
   CandleHistoryLoadInput,
   CandleHistoryLoadJob,
   CandlePageResponse,
+  ChartDrawing,
+  ChartDrawingConflictResponse,
+  ChartDrawingInput,
+  ChartDrawingsResponse,
   ChartIndicatorCatalog,
   CurrentUser,
   ErrorResponse,
@@ -2805,6 +2809,386 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeletePriceAlertMutationOptions(options), queryClient);
+    }
+
+export type listChartDrawingsResponse200 = {
+  data: ChartDrawingsResponse
+  status: 200
+}
+
+export type listChartDrawingsResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type listChartDrawingsResponse401 = {
+  data: UnauthenticatedResponse
+  status: 401
+}
+
+export type listChartDrawingsResponse403 = {
+  data: AccessDeniedResponse
+  status: 403
+}
+
+export type listChartDrawingsResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
+export type listChartDrawingsResponseSuccess = (listChartDrawingsResponse200) & {
+  headers: Headers;
+};
+export type listChartDrawingsResponseError = (listChartDrawingsResponse400 | listChartDrawingsResponse401 | listChartDrawingsResponse403 | listChartDrawingsResponse500) & {
+  headers: Headers;
+};
+
+export const getListChartDrawingsUrl = (symbol: string,) => {
+
+
+
+
+  return `/api/v1/instruments/${encodeURIComponent(String(symbol))}/drawings`
+}
+
+/**
+ * @summary List the current user's chart drawings of an instrument
+ * @param symbol Market symbol.
+ */
+export const listChartDrawings = async (symbol: string, options?: Parameters<typeof apiFetch>[1]): Promise<listChartDrawingsResponseSuccess> => {
+
+  return apiFetch<listChartDrawingsResponseSuccess>(getListChartDrawingsUrl(symbol),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListChartDrawingsQueryKey = (symbol: string,) => {
+    const queryKey = [
+    `/api/v1/instruments/${symbol}/drawings`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listChartDrawings>>, ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>;
+    }
+
+
+export const getListChartDrawingsQueryOptions = <TData = Awaited<ReturnType<typeof listChartDrawings>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartDrawings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListChartDrawingsQueryKey(symbol);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listChartDrawings>>> = ({ signal }) => listChartDrawings(symbol, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: symbol !== null && symbol !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listChartDrawings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartDrawings>>, TError> }
+}
+
+export type ListChartDrawingsQueryResult = NonNullable<Awaited<ReturnType<typeof listChartDrawings>>>
+export type ListChartDrawingsQueryError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
+
+
+/**
+ * @summary List the current user's chart drawings of an instrument
+ * @param symbol Market symbol.
+ */
+export function useListChartDrawings<TData = Awaited<ReturnType<typeof listChartDrawings>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+ symbol: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartDrawings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listChartDrawings>>,
+          TError,
+          Awaited<ReturnType<typeof listChartDrawings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartDrawings>>, TError> }
+/**
+ * @summary List the current user's chart drawings of an instrument
+ * @param symbol Market symbol.
+ */
+export function useListChartDrawings<TData = Awaited<ReturnType<typeof listChartDrawings>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+ symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartDrawings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listChartDrawings>>,
+          TError,
+          Awaited<ReturnType<typeof listChartDrawings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartDrawings>>, TError> }
+/**
+ * @summary List the current user's chart drawings of an instrument
+ * @param symbol Market symbol.
+ */
+export function useListChartDrawings<TData = Awaited<ReturnType<typeof listChartDrawings>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+ symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartDrawings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartDrawings>>, TError> }
+/**
+ * @summary List the current user's chart drawings of an instrument
+ * @param symbol Market symbol.
+ */
+export function useListChartDrawings<TData = Awaited<ReturnType<typeof listChartDrawings>>, TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>>(
+ symbol: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listChartDrawings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartDrawings>>, TError> } {
+
+  const queryOptions = getListChartDrawingsQueryOptions(symbol,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listChartDrawings>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type saveChartDrawingResponse200 = {
+  data: ChartDrawing
+  status: 200
+}
+
+export type saveChartDrawingResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type saveChartDrawingResponse401 = {
+  data: UnauthenticatedResponse
+  status: 401
+}
+
+export type saveChartDrawingResponse403 = {
+  data: AccessDeniedResponse
+  status: 403
+}
+
+export type saveChartDrawingResponse404 = {
+  data: SymbolNotFoundResponse
+  status: 404
+}
+
+export type saveChartDrawingResponse409 = {
+  data: ChartDrawingConflictResponse
+  status: 409
+}
+
+export type saveChartDrawingResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
+export type saveChartDrawingResponseSuccess = (saveChartDrawingResponse200) & {
+  headers: Headers;
+};
+export type saveChartDrawingResponseError = (saveChartDrawingResponse400 | saveChartDrawingResponse401 | saveChartDrawingResponse403 | saveChartDrawingResponse404 | saveChartDrawingResponse409 | saveChartDrawingResponse500) & {
+  headers: Headers;
+};
+
+export const getSaveChartDrawingUrl = (symbol: string,
+    drawingId: string,) => {
+
+
+
+
+  return `/api/v1/instruments/${encodeURIComponent(String(symbol))}/drawings/${encodeURIComponent(String(drawingId))}`
+}
+
+/**
+ * The client chooses the id. Repeating the request changes nothing, and the last write wins.
+ * @summary Create a chart drawing or replace it whole
+ * @param symbol Market symbol.
+ */
+export const saveChartDrawing = async (symbol: string,
+    drawingId: string,
+    chartDrawingInput: ChartDrawingInput, options?: Parameters<typeof apiFetch>[1]): Promise<saveChartDrawingResponseSuccess> => {
+
+  return apiFetch<saveChartDrawingResponseSuccess>(getSaveChartDrawingUrl(symbol,drawingId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(chartDrawingInput)
+  }
+);}
+
+
+
+
+
+export const getSaveChartDrawingMutationKey = () => ['saveChartDrawing'] as const;
+
+export const getSaveChartDrawingMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | ChartDrawingConflictResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveChartDrawing>>, TError,SaveChartDrawingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveChartDrawing>>, TError,SaveChartDrawingMutationVariables, TContext> => {
+
+const mutationKey = getSaveChartDrawingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveChartDrawing>>, SaveChartDrawingMutationVariables> = (props) => {
+          const {symbol,drawingId,data} = props ?? {};
+
+          return  saveChartDrawing(symbol,drawingId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveChartDrawingMutationResult = NonNullable<Awaited<ReturnType<typeof saveChartDrawing>>>
+    export type SaveChartDrawingMutationBody = ChartDrawingInput
+    export type SaveChartDrawingMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | ChartDrawingConflictResponse | InternalErrorResponse>
+    export type SaveChartDrawingMutationVariables = {
+/** Market symbol. */
+symbol: string;drawingId: string;data: ChartDrawingInput}
+
+    /**
+ * The client chooses the id. Repeating the request changes nothing, and the last write wins.
+ * @summary Create a chart drawing or replace it whole
+ */
+export const useSaveChartDrawing = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | SymbolNotFoundResponse | ChartDrawingConflictResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveChartDrawing>>, TError,SaveChartDrawingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveChartDrawing>>,
+        TError,
+        SaveChartDrawingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveChartDrawingMutationOptions(options), queryClient);
+    }
+
+export type deleteChartDrawingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteChartDrawingResponse400 = {
+  data: BadRequestResponse
+  status: 400
+}
+
+export type deleteChartDrawingResponse401 = {
+  data: UnauthenticatedResponse
+  status: 401
+}
+
+export type deleteChartDrawingResponse403 = {
+  data: AccessDeniedResponse
+  status: 403
+}
+
+export type deleteChartDrawingResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
+export type deleteChartDrawingResponseSuccess = (deleteChartDrawingResponse204) & {
+  headers: Headers;
+};
+export type deleteChartDrawingResponseError = (deleteChartDrawingResponse400 | deleteChartDrawingResponse401 | deleteChartDrawingResponse403 | deleteChartDrawingResponse500) & {
+  headers: Headers;
+};
+
+export const getDeleteChartDrawingUrl = (symbol: string,
+    drawingId: string,) => {
+
+
+
+
+  return `/api/v1/instruments/${encodeURIComponent(String(symbol))}/drawings/${encodeURIComponent(String(drawingId))}`
+}
+
+/**
+ * @summary Delete a chart drawing
+ * @param symbol Market symbol.
+ */
+export const deleteChartDrawing = async (symbol: string,
+    drawingId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteChartDrawingResponseSuccess> => {
+
+  return apiFetch<deleteChartDrawingResponseSuccess>(getDeleteChartDrawingUrl(symbol,drawingId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteChartDrawingMutationKey = () => ['deleteChartDrawing'] as const;
+
+export const getDeleteChartDrawingMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteChartDrawing>>, TError,DeleteChartDrawingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteChartDrawing>>, TError,DeleteChartDrawingMutationVariables, TContext> => {
+
+const mutationKey = getDeleteChartDrawingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteChartDrawing>>, DeleteChartDrawingMutationVariables> = (props) => {
+          const {symbol,drawingId} = props ?? {};
+
+          return  deleteChartDrawing(symbol,drawingId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteChartDrawingMutationResult = NonNullable<Awaited<ReturnType<typeof deleteChartDrawing>>>
+
+    export type DeleteChartDrawingMutationError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>
+    export type DeleteChartDrawingMutationVariables = {
+/** Market symbol. */
+symbol: string;drawingId: string}
+
+    /** @summary Delete a chart drawing */
+export const useDeleteChartDrawing = <TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | AccessDeniedResponse | InternalErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteChartDrawing>>, TError,DeleteChartDrawingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteChartDrawing>>,
+        TError,
+        DeleteChartDrawingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteChartDrawingMutationOptions(options), queryClient);
     }
 
 export type getCurrentUserResponse200 = {

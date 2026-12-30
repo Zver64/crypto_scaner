@@ -16,11 +16,13 @@ import type {
 	ChartCanvasHandle,
 	ChartCanvasProps,
 } from "@/components/lightweight-chart/types";
+import { changedOptions } from "@/components/lightweight-chart/utils";
 
 export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(
 	function ChartCanvas(
 		{
 			children,
+			keepsPaneHeights,
 			onVisibleLogicalRangeChange,
 			options,
 			paneStretchFactors = [],
@@ -34,6 +36,7 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(
 		const optionsRef = useRef(options);
 		const rangeChangeRef = useRef(onVisibleLogicalRangeChange);
 		const paneStretchFactorsRef = useRef(paneStretchFactors);
+		const keepsPaneHeightsRef = useRef(keepsPaneHeights);
 
 		const [lifecycle] = useState((): ChartLifecycle => {
 			let chartApi: ReturnType<typeof createChart> | null = null;
@@ -131,15 +134,18 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(
 
 		useLayoutEffect(() => {
 			rangeChangeRef.current = onVisibleLogicalRangeChange;
-			if (equal(optionsRef.current, options)) return;
+			const previous = optionsRef.current;
+			if (equal(previous, options)) return;
 			optionsRef.current = options;
-			lifecycle.api().applyOptions(options);
+			// Applying the time scale options again would reset the user's zoom.
+			lifecycle.api().applyOptions(changedOptions(previous, options));
 		});
 
 		// Runs after every render, since series added by children create their
 		// panes; it changes the chart only when a pane's factor differs.
 		useLayoutEffect(() => {
 			paneStretchFactorsRef.current = paneStretchFactors;
+			keepsPaneHeightsRef.current = keepsPaneHeights;
 			lifecycle.applyPaneStretchFactors(paneStretchFactors);
 		});
 
@@ -148,6 +154,7 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(
 		useLayoutEffect(() => {
 			const chart = lifecycle.api();
 			const resetPaneHeights = () => {
+				if (keepsPaneHeightsRef.current?.()) return;
 				lifecycle.forgetPaneStretchFactors();
 				lifecycle.applyPaneStretchFactors(paneStretchFactorsRef.current);
 			};

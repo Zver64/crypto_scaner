@@ -18,6 +18,18 @@ type AppApiToken struct {
 	LastUsedAt pgtype.Timestamptz
 }
 
+type AppChartDrawing struct {
+	UserID       int64
+	ID           uuid.UUID
+	InstrumentID int64
+	Kind         string
+	Points       []byte
+	Color        string
+	Width        int32
+	CreatedAt    pgtype.Timestamptz
+	UpdatedAt    pgtype.Timestamptz
+}
+
 type AppCoingeckoAssetMapping struct {
 	BaseAsset    string
 	CoinID       pgtype.Text

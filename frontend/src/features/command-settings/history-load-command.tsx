@@ -77,8 +77,8 @@ export function HistoryLoadCommand() {
 				</Title>
 				<Text c="dimmed" size="sm">
 					Downloads older candles from Binance in the background, about one page
-					of 1,000 candles per second, so backtests can replay more history. It
-					runs only when started here.
+					of 1,000 candles per second, so charts and backtests can use more
+					history. It runs only when started here.
 				</Text>
 				<form.Field
 					name="coins"

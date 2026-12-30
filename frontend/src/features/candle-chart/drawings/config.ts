@@ -29,10 +29,14 @@ export const drawingAreaColors = {
 	gray: alpha(drawingColors.gray, areaOpacity),
 } satisfies Record<ChartDrawingColor, string>;
 
-// The color of a text or an icon on a drawing color: white is hard to read on
-// a light one.
+// The color of a text or an icon on a background: white is hard to read on a
+// light one.
+export function textColorOn(background: string): string {
+	return isLightColor(background) ? black : white;
+}
+
 export function drawingTextColor(color: ChartDrawingColor): string {
-	return isLightColor(drawingColors[color]) ? black : white;
+	return textColorOn(drawingColors[color]);
 }
 
 export const drawingWidths = [1, 2, 3, 4] as const;
@@ -52,9 +56,14 @@ export const drawingLabelGap = 8;
 export const drawingLabelPadding = 4;
 export const drawingLabelRadius = 3;
 export const drawingHitDistance = 6;
+export const drawingTouchDistance = 16;
 export const drawingSnapDistance = 8;
 // The library cancels a click and scrolls from the same distance, measured
 // along both axes together.
 export const drawingDragDistance = 5;
 export const drawingPasteOffset = 20;
 export const drawingPanelGap = 12;
+
+// The dashes of the library's crosshair and the gaps between them, in widths
+// of its line.
+export const crosshairDash = 6;

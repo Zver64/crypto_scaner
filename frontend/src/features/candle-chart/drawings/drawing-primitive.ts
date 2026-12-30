@@ -1,15 +1,18 @@
-import type {
-	IPrimitivePaneRenderer,
-	IPrimitivePaneView,
-	ISeriesPrimitive,
-	ISeriesPrimitiveAxisView,
-	Logical,
-	SeriesAttachedParameter,
-	Time,
+import {
+	type CrosshairOptions,
+	type IPrimitivePaneRenderer,
+	type IPrimitivePaneView,
+	type ISeriesPrimitive,
+	type ISeriesPrimitiveAxisView,
+	type Logical,
+	type SeriesAttachedParameter,
+	type Time,
+	TrackingModeExitMode,
 } from "lightweight-charts";
 
 import type { ChartDrawingColor } from "@/api/generated/models";
 import {
+	crosshairDash,
 	drawingAreaColors,
 	drawingColors,
 	drawingHandleColor,
@@ -18,6 +21,7 @@ import {
 	drawingLabelPadding,
 	drawingLabelRadius,
 	drawingTextColor,
+	textColorOn,
 } from "@/features/candle-chart/drawings/config";
 import type { DrawingEditor } from "@/features/candle-chart/drawings/editor";
 import {
@@ -38,6 +42,7 @@ import type {
 	ScreenSize,
 } from "@/features/candle-chart/drawings/types";
 import { labelExtent } from "@/features/candle-chart/drawings/viewport";
+import { formatChartTime } from "@/features/candle-chart/utils";
 import { isTextField } from "@/utils/text-field";
 
 export interface DrawingPrimitive extends ISeriesPrimitive<Time> {
@@ -56,7 +61,8 @@ export function createDrawingPrimitive(
 	let host: SeriesAttachedParameter<Time> | null = null;
 	let candles: DrawingCandles | null = null;
 	let scene: DrawingScene | null = null;
-	let axisViews: ISeriesPrimitiveAxisView[] = [];
+	let priceAxisViews: ISeriesPrimitiveAxisView[] = [];
+	let timeAxisViews: ISeriesPrimitiveAxisView[] = [];
 	let detach: (() => void) | null = null;
 
 	const viewport = (): DrawingViewport | null => {
@@ -79,7 +85,8 @@ export function createDrawingPrimitive(
 		draw: (target) =>
 			target.useMediaCoordinateSpace(({ context, mediaSize }) => {
 				if (host === null || scene === null) return;
-				const { fontFamily, fontSize } = host.chart.options().layout;
+				const { crosshair, layout } = host.chart.options();
+				const { fontFamily, fontSize } = layout;
 				context.font = `${fontSize}px ${fontFamily}`;
 				for (const drawn of scene.drawings) {
 					drawDrawing(context, drawn, mediaSize);
@@ -87,15 +94,19 @@ export function createDrawingPrimitive(
 						drawLabel(context, label, drawn.drawing.color, fontSize);
 					}
 				}
-				if (scene.handles === null) return;
-				context.fillStyle = drawingHandleColor;
-				context.strokeStyle = drawingColors[scene.handles.color];
-				context.lineWidth = drawingHandleLineWidth;
-				for (const { x, y } of scene.handles.points) {
-					context.beginPath();
-					context.arc(x, y, drawingHandleRadius, 0, 2 * Math.PI);
-					context.fill();
-					context.stroke();
+				if (scene.handles !== null) {
+					context.fillStyle = drawingHandleColor;
+					context.strokeStyle = drawingColors[scene.handles.color];
+					context.lineWidth = drawingHandleLineWidth;
+					for (const { x, y } of scene.handles.points) {
+						context.beginPath();
+						context.arc(x, y, drawingHandleRadius, 0, 2 * Math.PI);
+						context.fill();
+						context.stroke();
+					}
+				}
+				if (scene.crosshair !== null) {
+					drawCrosshair(context, scene.crosshair.place, crosshair, mediaSize);
 				}
 			}),
 	};
@@ -118,6 +129,19 @@ export function createDrawingPrimitive(
 					y: event.clientY - top,
 				};
 			};
+			// A finger held on the chart turns on the library's crosshair until the
+			// next tap. It must not stay after a press of a drawing tool or one that
+			// starts to aim, which is known only when the finger is lifted. The
+			// library reads the option after that, on touchend.
+			const chooseTrackingExit = () => {
+				const exitMode =
+					editor.tookClick() || editor.getState().grab === "aim"
+						? TrackingModeExitMode.OnTouchEnd
+						: TrackingModeExitMode.OnNextTap;
+				if (chart.options().trackingMode.exitMode !== exitMode) {
+					chart.applyOptions({ trackingMode: { exitMode } });
+				}
+			};
 			const handleDown = (event: PointerEvent) => {
 				const at = viewport();
 				// A click with Control is a right click on a Mac. Only the panes and
@@ -132,15 +156,30 @@ export function createDrawingPrimitive(
 					return;
 				}
 				pointerId = event.pointerId;
-				if (editor.press(place(event), at, event.shiftKey)) {
-					// Otherwise a text selected earlier would be copied, not the drawing.
-					getSelection()?.removeAllRanges();
-				}
+				const finger = event.pointerType === "touch";
+				const taken = finger
+					? editor.touch(place(event), at)
+					: editor.press(place(event), at, event.shiftKey);
+				// Otherwise a text selected earlier would be copied, not the drawing.
+				if (taken) getSelection()?.removeAllRanges();
+				if (finger) chooseTrackingExit();
+			};
+			// Two fingers zoom the chart, wherever the second one comes down.
+			const handleSecondFinger = (event: PointerEvent) => {
+				if (event.isPrimary || pointerId === null) return;
+				pointerId = null;
+				editor.cancelPress();
 			};
 			const handleMove = (event: PointerEvent) => {
 				const at = viewport();
 				if (at === null || !event.isPrimary) return;
-				if (pointerId === null && editor.getState().tool === null) return;
+				// Only a mouse moves over the chart without a press.
+				if (
+					pointerId === null &&
+					(event.pointerType === "touch" || editor.getState().tool === null)
+				) {
+					return;
+				}
 				editor.move(place(event), at);
 			};
 			const handleUp = (event: PointerEvent) => {
@@ -149,6 +188,19 @@ export function createDrawingPrimitive(
 				pointerId = null;
 				if (at === null) editor.cancelPress();
 				else editor.release(place(event), at);
+				if (event.pointerType === "touch") chooseTrackingExit();
+			};
+			// A tap of a drawing tool may show the panel of the drawing under the
+			// finger, and the browser would click it. The library prevents that only
+			// on the panes, not on the scales.
+			const handleTouchEnd = (event: TouchEvent) => {
+				if (
+					event.cancelable &&
+					event.target instanceof HTMLCanvasElement &&
+					editor.tookClick()
+				) {
+					event.preventDefault();
+				}
 			};
 			const handleCancel = (event: PointerEvent) => {
 				if (event.pointerId !== pointerId) return;
@@ -167,6 +219,8 @@ export function createDrawingPrimitive(
 			};
 
 			element.addEventListener("pointerdown", handleDown);
+			element.addEventListener("touchend", handleTouchEnd, { passive: false });
+			window.addEventListener("pointerdown", handleSecondFinger);
 			window.addEventListener("pointermove", handleMove);
 			window.addEventListener("pointerup", handleUp);
 			window.addEventListener("pointercancel", handleCancel);
@@ -174,6 +228,8 @@ export function createDrawingPrimitive(
 			const unsubscribe = editor.subscribe(requestUpdate);
 			detach = () => {
 				element.removeEventListener("pointerdown", handleDown);
+				element.removeEventListener("touchend", handleTouchEnd);
+				window.removeEventListener("pointerdown", handleSecondFinger);
 				window.removeEventListener("pointermove", handleMove);
 				window.removeEventListener("pointerup", handleUp);
 				window.removeEventListener("pointercancel", handleCancel);
@@ -191,7 +247,7 @@ export function createDrawingPrimitive(
 			host = null;
 		},
 		paneViews: () => [view],
-		priceAxisViews: () => axisViews,
+		priceAxisViews: () => priceAxisViews,
 		setCandles(next) {
 			if (
 				candles?.interval === next.interval &&
@@ -203,16 +259,18 @@ export function createDrawingPrimitive(
 			candles = next;
 			host?.requestUpdate();
 		},
+		timeAxisViews: () => timeAxisViews,
 		updateAllViews() {
 			const current = viewport();
 			scene = current && editor.scene(current);
-			axisViews = [];
+			priceAxisViews = [];
+			timeAxisViews = [];
 			if (host === null || current === null || scene === null) {
 				panelAnchor.set(null);
 				return;
 			}
 			const formatter = host.series.priceFormatter();
-			axisViews = scene.drawings.flatMap(({ drawing, points }) => {
+			priceAxisViews = scene.drawings.flatMap(({ drawing, points }) => {
 				const [point] = points;
 				const [saved] = drawing.points;
 				return drawingKinds[drawing.kind].priceOnly && point && saved
@@ -226,6 +284,27 @@ export function createDrawingPrimitive(
 						]
 					: [];
 			});
+			const { crosshair } = scene;
+			if (crosshair !== null) {
+				const { horzLine, vertLine } = host.chart.options().crosshair;
+				const { place, point } = crosshair;
+				priceAxisViews.push({
+					backColor: () => horzLine.labelBackgroundColor,
+					// Over the other labels, which do not make room for it.
+					coordinate: () => Number.MIN_SAFE_INTEGER,
+					fixedCoordinate: () => place.y,
+					text: () => formatter.format(point.price),
+					textColor: () => textColorOn(horzLine.labelBackgroundColor),
+				});
+				timeAxisViews = [
+					{
+						backColor: () => vertLine.labelBackgroundColor,
+						coordinate: () => place.x,
+						text: () => formatChartTime(point.time, current.interval),
+						textColor: () => textColorOn(vertLine.labelBackgroundColor),
+					},
+				];
+			}
 			const left = host.chart.priceScale("left").width();
 			const { selection } = scene;
 			panelAnchor.set(
@@ -274,6 +353,36 @@ function drawDrawing(
 		context.lineTo(to.x, to.y);
 	}
 	context.stroke();
+}
+
+// Looks like the crosshair of the chart.
+function drawCrosshair(
+	context: CanvasRenderingContext2D,
+	{ x, y }: ScreenPoint,
+	{ horzLine, vertLine }: CrosshairOptions,
+	{ height, width }: ScreenSize,
+) {
+	context.lineCap = "butt";
+	for (const { line, options } of [
+		{
+			line: { from: { x: 0, y }, to: { x: width, y } },
+			options: horzLine,
+		},
+		{
+			line: { from: { x, y: 0 }, to: { x, y: height } },
+			options: vertLine,
+		},
+	]) {
+		const dash = crosshairDash * options.width;
+		context.strokeStyle = options.color;
+		context.lineWidth = options.width;
+		context.setLineDash([dash, dash]);
+		context.beginPath();
+		context.moveTo(line.from.x, line.from.y);
+		context.lineTo(line.to.x, line.to.y);
+		context.stroke();
+	}
+	context.setLineDash([]);
 }
 
 function drawLabel(

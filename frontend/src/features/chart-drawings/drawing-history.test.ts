@@ -126,6 +126,20 @@ describe("createDrawingHistory", () => {
 		expect(shown()).toEqual([original]);
 	});
 
+	it("reports what can be undone and redone, also after a failure", async () => {
+		const { answer, history } = setUp([original]);
+		let shown = history.getState();
+		history.subscribe(() => {
+			shown = history.getState();
+		});
+		history.commit({ after: wide, before: original });
+		expect(shown).toEqual({ canRedo: false, canUndo: true });
+		history.undo();
+		expect(shown).toEqual({ canRedo: true, canUndo: false });
+		await answer("fail");
+		expect(shown).toEqual({ canRedo: false, canUndo: false });
+	});
+
 	it("drops the undone changes after a new one", () => {
 		const { history, shown } = setUp([original]);
 		history.commit({ after: wide, before: original });

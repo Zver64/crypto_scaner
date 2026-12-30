@@ -1,4 +1,5 @@
 import {
+	ActionIcon,
 	Box,
 	Button,
 	Center,
@@ -10,14 +11,20 @@ import {
 	useComputedColorScheme,
 	useMatches,
 } from "@mantine/core";
+import { IconMaximize, IconX } from "@tabler/icons-react";
 import { CrosshairMode } from "lightweight-charts";
-import { type CSSProperties, useState, useSyncExternalStore } from "react";
+import {
+	type CSSProperties,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 
 import type { CandleInterval, ChartPlacement } from "@/api/generated/models";
 import { ChartCanvas, itemAt, itemIndex } from "@/components/lightweight-chart";
-import { PageBlock } from "@/components/page-block";
 import { AreaShapeSeries } from "@/features/candle-chart/area-shape-series";
 import { CandleSeries } from "@/features/candle-chart/candle-series";
+import { ChartBlock } from "@/features/candle-chart/chart-block";
 import { timeChartOptions } from "@/features/candle-chart/chart-options";
 import { ChartReadout } from "@/features/candle-chart/chart-readout";
 import { ComparisonSeries } from "@/features/candle-chart/comparison-series";
@@ -31,11 +38,13 @@ import {
 	loadOlderThreshold,
 	minVisibleBars,
 } from "@/features/candle-chart/config";
+import { AnchoredPanel } from "@/features/candle-chart/drawings/anchored-panel";
 import { DrawingLayer } from "@/features/candle-chart/drawings/drawing-layer";
 import { DrawingPanel } from "@/features/candle-chart/drawings/drawing-panel";
 import { DrawingToolbar } from "@/features/candle-chart/drawings/drawing-toolbar";
 import { createDrawingEditor } from "@/features/candle-chart/drawings/editor";
 import { createPanelAnchorStore } from "@/features/candle-chart/drawings/panel-anchor-store";
+import { UndoButtons } from "@/features/candle-chart/drawings/undo-buttons";
 import { IndicatorLegend } from "@/features/candle-chart/indicator-legend";
 import {
 	candleIntervals,
@@ -95,17 +104,23 @@ export function PriceHistoryChart({
 	const [comparing, setComparing] = useState(false);
 	const [editor] = useState(createDrawingEditor);
 	const [panelAnchor] = useState(createPanelAnchorStore);
-	const { grab, selectedId, tool } = useSyncExternalStore(
+	const { grab, selectedId, tool, unfinished } = useSyncExternalStore(
 		editor.subscribe,
 		editor.getState,
 		editor.getState,
 	);
 	const measureArmed = tool === "measure";
 	const drawing = tool !== null && !measureArmed;
-	// The toolbar beside the chart takes the ruler from the row above it.
-	const toolbarDrawings = drawingsEditable ? drawings : undefined;
+	const aiming = grab === "aim";
+	// A chart that only shows the drawings opens over the whole screen to edit
+	// them. Its height on the page is kept meanwhile, so the page stays as it is.
+	const canFillScreen = drawings !== undefined && !drawingsEditable;
+	const blockRef = useRef<HTMLElement>(null);
+	const [pageHeight, setPageHeight] = useState<number | null>(null);
+	const fullScreen = canFillScreen && pageHeight !== null;
+	const editable = drawingsEditable || fullScreen;
 	const selectedDrawing =
-		drawingsEditable && (grab === null || grab === "held")
+		editable && (grab === null || grab === "held")
 			? drawings?.items.find(({ id }) => id === selectedId)
 			: undefined;
 	usePriceComparison(comparison, comparing);
@@ -160,10 +175,16 @@ export function PriceHistoryChart({
 		setActiveCandle(null);
 		setInterval(value);
 	};
-	// The hovered candle, or else the rightmost visible one.
-	const legendSlotIndex = activeCandle
-		? itemIndex(series.candles, activeCandle.time)
-		: lastVisibleCandleIndex(series.candles, visibleRange);
+	const toggleFullScreen = () => {
+		if (fullScreen) editor.reset();
+		setPageHeight(fullScreen ? null : (blockRef.current?.offsetHeight ?? null));
+	};
+	// The hovered candle, or else the rightmost visible one. A finger that aims
+	// is not on the candle of the crosshair.
+	const legendSlotIndex =
+		activeCandle && !aiming
+			? itemIndex(series.candles, activeCandle.time)
+			: lastVisibleCandleIndex(series.candles, visibleRange);
 	const legendSlot = itemAt(series.candles, legendSlotIndex);
 	const readoutCandle =
 		legendSlot && isChartCandle(legendSlot) ? legendSlot : undefined;
@@ -178,15 +199,55 @@ export function PriceHistoryChart({
 	const paneHeight = compact ? compactIndicatorPaneHeight : indicatorPaneHeight;
 	const chartHeight = candleHeight + panes.length * paneHeight;
 	const baseOptions = timeChartOptions[colorScheme][interval];
-	const fillStyle: CSSProperties | undefined = fillHeight
-		? { display: "flex", flex: 1, flexDirection: "column" }
+	const fills = fillHeight || fullScreen;
+	// On the whole screen the chart may be lower than on the page.
+	const fillStyle: CSSProperties | undefined = fills
+		? {
+				display: "flex",
+				flex: 1,
+				flexDirection: "column",
+				minHeight: fullScreen ? 0 : undefined,
+			}
 		: undefined;
+	const chartStyle: CSSProperties = fills
+		? { flex: 1, minHeight: fullScreen ? 0 : chartHeight }
+		: { height: chartHeight };
+	const toolbar =
+		drawings && editable ? (
+			<DrawingToolbar
+				disabled={!drawings.loaded}
+				locked={drawings.locked}
+				onLockedChange={drawings.setLocked}
+				onSelect={editor.selectTool}
+				orientation={fullScreen ? "horizontal" : "vertical"}
+				tool={tool}
+			>
+				{fullScreen ? (
+					<UndoButtons
+						canRedo={!unfinished && drawings.canRedo}
+						canUndo={unfinished || drawings.canUndo}
+						onRedo={editor.redo}
+						onUndo={editor.undo}
+					/>
+				) : null}
+			</DrawingToolbar>
+		) : null;
+	const panel =
+		drawings && selectedDrawing ? (
+			<DrawingPanel
+				drawing={selectedDrawing}
+				editor={editor}
+				forFinger={fullScreen}
+				locked={drawings.locked}
+			/>
+		) : null;
 
 	return (
-		<PageBlock
-			component="section"
+		<ChartBlock
+			heldHeight={fullScreen ? pageHeight : null}
 			px={compact ? 0 : paperPadding}
 			py={paperPadding}
+			ref={blockRef}
 			style={fillStyle}
 		>
 			<Stack gap="xs" style={fillStyle}>
@@ -206,25 +267,26 @@ export function PriceHistoryChart({
 							{comparison.label}
 						</Button>
 					) : null}
-					{toolbarDrawings ? null : (
-						<RulerButton onSelect={editor.selectTool} tool={tool} />
-					)}
+					<RulerButton onSelect={editor.selectTool} tool={tool} />
+					{canFillScreen ? (
+						<ActionIcon
+							aria-label={fullScreen ? "Close" : "Full screen"}
+							onClick={toggleFullScreen}
+							size="input-sm"
+							variant="default"
+						>
+							{fullScreen ? <IconX size={18} /> : <IconMaximize size={18} />}
+						</ActionIcon>
+					) : null}
 				</Group>
 				<Group
 					align="stretch"
-					flex={fillHeight ? 1 : undefined}
+					flex={fills ? 1 : undefined}
 					gap="xs"
+					mih={fullScreen ? 0 : undefined}
 					wrap="nowrap"
 				>
-					{toolbarDrawings ? (
-						<DrawingToolbar
-							disabled={!toolbarDrawings.loaded}
-							locked={toolbarDrawings.locked}
-							onLockedChange={toolbarDrawings.setLocked}
-							onSelect={editor.selectTool}
-							tool={tool}
-						/>
-					) : null}
+					{fullScreen ? null : toolbar}
 					<Box flex={1} miw={0} pos="relative" style={fillStyle}>
 						{!hasCandles && !isLoading ? (
 							<Text c="dimmed">No closed candles are available.</Text>
@@ -236,19 +298,30 @@ export function PriceHistoryChart({
 							options={{
 								...baseOptions,
 								crosshair: {
-									// A point of a drawing may be at any price.
-									mode:
-										drawing || grab === "point"
+									// A point of a drawing may be at any price. A finger aims
+									// with a crosshair of the drawings.
+									mode: aiming
+										? CrosshairMode.Hidden
+										: drawing || grab === "point"
 											? CrosshairMode.Normal
 											: baseOptions.crosshair.mode,
 								},
-								// A finger dragged on the chart moves the measurement instead,
-								// and a held drawing moves with the pointer.
-								handleScale: !measureArmed,
+								// A finger dragged on the chart moves the measurement or the
+								// crosshair instead, and a held drawing moves with the pointer.
+								// Two fingers still zoom while one aims.
+								handleScale: aiming
+									? {
+											axisDoubleClickReset: false,
+											axisPressedMouseMove: false,
+											mouseWheel: true,
+											pinch: true,
+										}
+									: !measureArmed,
 								handleScroll: !measureArmed && grab === null,
 								layout: {
 									...baseOptions.layout,
 									fontSize: chartFontSize[compact ? "compact" : "regular"],
+									panes: { enableResize: !aiming },
 								},
 								// The left scale belongs to the comparison line.
 								leftPriceScale: {
@@ -263,11 +336,12 @@ export function PriceHistoryChart({
 							]}
 							ref={chartRef}
 							role="img"
-							style={
-								fillHeight
-									? { flex: 1, minHeight: chartHeight, width: "100%" }
-									: { height: chartHeight, width: "100%" }
-							}
+							style={{
+								...chartStyle,
+								// The page must not take the finger from the chart.
+								touchAction: fullScreen || aiming ? "none" : undefined,
+								width: "100%",
+							}}
 						>
 							{/* Added first so the volume bars are drawn behind the candles. As the
 							first series to receive data, it also records the viewport first. */}
@@ -294,7 +368,7 @@ export function PriceHistoryChart({
 								{drawings ? (
 									<DrawingLayer
 										drawings={drawings}
-										editable={drawingsEditable && drawings.loaded}
+										editable={editable && drawings.loaded}
 										editor={editor}
 										interval={interval}
 										panelAnchor={panelAnchor}
@@ -350,14 +424,21 @@ export function PriceHistoryChart({
 							{readoutCandle ? <ChartReadout candle={readoutCandle} /> : null}
 							{readoutCandle ? <IndicatorLegend groups={legendGroups} /> : null}
 						</Stack>
-						{drawings && selectedDrawing ? (
-							<DrawingPanel
-								anchor={panelAnchor}
-								drawing={selectedDrawing}
-								editor={editor}
-								locked={drawings.locked}
-							/>
-						) : null}
+						{panel === null ? null : fullScreen ? (
+							<Box
+								bottom={0}
+								left={0}
+								mx="auto"
+								pos="absolute"
+								right={0}
+								style={{ zIndex: 4 }}
+								w="max-content"
+							>
+								{panel}
+							</Box>
+						) : (
+							<AnchoredPanel anchor={panelAnchor}>{panel}</AnchoredPanel>
+						)}
 						{isLoading && !hasCandles ? (
 							<Center inset={0} pos="absolute">
 								<Loader aria-label={`Loading ${interval} candle history`} />
@@ -365,7 +446,7 @@ export function PriceHistoryChart({
 						) : null}
 						{/* A filling chart keeps the line's place, so the canvas does not
 						resize while older candles load. */}
-						{isLoadingMore || fillHeight ? (
+						{isLoadingMore || fills ? (
 							<Text
 								c="dimmed"
 								size="xs"
@@ -377,7 +458,8 @@ export function PriceHistoryChart({
 						) : null}
 					</Box>
 				</Group>
+				{fullScreen ? <Box className="above-safe-area">{toolbar}</Box> : null}
 			</Stack>
-		</PageBlock>
+		</ChartBlock>
 	);
 }

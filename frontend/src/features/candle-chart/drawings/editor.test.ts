@@ -78,6 +78,7 @@ function setUp(saved: ChartDrawing[] = [], editable = true) {
 	const sync = () =>
 		editor.setInput({
 			drawings: {
+				...history.getState(),
 				history,
 				items: items(),
 				loaded: true,
@@ -107,6 +108,17 @@ function setUp(saved: ChartDrawing[] = [], editable = true) {
 		},
 		run: (command: DrawingCommand) => editor.run(command, current),
 		scene: () => editor.scene(current),
+		// Where the crosshair of a finger is.
+		crosshair: () => editor.scene(current).crosshair?.place ?? null,
+		tap(point: ScreenPoint) {
+			editor.touch(point, current);
+			editor.release(point, current);
+		},
+		swipe(from: ScreenPoint, to: ScreenPoint) {
+			editor.touch(from, current);
+			editor.move(to, current);
+			editor.release(to, current);
+		},
 		showInterval(interval: CandleInterval) {
 			current = { ...viewport, interval };
 			sync();
@@ -171,6 +183,7 @@ describe("drawing", () => {
 			grab: null,
 			selectedId: created?.id,
 			tool: null,
+			unfinished: false,
 		});
 	});
 
@@ -377,6 +390,8 @@ describe("dragging", () => {
 		editor.move(at(55, 60), viewport);
 		editor.setInput({
 			drawings: {
+				canRedo: false,
+				canUndo: false,
 				history: { commit() {}, redo() {}, undo() {} },
 				items: [{ ...segment }],
 				loaded: true,
@@ -387,6 +402,226 @@ describe("dragging", () => {
 			interval: "1d",
 		});
 		expect(editor.scene(viewport).drawings[0]?.points[0]?.y).toBe(60);
+	});
+});
+
+describe("drawing with a finger", () => {
+	it("places points at the crosshair, which moves as the finger does", () => {
+		const { crosshair, editor, items, swipe, tap } = setUp();
+		editor.selectTool("segment");
+		tap(at(45, 80));
+		expect(crosshair()).toEqual({ x: 45, y: 80 });
+		expect(editor.getState()).toMatchObject({ grab: "aim", unfinished: false });
+		swipe(at(200, 150), at(240, 130));
+		expect(crosshair()).toEqual({ x: 85, y: 60 });
+		tap(at(10, 10));
+		// Without a move, the next point would be in the same place.
+		tap(at(10, 10));
+		expect(items()).toEqual([]);
+		expect(editor.getState().unfinished).toBe(true);
+		swipe(at(10, 10), at(50, 50));
+		tap(at(290, 190));
+		const [created] = items();
+		expect(created?.points).toEqual([
+			{ price: 140, time: day(9) },
+			{ price: 100, time: day(13) },
+		]);
+		expect(editor.getState()).toEqual({
+			grab: null,
+			selectedId: created?.id,
+			tool: null,
+			unfinished: false,
+		});
+	});
+
+	it("scrolls the chart before the first tap", () => {
+		const { crosshair, editor, swipe } = setUp();
+		editor.selectTool("segment");
+		swipe(at(45, 80), at(95, 80));
+		expect(crosshair()).toBeNull();
+		expect(editor.getState().grab).toBeNull();
+	});
+
+	it("keeps the crosshair inside the pane and on the candle prices", () => {
+		const { crosshair, editor, swipe, tap } = setUp();
+		editor.selectTool("segment");
+		tap(at(45, 80));
+		swipe(at(45, 80), at(45, 181));
+		expect(crosshair()).toEqual({ x: 45, y: 188 });
+		swipe(at(45, 80), at(45, -500));
+		expect(crosshair()).toEqual({ x: 45, y: 0 });
+	});
+
+	it("takes back the placed points with an undo, not the saved drawing", () => {
+		const { crosshair, editor, items, swipe, tap } = setUp([segment]);
+		editor.selectTool("segment");
+		tap(at(45, 80));
+		tap(at(45, 80));
+		expect(editor.redo()).toBe(false);
+		editor.undo();
+		expect(items()).toEqual([segment]);
+		expect(editor.getState()).toMatchObject({
+			tool: "segment",
+			unfinished: false,
+		});
+		expect(crosshair()).toEqual({ x: 45, y: 80 });
+		tap(at(45, 80));
+		swipe(at(45, 80), at(85, 80));
+		tap(at(45, 80));
+		expect(items()).toHaveLength(2);
+	});
+});
+
+describe("moving a point with a finger", () => {
+	it("moves it with the crosshair and saves it once with a tap", () => {
+		const { crosshair, editor, items, swipe, tap, writes } = setUp([segment]);
+		// The drawing needs no selection before.
+		tap(at(112, 109));
+		expect(crosshair()).toEqual({ x: 105, y: 100 });
+		expect(editor.getState()).toMatchObject({
+			grab: "aim",
+			selectedId: "segment",
+			unfinished: true,
+		});
+		swipe(at(20, 20), at(40, 0));
+		swipe(at(20, 20), at(20, 0));
+		expect(editor.scene(viewport).drawings[0]?.points[1]).toEqual({
+			x: 125,
+			y: 60,
+		});
+		expect(writes()).toBe(0);
+		tap(at(20, 20));
+		expect(items()[0]?.points).toEqual([
+			segment.points[0],
+			{ price: 140, time: day(13) },
+		]);
+		expect(writes()).toBe(1);
+		expect(editor.getState()).toMatchObject({
+			grab: null,
+			selectedId: "segment",
+			unfinished: false,
+		});
+		editor.undo();
+		expect(items()).toEqual([segment]);
+	});
+
+	it("saves nothing when the crosshair was not moved", () => {
+		const { crosshair, editor, items, tap, writes } = setUp([segment]);
+		tap(at(105, 100));
+		tap(at(130, 120));
+		expect(crosshair()).toBeNull();
+		expect(items()).toEqual([segment]);
+		expect(writes()).toBe(0);
+		expect(editor.getState()).toMatchObject({
+			grab: null,
+			selectedId: "segment",
+		});
+	});
+
+	it("holds a horizontal line in the middle and moves only its price", () => {
+		const line = drawing("line", "horizontal_line", [[2, 100]]);
+		const { crosshair, items, swipe, tap } = setUp([line]);
+		tap(at(150, 105));
+		expect(crosshair()).toEqual({ x: 155, y: 100 });
+		swipe(at(20, 20), at(60, 60));
+		tap(at(20, 20));
+		expect(items()[0]?.points).toEqual([{ price: 60, time: day(2) }]);
+	});
+
+	it("does not move a drawing dragged by a point or a line", () => {
+		const { editor, items, swipe, tap } = setUp([segment]);
+		swipe(at(105, 100), at(145, 60));
+		expect(editor.getState()).toMatchObject({ grab: null, selectedId: null });
+		tap(at(55, 110));
+		expect(editor.getState()).toMatchObject({
+			grab: null,
+			selectedId: "segment",
+		});
+		swipe(at(55, 100), at(75, 80));
+		swipe(at(105, 100), at(145, 60));
+		expect(items()).toEqual([segment]);
+	});
+
+	it("takes the closest of the points in reach", () => {
+		const other = drawing("other", "segment", [
+			[12, 100],
+			[18, 100],
+		]);
+		const { editor, tap } = setUp([segment, other]);
+		tap(at(104, 100));
+		expect(editor.getState().selectedId).toBe("segment");
+	});
+
+	it("only selects a locked drawing", () => {
+		const { crosshair, editor, lock, tap } = setUp([segment]);
+		lock();
+		tap(at(105, 100));
+		expect(crosshair()).toBeNull();
+		expect(editor.getState().selectedId).toBe("segment");
+	});
+
+	it.each<[string, (chart: ReturnType<typeof setUp>) => void]>([
+		["another tool", ({ editor }) => editor.selectTool("ray")],
+		["the lock", ({ lock }) => lock()],
+		["another interval", ({ showInterval }) => showInterval("1w")],
+		["an undo", ({ editor }) => editor.undo()],
+		["Escape", ({ run }) => run("cancel")],
+		["the end of editing", ({ editor }) => editor.reset()],
+	])("is dropped by %s", (_, stop) => {
+		const chart = setUp([segment]);
+		chart.tap(at(105, 100));
+		chart.swipe(at(20, 20), at(40, 0));
+		stop(chart);
+		expect(chart.crosshair()).toBeNull();
+		expect(chart.editor.getState()).toMatchObject({
+			grab: null,
+			unfinished: false,
+		});
+		chart.lock(false);
+		chart.tap(at(290, 20));
+		expect(chart.items()).toEqual([segment]);
+	});
+
+	it("is dropped when the drawing disappears", () => {
+		const { click, crosshair, editor, items, tap } = setUp();
+		editor.selectTool("segment");
+		click(at(5, 100));
+		click(at(105, 100));
+		tap(at(105, 100));
+		expect(crosshair()).not.toBeNull();
+		editor.remove();
+		expect(items()).toEqual([]);
+		expect(editor.getState()).toMatchObject({ grab: null, selectedId: null });
+	});
+});
+
+describe("a second finger", () => {
+	it("cancels the press but not the aim", () => {
+		const { crosshair, editor, items, tap } = setUp([segment]);
+		tap(at(105, 100));
+		editor.touch(at(20, 20), viewport);
+		editor.move(at(60, 60), viewport);
+		editor.cancelPress();
+		editor.release(at(60, 60), viewport);
+		expect(crosshair()).toEqual({ x: 105, y: 100 });
+		expect(editor.getState().grab).toBe("aim");
+		expect(items()).toEqual([segment]);
+	});
+
+	it("keeps the selection and places no point", () => {
+		const { crosshair, editor, tap } = setUp([segment]);
+		tap(at(55, 100));
+		editor.touch(at(200, 20), viewport);
+		editor.cancelPress();
+		editor.release(at(200, 20), viewport);
+		expect(editor.getState().selectedId).toBe("segment");
+		editor.selectTool("ray");
+		tap(at(45, 80));
+		editor.touch(at(45, 80), viewport);
+		editor.cancelPress();
+		editor.release(at(45, 80), viewport);
+		expect(crosshair()).toEqual({ x: 45, y: 80 });
+		expect(editor.getState().unfinished).toBe(false);
 	});
 });
 
@@ -476,7 +711,12 @@ describe("intervals of a drawing", () => {
 		expect(selection).not.toBeNull();
 		toggle("1d");
 		expect(editor.getState().selectedId).toBe("segment");
-		expect(scene()).toEqual({ drawings: [], handles: null, selection });
+		expect(scene()).toEqual({
+			crosshair: null,
+			drawings: [],
+			handles: null,
+			selection,
+		});
 		toggle("1d");
 		expect(scene().drawings).toHaveLength(1);
 		expect(scene().handles).not.toBeNull();

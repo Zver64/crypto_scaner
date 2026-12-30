@@ -35,6 +35,11 @@ export function useChartDrawings(
 		queue.getPending,
 		queue.getPending,
 	);
+	const { canRedo, canUndo } = useSyncExternalStore(
+		history.subscribe,
+		history.getState,
+		history.getState,
+	);
 	// One lock for the drawings of every coin, kept in this browser.
 	const [locked, setLocked] = useLocalStorage({
 		defaultValue: false,
@@ -42,6 +47,8 @@ export function useChartDrawings(
 		key: "chart-drawings-locked",
 	});
 	return {
+		canRedo,
+		canUndo,
 		history,
 		items: withPendingWrites(query.data ?? noDrawings, pending),
 		loaded: query.data !== undefined,

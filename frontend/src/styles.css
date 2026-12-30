@@ -21,3 +21,8 @@ thead .sticky-first-column {
 tbody tr:where([data-hover]):hover > .sticky-first-column {
 	background-color: var(--tr-hover-bg);
 }
+
+/* Telegram sets the inset; elsewhere there is none. */
+.above-safe-area {
+	padding-bottom: var(--tg-safe-area-inset-bottom, 0px);
+}

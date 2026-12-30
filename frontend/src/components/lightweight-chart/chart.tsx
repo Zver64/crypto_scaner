@@ -120,7 +120,8 @@ export const ChartCanvas = forwardRef<ChartCanvasHandle, ChartCanvasProps>(
 			const resize = () => {
 				const { clientHeight, clientWidth } = container;
 				if (clientHeight > 0 && clientWidth > 0) {
-					chart.resize(clientWidth, clientHeight);
+					// Drawn at once, or the chart would be blank for one frame.
+					chart.resize(clientWidth, clientHeight, true);
 				}
 			};
 			const observer = new ResizeObserver(resize);

@@ -218,7 +218,8 @@ export interface PriceHistoryChartProps {
 	comparison?: PriceComparison;
 	// The user's drawings, shown over the candles.
 	drawings?: ChartDrawings;
-	// Adds the toolbar that draws and edits them.
+	// Adds the toolbar that draws and edits them. Without it, a button opens the
+	// chart over the whole screen, where they are drawn and edited.
 	drawingsEditable?: boolean;
 	// Immutable snapshots have no connection status or current live candle.
 	live?: boolean;

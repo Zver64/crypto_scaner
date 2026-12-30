@@ -1,31 +1,43 @@
-import { ActionIcon, Divider, Stack } from "@mantine/core";
+import { ActionIcon, Divider, Flex } from "@mantine/core";
 import { IconLock, IconLockOpen } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 
 import type { ChartDrawingKind } from "@/api/generated/models";
 import { drawingKinds } from "@/features/candle-chart/drawings/kinds";
 import type { ChartTool } from "@/features/candle-chart/drawings/types";
-import { RulerButton } from "@/features/candle-chart/ruler-button";
 
 interface DrawingToolbarProps {
-	// Disables only the figures; the ruler needs no saved drawings.
+	// More buttons at the end.
+	children?: ReactNode;
+	// Disables only the figures.
 	disabled: boolean;
 	locked: boolean;
 	onLockedChange(locked: boolean): void;
 	onSelect(tool: ChartTool | null): void;
+	orientation: "horizontal" | "vertical";
 	tool: ChartTool | null;
 }
 
 const kinds = Object.keys(drawingKinds) as ChartDrawingKind[];
 
 export function DrawingToolbar({
+	children,
 	disabled,
 	locked,
 	onLockedChange,
 	onSelect,
+	orientation,
 	tool,
 }: DrawingToolbarProps) {
+	const horizontal = orientation === "horizontal";
 	return (
-		<Stack flex="none" gap="xs">
+		// In a row, the seven buttons fit the width of a small phone.
+		<Flex
+			direction={horizontal ? "row" : "column"}
+			flex="none"
+			gap="xs"
+			justify={horizontal ? "center" : undefined}
+		>
 			{kinds.map((kind) => {
 				const { icon: KindIcon, label } = drawingKinds[kind];
 				const active = tool === kind;
@@ -42,8 +54,7 @@ export function DrawingToolbar({
 					</ActionIcon>
 				);
 			})}
-			<RulerButton onSelect={onSelect} tool={tool} />
-			<Divider />
+			<Divider orientation={horizontal ? "vertical" : "horizontal"} />
 			<ActionIcon
 				aria-label="Lock drawings"
 				onClick={() => onLockedChange(!locked)}
@@ -52,6 +63,7 @@ export function DrawingToolbar({
 			>
 				{locked ? <IconLock size={18} /> : <IconLockOpen size={18} />}
 			</ActionIcon>
-		</Stack>
+			{children}
+		</Flex>
 	);
 }

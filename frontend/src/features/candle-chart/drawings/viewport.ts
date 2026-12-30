@@ -6,6 +6,7 @@ import {
 	drawingLabelPadding,
 	drawingPasteOffset,
 	drawingSnapDistance,
+	drawingTouchDistance,
 } from "@/features/candle-chart/drawings/config";
 import {
 	distanceToLine,
@@ -48,6 +49,16 @@ export function drawnDrawing(
 	return { ...shape(points, viewport.pane), drawing, points };
 }
 
+// Where a point is on the screen, or null while it is unknown.
+export function placeOf(
+	viewport: DrawingViewport,
+	{ price, time }: ChartDrawingPoint,
+): ScreenPoint | null {
+	const x = timeToX(viewport, time);
+	const y = viewport.priceToY(price);
+	return x === null || y === null ? null : { x, y };
+}
+
 function timeToX(viewport: DrawingViewport, time: string): number | null {
 	const position = timePosition(viewport, time);
 	return position === null ? null : viewport.positionToX(position);
@@ -73,16 +84,14 @@ export function pointAt(
 	return { price: snaps ? candlePrice : price, time };
 }
 
-// The drawing with one point moved to a place on the screen. Within the same
-// candle the point keeps its exact time.
+// The drawing with one point moved to another one. Within the same candle the
+// point keeps its exact time.
 export function withMovedPoint(
 	viewport: DrawingViewport,
 	drawing: ChartDrawing,
 	index: number,
-	at: ScreenPoint,
+	target: ChartDrawingPoint,
 ): ChartDrawing {
-	const target = pointAt(viewport, at);
-	if (target === null) return drawing;
 	const { priceOnly } = drawingKinds[drawing.kind];
 	const points = drawing.points.map((point, pointIndex) => {
 		if (pointIndex !== index) return point;
@@ -196,11 +205,9 @@ export function hitDrawing(
 	selectedId: string | null,
 	at: ScreenPoint,
 ): DrawingHit | null {
-	const selected = drawn.find(({ drawing }) => drawing.id === selectedId);
-	const ordered = [
-		...(selected ? [selected] : []),
-		...drawn.filter((item) => item !== selected).reverse(),
-	];
+	const ordered = hitOrder(drawn, selectedId);
+	const [first] = ordered;
+	const selected = first?.drawing.id === selectedId ? first : undefined;
 	if (selected) {
 		const index = selected.points.findIndex(
 			(point) => distanceToPoint(at, point) <= drawingHitDistance,
@@ -215,6 +222,67 @@ export function hitDrawing(
 		),
 	);
 	if (onLine) return { drawing: onLine.drawing, part: { kind: "line" } };
+	return hitArea(ordered, at);
+}
+
+// What is under a finger, which covers more than the pointer of a mouse: the
+// closest point of any drawing, then the closest line, then an area. Among
+// equally close ones the order is the same.
+export function hitDrawingByFinger(
+	drawn: readonly DrawnDrawing[],
+	selectedId: string | null,
+	at: ScreenPoint,
+): DrawingHit | null {
+	const ordered = hitOrder(drawn, selectedId);
+	const points = ordered.flatMap(({ drawing, points }) =>
+		points.map((point, index): ReachableHit => ({
+			distance: distanceToPoint(at, point),
+			hit: { drawing, part: { index, kind: "point" } },
+		})),
+	);
+	const lines = ordered.flatMap(({ dashedLines, drawing, lines }) =>
+		[...lines, ...dashedLines].map((line): ReachableHit => ({
+			distance: distanceToLine(at, line),
+			hit: { drawing, part: { kind: "line" } },
+		})),
+	);
+	return closestHit(points) ?? closestHit(lines) ?? hitArea(ordered, at);
+}
+
+interface ReachableHit {
+	distance: number;
+	hit: DrawingHit;
+}
+
+function closestHit(hits: readonly ReachableHit[]): DrawingHit | null {
+	let closest: ReachableHit | null = null;
+	for (const item of hits) {
+		if (
+			item.distance <= drawingTouchDistance &&
+			(closest === null || item.distance < closest.distance)
+		) {
+			closest = item;
+		}
+	}
+	return closest?.hit ?? null;
+}
+
+// The selected drawing, then the others from the top one down.
+function hitOrder(
+	drawn: readonly DrawnDrawing[],
+	selectedId: string | null,
+): DrawnDrawing[] {
+	const selected = drawn.find(({ drawing }) => drawing.id === selectedId);
+	return [
+		...(selected ? [selected] : []),
+		...drawn.filter((item) => item !== selected).reverse(),
+	];
+}
+
+function hitArea(
+	ordered: readonly DrawnDrawing[],
+	at: ScreenPoint,
+): DrawingHit | null {
 	const onArea = ordered.find(
 		({ area }) => area !== null && insidePolygon(at, area),
 	);

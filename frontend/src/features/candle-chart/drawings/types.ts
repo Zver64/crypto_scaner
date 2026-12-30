@@ -2,6 +2,7 @@ import type {
 	CandleInterval,
 	ChartDrawing,
 	ChartDrawingKind,
+	ChartDrawingPoint,
 } from "@/api/generated/models";
 import type { SeriesItems } from "@/components/lightweight-chart";
 import type { ChartCandleSlot } from "@/features/candle-chart/types";
@@ -46,6 +47,8 @@ export interface DrawingHistory {
 }
 
 export interface ChartDrawings {
+	canRedo: boolean;
+	canUndo: boolean;
 	history: DrawingHistory;
 	items: readonly ChartDrawing[];
 	// Until the saved drawings arrive, nothing can be drawn.
@@ -108,7 +111,14 @@ export interface DrawingHit {
 	part: DrawingPart;
 }
 
+// The crosshair a finger aims with: the point it is at and its place.
+export interface DrawingCrosshair {
+	point: ChartDrawingPoint;
+	place: ScreenPoint;
+}
+
 export interface DrawingScene {
+	crosshair: DrawingCrosshair | null;
 	// In drawing order, the unfinished drawing last.
 	drawings: DrawnDrawing[];
 	// The points of the selected or unfinished drawing.

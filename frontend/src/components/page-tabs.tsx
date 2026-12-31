@@ -1,10 +1,13 @@
 import {
 	Box,
 	getDefaultZIndex,
+	type MantineSize,
 	ScrollArea,
 	SegmentedControl,
+	useMatches,
 } from "@mantine/core";
 
+import { paddedPageBreakpoint } from "@/components/page-block/constants";
 import { headerContentHeight } from "@/components/page-viewport";
 
 // Above the page content and under the app header.
@@ -24,6 +27,11 @@ export function PageTabs<Value extends string>({
 	onChange,
 	value,
 }: PageTabsProps<Value>) {
+	// Phones keep the tabs large enough for fingers.
+	const size = useMatches<MantineSize>(
+		{ base: "md", [paddedPageBreakpoint]: "sm" },
+		{ getInitialValueInEffect: false },
+	);
 	return (
 		<Box
 			className="page-background"
@@ -38,7 +46,7 @@ export function PageTabs<Value extends string>({
 					miw="max-content"
 					onChange={onChange}
 					radius="md"
-					size="md"
+					size={size}
 					value={value}
 					withItemsBorders={false}
 				/>

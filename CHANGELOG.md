@@ -1,5 +1,18 @@
 # Changelog
 
+## [10.5.0](https://github.com/Zver64/crypto_scaner/compare/v10.4.0...v10.5.0) (2026-12-31)
+
+
+### Features
+
+* add Fibonacci levels and group the drawing tools ([9cfcd9e](https://github.com/Zver64/crypto_scaner/commit/9cfcd9e124e18a53d0ffbd1d1e77150075165a85))
+
+
+### Bug Fixes
+
+* lock the chart drawings by default ([4ce9fac](https://github.com/Zver64/crypto_scaner/commit/4ce9fac9fa8db0a81687670a760944e15e6b69c4))
+* set the ruler and the lock apart from the drawing figures ([ab5ad39](https://github.com/Zver64/crypto_scaner/commit/ab5ad39772f26cb86d8765ba1fd5f533964d83f8))
+
 ## [10.4.0](https://github.com/Zver64/crypto_scaner/compare/v10.3.0...v10.4.0) (2026-12-31)
 
 

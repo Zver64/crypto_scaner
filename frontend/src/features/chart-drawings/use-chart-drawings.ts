@@ -42,7 +42,7 @@ export function useChartDrawings(
 	);
 	// One lock for the drawings of every coin, kept in this browser.
 	const [locked, setLocked] = useLocalStorage({
-		defaultValue: false,
+		defaultValue: true,
 		getInitialValueInEffect: false,
 		key: "chart-drawings-locked",
 	});

@@ -14,6 +14,11 @@ rejects it. In a browser the user signs in with Telegram
 `__Host-session` cookie: requests and the WebSocket carry no token, and a 401
 from `GET /api/v1/me` shows the sign-in screen.
 
+In development, opening a page at `http://localhost:3000` sets that cookie when
+it holds no valid session: the Vite plugin `vite/localhost-sign-in.ts` signs in
+as `ADMIN_TELEGRAM_ID` with the bot token of the root `.env`. Every other
+address, the tunnel included, signs in as in production.
+
 `npm run tunnel` runs the ngrok agent from `PUBLIC_URL` (your free ngrok
 domain) to Vite, which allows `.ngrok-free.dev` hosts. The repository root
 `README.md` describes the one-time setup of the ngrok domain and the
@@ -35,9 +40,9 @@ In a separate terminal, start the frontend on the host from the repository root:
 npm -C frontend run dev
 ```
 
-The frontend is not part of the development Compose stack. Compose applies migrations automatically. Vite serves the Mini App at
-`http://127.0.0.1:3000`, reachable at `PUBLIC_URL` through the tunnel, and
-proxies its relative API and readiness requests to the backend. The header should report `Ready` before Market Scan or Instrument
+The frontend is not part of the development Compose stack. Compose applies migrations automatically. Vite serves the app at
+`http://localhost:3000`, reachable from Telegram at `PUBLIC_URL` through the
+tunnel, and proxies its relative API and readiness requests to the backend. The header should report `Ready` before Market Scan or Instrument
 Analysis can run.
 
 ## Verify

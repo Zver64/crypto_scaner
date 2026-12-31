@@ -30,7 +30,7 @@ Pass these references on to subagents that work in those directories.
 
 ## Development
 
-Development runs like production: the app is served at a permanent HTTPS ngrok address and signs in through the developer's own Telegram bot. One-time setup, after copying `.env.example` to `.env`:
+Everyday work in a browser goes through `http://localhost:3000`, where the Vite development server signs the developer in as `ADMIN_TELEGRAM_ID` (`frontend/vite/localhost-sign-in.ts`). Telegram needs the tunnel: the Mini App of the developer's own bot and sign-in with Telegram in a browser work at a permanent HTTPS ngrok address, as in production. One-time setup, after copying `.env.example` to `.env`:
 
 1. Create an ngrok account and claim its free static domain. Install the [ngrok agent](https://ngrok.com/download), run `ngrok config add-authtoken <token>`, and put the domain as `PUBLIC_URL` (`https://<domain>`) in `.env`.
 2. Create a personal dev bot in @BotFather. Put its token in `TELEGRAM_BOT_TOKEN`. Set its Mini App URL to `PUBLIC_URL`. In Login Widget, switch to OpenID Connect Login, add `<PUBLIC_URL>/api/v1/auth/telegram/callback` to Redirect URIs, and put its Client ID and Client Secret in `TELEGRAM_OIDC_CLIENT_ID` and `TELEGRAM_OIDC_CLIENT_SECRET`.
@@ -42,7 +42,7 @@ make prepare
 docker compose up
 ```
 
-In separate terminals, run `npm -C frontend run dev`, which serves the frontend on the host at `127.0.0.1:3000`, and `npm -C frontend run tunnel`, which runs the ngrok agent from `PUBLIC_URL` to it. Open the app at `PUBLIC_URL` in a browser, or through the dev bot in Telegram.
+In a separate terminal, run `npm -C frontend run dev`, which serves the frontend on the host, and open `http://localhost:3000`. To open the app through the dev bot in Telegram or at `PUBLIC_URL`, also run `npm -C frontend run tunnel`, which runs the ngrok agent from `PUBLIC_URL` to the frontend.
 
 The Compose development stack starts PostgreSQL, applies migrations, and starts the backend on `127.0.0.1:8080`. The frontend is not included in development Compose. Use `docker compose up --watch` for automatic backend rebuilds on file changes. On normal backend startup, the configured `ADMIN_TELEGRAM_ID` is inserted only when absent; all existing administrator rows remain untouched.
 

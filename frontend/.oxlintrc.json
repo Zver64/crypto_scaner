@@ -50,6 +50,7 @@
 	"ignorePatterns": [
 		"/*",
 		"!/src/",
+		"!/vite/",
 		"!/vite.config.ts",
 		"/src/api/generated/",
 		"/src/routeTree.gen.ts"

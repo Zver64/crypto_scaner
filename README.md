@@ -34,7 +34,7 @@ cd crypto_scaner
 cp .env.example .env
 ```
 
-Development runs like production: the app is served at your permanent HTTPS ngrok domain and signs in through your own development bot. Edit `.env` and set at least:
+Everyday work in a browser goes through `http://localhost:3000`, which signs you in as the administrator. Telegram needs the tunnel: the Mini App of your own development bot and sign-in with Telegram in a browser work at your permanent HTTPS ngrok domain, as in production. Edit `.env` and set at least:
 
 - `PUBLIC_URL` — your ngrok domain, `https://<domain>`
 - `TELEGRAM_BOT_TOKEN` — token of your personal development bot, issued by [BotFather](https://t.me/BotFather)
@@ -69,10 +69,17 @@ In another terminal:
 
 ```sh
 npm -C frontend run dev
+```
+
+The development server proxies API requests to the backend. Open `http://localhost:3000`: it signs you in without Telegram.
+
+To use the app from Telegram, run the ngrok agent from `PUBLIC_URL` to the development server in another terminal:
+
+```sh
 npm -C frontend run tunnel
 ```
 
-The development server listens on `http://127.0.0.1:3000` and proxies API requests to the backend; `npm -C frontend run tunnel`, in another terminal, runs the ngrok agent from `PUBLIC_URL` to it. Open `PUBLIC_URL` in a browser and sign in with Telegram, or open the Mini App through your development bot.
+Then open the Mini App through your development bot, or open `PUBLIC_URL` in a browser and sign in with Telegram.
 
 ## Common commands
 

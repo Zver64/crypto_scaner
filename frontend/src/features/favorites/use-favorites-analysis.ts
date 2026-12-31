@@ -27,7 +27,7 @@ const selectAnalysis = (response: analyzeMarketResponseSuccess) =>
 
 export type FavoritesAnalysis = ReturnType<typeof useFavoritesAnalysis>;
 
-// The favorites table under the given settings, refreshed periodically.
+// The favorites table under the given settings.
 export function useFavoritesAnalysis(settings: VolatilitySettings) {
 	const permission = useBusinessRequestPermission();
 	const { favorites, isError, isLoading } = useFavorites();
@@ -55,7 +55,6 @@ export function useFavoritesAnalysis(settings: VolatilitySettings) {
 			),
 			// Settings changes keep the current table until the new one arrives.
 			placeholderData: keepPreviousData,
-			refetchInterval: 15_000,
 			refetchOnMount: "always",
 			// Validated when fetched, so an unexpected response fails the query
 			// and reaches the query cache error handler.

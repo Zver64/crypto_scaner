@@ -19,7 +19,6 @@ export function priceAlertsQueryOptions(
 		enabled: !accessBlocked,
 		meta: { userScoped: true },
 		queryKey: scopedUserQueryKey(getListPriceAlertsQueryKey(symbol), scope),
-		refetchInterval: 15_000,
 		refetchOnMount: "always",
 		retry: false,
 		select: selectAlerts,

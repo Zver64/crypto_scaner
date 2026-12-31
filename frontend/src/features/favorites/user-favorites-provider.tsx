@@ -82,7 +82,6 @@ export function UserFavoritesProvider({
 			enabled: enabled && !accessBlocked,
 			meta: { userScoped: true },
 			queryKey: scopedUserQueryKey(getListFavoritesQueryKey(), scope),
-			refetchInterval: 15_000,
 			refetchOnMount: "always",
 			retry: false,
 			select: favoritesBySymbol,

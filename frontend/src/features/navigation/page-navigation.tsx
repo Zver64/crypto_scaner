@@ -10,7 +10,7 @@ const pages = [
 	{ label: "COIN-M", value: "/coin-m" },
 ] as const;
 
-interface PageNavigationProps {
+export interface PageNavigationProps {
 	current: (typeof pages)[number]["value"];
 	title: string;
 }

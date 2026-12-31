@@ -4,7 +4,6 @@ import {
 	getDefaultZIndex,
 	Paper,
 	Popover,
-	Stack,
 	Text,
 	UnstyledButton,
 	useMantineTheme,
@@ -12,6 +11,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { BlockStack } from "@/components/block-stack";
 import { paddedPageBreakpoint } from "@/components/page-block/constants";
 import { usePageViewport } from "@/components/page-viewport";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
@@ -60,7 +60,7 @@ export function CoinSwitcher({ search, symbol }: CoinSwitcherProps) {
 			py="md"
 			style={{ flexDirection: "column" }}
 		>
-			<Stack gap="md" mih={0}>
+			<BlockStack mih={0}>
 				<FavoritesPicker
 					onSelect={(selected) => {
 						close();
@@ -75,7 +75,7 @@ export function CoinSwitcher({ search, symbol }: CoinSwitcherProps) {
 					}}
 					settings={volatilitySettingsFromSearch(search)}
 				/>
-			</Stack>
+			</BlockStack>
 		</Paper>
 	);
 

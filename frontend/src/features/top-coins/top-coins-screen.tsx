@@ -1,24 +1,13 @@
-import { Center, Loader, Stack, TextInput, useMatches } from "@mantine/core";
-import { useState } from "react";
-
 import {
 	analyzeMarket,
 	type analyzeMarketResponseSuccess,
 	useAnalyzeMarket,
 } from "@/api/generated/api";
 import { EmptyState } from "@/components/empty-state";
-import { PageStack } from "@/components/page-stack";
-import { SidebarLayout } from "@/components/sidebar-layout";
-import { sidebarColumns } from "@/components/sidebar-layout/constants";
-import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { hasExpectedMarketScanResult } from "@/features/analysis/semantics";
-import { VolatilitySettingsForm } from "@/features/analysis/volatility-settings-form";
 import type { VolatilitySettingsStateProps } from "@/features/analysis/volatility-settings-form/types";
-import { unfilteredScanCriteria } from "@/features/market-scan/pipeline";
-import { MarketScanResultsTable } from "@/features/market-scan/results-table";
+import { CoinListPage } from "@/features/coin-list/coin-list-page";
 import type { ResultsTableStateProps } from "@/features/market-scan/results-table/types";
-import { filterMarketScanRows } from "@/features/market-scan/results-table/utils";
-import { PageNavigation } from "@/features/navigation/page-navigation";
 import {
 	buildTopCoinsCriteria,
 	topCoinsPages,
@@ -34,26 +23,14 @@ interface TopCoinsScreenProps
 	page: keyof typeof topCoinsPages;
 }
 
-export function TopCoinsScreen({
-	initialSettings,
-	onSettingsCommit,
-	onSortChange,
-	onSymbolFilterChange,
-	page,
-	sort,
-	symbolFilter,
-}: TopCoinsScreenProps) {
+export function TopCoinsScreen({ page, ...state }: TopCoinsScreenProps) {
 	const {
 		highlightCoinM,
 		request: requestOptions,
 		title,
 	} = topCoinsPages[page];
-	const pageGap = useMatches({ base: "sm", sm: "md" });
-	const wide = useWideLayout();
 	const permission = useBusinessRequestPermission();
-	const [settings, setSettings] = useState(initialSettings);
-	const scanCriteria = unfilteredScanCriteria(settings);
-	const criteria = buildTopCoinsCriteria(settings);
+	const criteria = buildTopCoinsCriteria(state.settings);
 	const request = { criteria, ...requestOptions };
 	const query = useAnalyzeMarket(request, {
 		query: {
@@ -80,79 +57,27 @@ export function TopCoinsScreen({
 			select: selectAnalysis,
 		},
 	});
-	const allRows = query.data?.table.rows ?? [];
-	const rows = filterMarketScanRows(allRows, symbolFilter);
-
+	const table = query.data?.table;
 	return (
-		<PageStack>
-			<PageNavigation current={`/${page}`} title={title} />
-			<SidebarLayout
-				gap={pageGap}
-				sidebar={
-					<VolatilitySettingsForm
-						collapsible={!wide}
-						columns={sidebarColumns}
-						disabled={!permission.allowed}
-						initialSettings={initialSettings}
-						loading={query.isLoading}
-						onCommit={(nextSettings) => {
-							setSettings(nextSettings);
-							onSettingsCommit(nextSettings);
-						}}
+		<CoinListPage
+			{...state}
+			applying={query.isLoading}
+			highlightCoinM={highlightCoinM}
+			loading={query.isFetching && !table}
+			notice={
+				table?.rows.length === 0 ? (
+					<EmptyState fillHeight title="No market cap data is available." />
+				) : query.error && !table ? (
+					<EmptyState
+						description="Try again when market data is available."
+						fillHeight
+						title="Unable to load the top coins."
 					/>
-				}
-				sidebarPosition="start"
-			>
-				<Stack flex={1} gap={pageGap} mih={0}>
-					{query.isFetching && !query.data ? (
-						<Center mih={180}>
-							<Loader aria-label={`Loading ${title}`} />
-						</Center>
-					) : null}
-					{query.error && !query.data ? (
-						<EmptyState
-							description="Try again when market data is available."
-							fillHeight={wide}
-							title="Unable to load the top coins."
-						/>
-					) : null}
-					{query.data ? (
-						allRows.length > 0 ? (
-							<>
-								<TextInput
-									aria-label={`Filter ${title} by symbol`}
-									onChange={(event) =>
-										onSymbolFilterChange(event.currentTarget.value)
-									}
-									placeholder="Filter by symbol, e.g. BTC"
-									value={symbolFilter}
-								/>
-								{rows.length > 0 ? (
-									<MarketScanResultsTable
-										criteria={scanCriteria}
-										highlightCoinM={highlightCoinM}
-										onSortChange={onSortChange}
-										rows={rows}
-										sort={sort}
-										table={query.data.table}
-									/>
-								) : (
-									<EmptyState
-										description="Clear or change the filter to see all instruments."
-										fillHeight={wide}
-										title="No instruments match this symbol filter."
-									/>
-								)}
-							</>
-						) : (
-							<EmptyState
-								fillHeight={wide}
-								title="No market cap data is available."
-							/>
-						)
-					) : null}
-				</Stack>
-			</SidebarLayout>
-		</PageStack>
+				) : null
+			}
+			page={`/${page}`}
+			table={table}
+			title={title}
+		/>
 	);
 }

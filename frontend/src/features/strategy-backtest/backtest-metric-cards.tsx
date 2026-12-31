@@ -1,6 +1,7 @@
 import { SimpleGrid } from "@mantine/core";
 
 import { Direction, type StrategyBacktest } from "@/api/generated/models";
+import { pageGap } from "@/components/page-block/constants";
 import { BacktestReturn } from "@/features/strategy-backtest/backtest-return";
 import {
 	buyAndHoldHint,
@@ -17,7 +18,6 @@ import { formatNumber } from "@/utils/number-format";
 
 interface BacktestMetricCardsProps {
 	backtest: StrategyBacktest;
-	gap: string;
 	paperPadding: string;
 }
 
@@ -25,13 +25,12 @@ interface BacktestMetricCardsProps {
 // applies, like TradingView's Strategy Report.
 export function BacktestMetricCards({
 	backtest: { baselines, direction, fee, skipped_alerts, summary },
-	gap,
 	paperPadding,
 }: BacktestMetricCardsProps) {
 	const { stats } = summary;
 	const words = tradeWords(direction);
 	return (
-		<SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing={gap}>
+		<SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing={pageGap}>
 			<MetricCard
 				comparison={
 					// A short strategy has no baselines.

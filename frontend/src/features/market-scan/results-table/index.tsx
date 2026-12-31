@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import type { MarketTable, TableRow } from "@/api/generated/models";
 import { DataTable, type DataTableColumn } from "@/components/data-table";
-import type { MarketScanCriteria } from "@/features/market-scan/pipeline";
+import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
 import {
 	type CellRenderer,
 	cellRenderers,
@@ -17,7 +17,8 @@ import {
 import { volatilitySettingsToSearch } from "@/routes/-volatility-settings-search";
 
 interface MarketScanResultsTableProps {
-	criteria: MarketScanCriteria;
+	// Passed on to the coin page.
+	settings: VolatilitySettings;
 	table: MarketTable;
 	rows: readonly TableRow[];
 	sort: MarketScanSort | undefined;
@@ -32,7 +33,7 @@ interface MarketScanResultsTableProps {
 // table. Only the first column's position is fixed here: DataTable keeps it
 // sticky.
 export function MarketScanResultsTable({
-	criteria,
+	settings,
 	table,
 	rows,
 	sort: requestedSort,
@@ -89,7 +90,7 @@ export function MarketScanResultsTable({
 				}
 				void navigate({
 					params: { symbol: row.symbol },
-					search: volatilitySettingsToSearch(criteria),
+					search: volatilitySettingsToSearch(settings),
 					to: "/instruments/$symbol",
 				});
 			}}

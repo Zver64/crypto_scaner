@@ -7,3 +7,6 @@ export const paddedPageBreakpoint = "sm" satisfies MantineBreakpoint;
 // The page padding. A string zero: AppShell skips a falsy base padding and then
 // offsets the page by nothing, leaving it under the header.
 export const pagePadding = { base: "0", [paddedPageBreakpoint]: "sm" };
+
+// The space between the blocks of a page.
+export const pageGap = { base: "sm", [paddedPageBreakpoint]: "md" };

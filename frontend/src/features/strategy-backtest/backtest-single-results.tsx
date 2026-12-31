@@ -7,14 +7,12 @@ import type { BacktestRun } from "@/features/strategy-backtest/types";
 
 interface BacktestSingleResultsProps {
 	run: BacktestRun;
-	gap: string;
 	paperPadding: string;
 	wide: boolean;
 }
 
 export function BacktestSingleResults({
 	run,
-	gap,
 	paperPadding,
 	wide,
 }: BacktestSingleResultsProps) {
@@ -53,7 +51,6 @@ export function BacktestSingleResults({
 			</Stack>
 			<BacktestResults
 				backtest={result}
-				gap={gap}
 				paperPadding={paperPadding}
 				period={
 					run.parameters.from !== undefined || run.parameters.to !== undefined

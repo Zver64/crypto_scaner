@@ -51,10 +51,10 @@ export function volatilitySettingsSearchProps(
 	replaceSearch: ReplaceSearch,
 ): VolatilitySettingsStateProps & ResultsTableStateProps {
 	return {
-		initialSettings: volatilitySettingsFromSearch(search),
 		onSettingsCommit: (settings) => {
 			replaceSearch({ ...volatilitySettingsToSearch(settings) });
 		},
+		settings: volatilitySettingsFromSearch(search),
 		...resultsTableSearchProps(search, replaceSearch),
 	};
 }

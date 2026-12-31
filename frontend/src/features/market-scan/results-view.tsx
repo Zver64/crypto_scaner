@@ -1,17 +1,10 @@
-import {
-	Group,
-	Stack,
-	Text,
-	TextInput,
-	Title,
-	Tooltip,
-	useMatches,
-} from "@mantine/core";
+import { Group, Stack, Text, Title, Tooltip, useMatches } from "@mantine/core";
 
 import type {
 	InsufficientDataInstrument,
 	MarketAnalysisResponse,
 } from "@/api/generated/models";
+import { BlockStack } from "@/components/block-stack";
 import { DataTable } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { PageBlock } from "@/components/page-block";
@@ -19,6 +12,7 @@ import { RefreshingOverlay } from "@/components/refreshing-overlay";
 import type { MarketScanCriteria } from "@/features/market-scan/pipeline";
 import { MarketScanResultsTable } from "@/features/market-scan/results-table";
 import { unresolvedInstrumentColumns } from "@/features/market-scan/results-table/columns";
+import { SymbolFilter } from "@/features/market-scan/results-table/symbol-filter";
 import { filterMarketScanRows } from "@/features/market-scan/results-table/utils";
 import type { MarketScanSort } from "@/features/market-scan/sort";
 
@@ -40,9 +34,6 @@ function formatInsufficientData(
 
 interface MarketScanResultsProps {
 	criteria: MarketScanCriteria;
-	// Lets the results and their empty states fill the free height of a flex
-	// column parent.
-	fillHeight?: boolean;
 	isRefreshing: boolean;
 	onSortChange(sort: MarketScanSort): void;
 	onSymbolFilterChange(symbolFilter: string): void;
@@ -53,7 +44,6 @@ interface MarketScanResultsProps {
 
 export function MarketScanResults({
 	criteria,
-	fillHeight = false,
 	isRefreshing,
 	onSortChange,
 	onSymbolFilterChange,
@@ -61,18 +51,17 @@ export function MarketScanResults({
 	sort,
 	symbolFilter,
 }: MarketScanResultsProps) {
-	const contentSpacing = useMatches({ base: "xs", sm: "sm" });
 	const textSize = useMatches({ base: "xs", sm: "sm" });
 	const rows = filterMarketScanRows(result.table.rows, symbolFilter);
 
 	return (
 		<RefreshingOverlay
-			fillHeight={fillHeight}
+			fillHeight
 			label="Refreshing Market Scan"
 			visible={isRefreshing}
 		>
-			<Stack flex={1} gap={contentSpacing} mih={0}>
-				<PageBlock p={contentSpacing}>
+			<BlockStack flex={1} mih={0}>
+				<PageBlock p={{ base: "xs", sm: "sm" }}>
 					<Group gap="lg">
 						<Text size={textSize}>
 							Matched <Text component="strong">{result.matched_count}</Text>
@@ -94,29 +83,28 @@ export function MarketScanResults({
 						</Tooltip>
 					</Group>
 				</PageBlock>
-				<TextInput
-					aria-label="Filter current Scan Result by symbol"
-					onChange={(event) => onSymbolFilterChange(event.currentTarget.value)}
-					placeholder="Filter by symbol, e.g. BTC"
+				<SymbolFilter
+					label="Filter current Scan Result by symbol"
+					onChange={onSymbolFilterChange}
 					value={symbolFilter}
 				/>
 				{result.table.rows.length === 0 ? (
 					<EmptyState
 						description="Adjust the criteria and run another Market Scan."
-						fillHeight={fillHeight}
+						fillHeight
 						title="No instruments matched these criteria."
 					/>
 				) : rows.length === 0 ? (
 					<EmptyState
 						description="Clear or change the filter to see this Scan Result."
-						fillHeight={fillHeight}
+						fillHeight
 						title="No instruments match this symbol filter."
 					/>
 				) : (
 					<MarketScanResultsTable
-						criteria={criteria}
 						onSortChange={onSortChange}
 						rows={rows}
+						settings={criteria}
 						sort={sort}
 						table={result.table}
 					/>
@@ -134,7 +122,7 @@ export function MarketScanResults({
 						/>
 					</Stack>
 				) : null}
-			</Stack>
+			</BlockStack>
 		</RefreshingOverlay>
 	);
 }

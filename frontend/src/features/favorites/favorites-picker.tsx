@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 import type { VolatilitySettings } from "@/features/analysis/volatility-settings-form/types";
-import { FavoritesTable } from "@/features/favorites/favorites-table";
+import { CoinList } from "@/features/coin-list/coin-list";
+import { FavoritesNotice } from "@/features/favorites/favorites-notice";
 import { useFavoritesAnalysis } from "@/features/favorites/use-favorites-analysis";
 import type { MarketScanSort } from "@/features/market-scan/sort";
 
@@ -16,13 +17,17 @@ export function FavoritesPicker({ onSelect, settings }: FavoritesPickerProps) {
 	const [sort, setSort] = useState<MarketScanSort>();
 	const [symbolFilter, setSymbolFilter] = useState("");
 	return (
-		<FavoritesTable
-			analysis={analysis}
+		<CoinList
+			loading={analysis.pending}
+			notice={<FavoritesNotice analysis={analysis} />}
 			onRowClick={onSelect}
 			onSortChange={setSort}
 			onSymbolFilterChange={setSymbolFilter}
+			settings={settings}
 			sort={sort}
 			symbolFilter={symbolFilter}
+			table={analysis.table}
+			title="Favorites"
 		/>
 	);
 }

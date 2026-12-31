@@ -17,6 +17,7 @@ import {
 	useUpdateStrategy,
 } from "@/api/generated/api";
 import type { Strategy } from "@/api/generated/models";
+import { BlockStack } from "@/components/block-stack";
 import { EmptyState } from "@/components/empty-state";
 import { PageBlock } from "@/components/page-block";
 import { SidebarLayout } from "@/components/sidebar-layout";
@@ -227,7 +228,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 		open(undefined);
 	};
 	const list = (
-		<Stack gap="md">
+		<BlockStack>
 			{strategies.data.length === 0 ? (
 				<Text c="dimmed" size="sm">
 					{`No ${nouns.many} yet.`}
@@ -276,7 +277,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 					))}
 				</Stack>
 			)}
-		</Stack>
+		</BlockStack>
 	);
 	const confirmations = (
 		<>
@@ -321,7 +322,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 		);
 	}
 	return (
-		<SidebarLayout gap="md" sidebar={list} sidebarPosition="start">
+		<SidebarLayout sidebar={list} sidebarPosition="start">
 			{draft ? (
 				<PageBlock p="md" radius="sm" withBorder>
 					<Stack gap="md">

@@ -1,6 +1,7 @@
-import { Stack, Text } from "@mantine/core";
+import { Text } from "@mantine/core";
 
 import type { BacktestSignal, StrategyBacktest } from "@/api/generated/models";
+import { BlockStack } from "@/components/block-stack";
 import { EmptyState } from "@/components/empty-state";
 import { BacktestSignalSummary } from "@/features/strategy-backtest/backtest-signal-summary";
 import { BacktestSignalTable } from "@/features/strategy-backtest/backtest-signal-table";
@@ -11,7 +12,6 @@ import {
 
 interface BacktestSignalResultsProps {
 	backtest: StrategyBacktest;
-	gap: string;
 	// Whether a period limited the backtest.
 	period: boolean;
 	signal: BacktestSignal;
@@ -22,7 +22,6 @@ interface BacktestSignalResultsProps {
 // one empty state replaces them.
 export function BacktestSignalResults({
 	backtest,
-	gap,
 	period,
 	signal,
 }: BacktestSignalResultsProps) {
@@ -39,7 +38,7 @@ export function BacktestSignalResults({
 		);
 	}
 	return (
-		<Stack gap={gap}>
+		<BlockStack>
 			{signal.evaluation === null ? null : (
 				<Text c="dimmed" size="sm">
 					{signalExplanation(
@@ -55,6 +54,6 @@ export function BacktestSignalResults({
 				indicatorColumns={backtest.indicator_columns}
 				signal={signal}
 			/>
-		</Stack>
+		</BlockStack>
 	);
 }

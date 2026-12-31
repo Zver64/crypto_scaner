@@ -3,7 +3,7 @@ import { PriceHistoryChart } from "@/features/candle-chart";
 import type { ChartDrawings } from "@/features/candle-chart/drawings/types";
 import type { CoinChartData } from "@/features/instrument-analysis/coin-chart-data";
 import { CoinChartPlaceholder } from "@/features/instrument-analysis/coin-chart-placeholder";
-import { useCoinPageLayout } from "@/features/instrument-analysis/use-coin-page-layout";
+import { usePaperPadding } from "@/features/instrument-analysis/use-paper-padding";
 
 interface CoinChartProps {
 	drawings: ChartDrawings;
@@ -33,7 +33,7 @@ export function CoinChart({
 	source,
 	symbol,
 }: CoinChartProps) {
-	const { paperPadding } = useCoinPageLayout();
+	const paperPadding = usePaperPadding();
 	if (!ready) {
 		return <CoinChartPlaceholder failed={failed} paperPadding={paperPadding} />;
 	}

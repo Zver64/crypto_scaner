@@ -1,4 +1,4 @@
-import { Center, Loader, useMatches } from "@mantine/core";
+import { Center, Loader } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -36,7 +36,6 @@ export function MarketScanScreen({
 	sort,
 	symbolFilter,
 }: MarketScanScreenProps) {
-	const pageGap = useMatches({ base: "sm", sm: "md" });
 	const wide = useWideLayout();
 	const permission = useBusinessRequestPermission();
 	const queryClient = useQueryClient();
@@ -56,7 +55,6 @@ export function MarketScanScreen({
 		<PageStack>
 			<PageNavigation current="/scan" title="Market Scan" />
 			<SidebarLayout
-				gap={pageGap}
 				sidebar={
 					<MarketScanForm
 						columns={sidebarColumns}
@@ -110,7 +108,6 @@ export function MarketScanScreen({
 				{committedCriteria && displayedData ? (
 					<MarketScanResults
 						criteria={committedCriteria}
-						fillHeight={wide}
 						isRefreshing={isScanPending}
 						onSortChange={onSortChange}
 						onSymbolFilterChange={onSymbolFilterChange}

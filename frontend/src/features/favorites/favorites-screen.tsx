@@ -1,62 +1,25 @@
-import { Stack } from "@mantine/core";
-import { useState } from "react";
-
-import { PageStack } from "@/components/page-stack";
-import { SidebarLayout } from "@/components/sidebar-layout";
-import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
-import { VolatilitySettingsForm } from "@/features/analysis/volatility-settings-form";
 import type { VolatilitySettingsStateProps } from "@/features/analysis/volatility-settings-form/types";
-import { FavoritesTable } from "@/features/favorites/favorites-table";
+import { CoinListPage } from "@/features/coin-list/coin-list-page";
+import { FavoritesNotice } from "@/features/favorites/favorites-notice";
 import { useFavoritesAnalysis } from "@/features/favorites/use-favorites-analysis";
 import type { ResultsTableStateProps } from "@/features/market-scan/results-table/types";
-import { PageNavigation } from "@/features/navigation/page-navigation";
-import { useBusinessRequestPermission } from "@/utils/business-request-context";
 
-export function FavoritesScreen({
-	initialSettings,
-	onSettingsCommit,
-	onSortChange,
-	onSymbolFilterChange,
-	sort,
-	symbolFilter,
-}: VolatilitySettingsStateProps & ResultsTableStateProps) {
-	const permission = useBusinessRequestPermission();
+export function FavoritesScreen(
+	props: VolatilitySettingsStateProps & ResultsTableStateProps,
+) {
 	const wide = useWideLayout();
-	const [settings, setSettings] = useState(initialSettings);
-	const analysis = useFavoritesAnalysis(settings);
+	const analysis = useFavoritesAnalysis(props.settings);
 	return (
-		<PageStack>
-			<PageNavigation current="/favorites" title="Favorites" />
-			<SidebarLayout
-				gap="md"
-				sidebar={
-					<VolatilitySettingsForm
-						collapsible={!wide}
-						columns={sidebarColumns}
-						disabled={!permission.allowed}
-						initialSettings={initialSettings}
-						// The previous table stays visible while new settings are analyzed.
-						loading={analysis.query.isPlaceholderData}
-						onCommit={(nextSettings) => {
-							setSettings(nextSettings);
-							onSettingsCommit(nextSettings);
-						}}
-					/>
-				}
-				sidebarPosition="start"
-			>
-				<Stack flex={1} gap="md" mih={0}>
-					<FavoritesTable
-						analysis={analysis}
-						fillHeight={wide}
-						onSortChange={onSortChange}
-						onSymbolFilterChange={onSymbolFilterChange}
-						sort={sort}
-						symbolFilter={symbolFilter}
-					/>
-				</Stack>
-			</SidebarLayout>
-		</PageStack>
+		<CoinListPage
+			{...props}
+			// The previous table stays visible while new settings are analyzed.
+			applying={analysis.query.isPlaceholderData}
+			loading={analysis.pending}
+			notice={<FavoritesNotice analysis={analysis} fillHeight={wide} />}
+			page="/favorites"
+			table={analysis.table}
+			title="Favorites"
+		/>
 	);
 }

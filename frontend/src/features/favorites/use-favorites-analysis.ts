@@ -14,7 +14,6 @@ import {
 	scopedUserQueryKey,
 	telegramUserScope,
 } from "@/features/favorites/user-query-scope";
-import { unfilteredScanCriteria } from "@/features/market-scan/pipeline";
 import {
 	buildTopCoinsCriteria,
 	topCoinsRequestOptions,
@@ -32,7 +31,6 @@ export function useFavoritesAnalysis(settings: VolatilitySettings) {
 	const permission = useBusinessRequestPermission();
 	const { favorites, isError, isLoading } = useFavorites();
 	const hasFavorites = favorites.size > 0;
-	const scanCriteria = unfilteredScanCriteria(settings);
 	const criteria = buildTopCoinsCriteria(settings);
 	const request = {
 		criteria,
@@ -71,14 +69,22 @@ export function useFavoritesAnalysis(settings: VolatilitySettings) {
 	});
 	// The analysis table has a row for every favorite, including instruments
 	// the analysis skipped. Removed favorites disappear before the refetch.
-	const table = hasFavorites ? query.data?.table : undefined;
+	const table =
+		hasFavorites && query.data
+			? {
+					...query.data.table,
+					rows: query.data.table.rows.filter(({ symbol }) =>
+						favorites.has(symbol),
+					),
+				}
+			: undefined;
 	return {
-		allRows: table?.rows.filter((row) => favorites.has(row.symbol)) ?? [],
 		hasFavorites,
 		isError,
 		isLoading,
+		// Neither the favorites nor their first analysis has arrived.
+		pending: isLoading || (hasFavorites && query.isPending),
 		query,
-		scanCriteria,
 		table,
 	};
 }

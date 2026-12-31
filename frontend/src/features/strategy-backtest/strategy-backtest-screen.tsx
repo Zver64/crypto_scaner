@@ -1,11 +1,12 @@
 import { Button, Stack, Text, Title } from "@mantine/core";
 
 import type { StrategyID } from "@/api/generated/models";
+import { BlockStack } from "@/components/block-stack";
 import { EmptyState } from "@/components/empty-state";
 import { PageBlock } from "@/components/page-block";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
-import { useCoinPageLayout } from "@/features/instrument-analysis/use-coin-page-layout";
+import { usePaperPadding } from "@/features/instrument-analysis/use-paper-padding";
 import { BacktestEvaluatedPeriod } from "@/features/strategy-backtest/backtest-evaluated-period";
 import { BacktestMultiResults } from "@/features/strategy-backtest/backtest-multi-results";
 import { BacktestPeriodFields } from "@/features/strategy-backtest/backtest-period-fields";
@@ -39,7 +40,7 @@ export function StrategyBacktestScreen({
 	symbols,
 	to,
 }: StrategyBacktestScreenProps) {
-	const { contentSpacing, paperPadding } = useCoinPageLayout();
+	const paperPadding = usePaperPadding();
 	const permission = useBusinessRequestPermission();
 	const wide = useWideLayout();
 	const { run, running, start, cancel } = useBacktestRun();
@@ -62,7 +63,7 @@ export function StrategyBacktestScreen({
 		).length ?? 0;
 
 	const controls = (
-		<Stack gap={contentSpacing}>
+		<BlockStack>
 			<Title order={2} size="h4">
 				{symbols.length === 1 ? symbols[0] : "Backtest"}
 			</Title>
@@ -121,47 +122,35 @@ export function StrategyBacktestScreen({
 					</Text>
 				</Stack>
 			) : null}
-		</Stack>
+		</BlockStack>
 	);
 	return (
 		<SidebarLayout
-			gap={contentSpacing}
 			sidebar={wide ? <PageBlock p={paperPadding}>{controls}</PageBlock> : null}
 			sidebarPosition="end"
 		>
-			<Stack
-				gap={contentSpacing}
-				h={wide && !multi ? "100%" : undefined}
-				style={wide && !multi ? { flexShrink: 0 } : undefined}
-			>
-				{wide ? null : controls}
-				{run ? (
-					multi ? (
-						<BacktestMultiResults
-							run={run}
-							gap={contentSpacing}
-							paperPadding={paperPadding}
-						/>
-					) : (
-						<BacktestSingleResults
-							run={run}
-							gap={contentSpacing}
-							paperPadding={paperPadding}
-							wide={wide}
-						/>
-					)
-				) : wide ? (
-					<EmptyState
-						description={runHint}
-						fillHeight={!multi}
-						title="Run a backtest"
-					/>
+			{wide ? null : controls}
+			{run ? (
+				multi ? (
+					<BacktestMultiResults run={run} paperPadding={paperPadding} />
 				) : (
-					<Text c="dimmed" size="sm">
-						{runHint}
-					</Text>
-				)}
-			</Stack>
+					<BacktestSingleResults
+						run={run}
+						paperPadding={paperPadding}
+						wide={wide}
+					/>
+				)
+			) : wide ? (
+				<EmptyState
+					description={runHint}
+					fillHeight={!multi}
+					title="Run a backtest"
+				/>
+			) : (
+				<Text c="dimmed" size="sm">
+					{runHint}
+				</Text>
+			)}
 		</SidebarLayout>
 	);
 }

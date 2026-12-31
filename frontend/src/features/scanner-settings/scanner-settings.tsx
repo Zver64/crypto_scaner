@@ -1,4 +1,4 @@
-import { Loader, Stack, Text } from "@mantine/core";
+import { Loader, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -78,7 +78,6 @@ export function ScannerSettings() {
 	}
 	return (
 		<SidebarLayout
-			gap="md"
 			sidebar={
 				<ScannerIndicatorForm
 					isSaving={createMutation.isPending}
@@ -88,27 +87,25 @@ export function ScannerSettings() {
 			}
 			sidebarPosition="start"
 		>
-			<Stack gap="md">
-				<ScannerIndicatorList
-					disabled={deleteMutation.isPending || reorderMutation.isPending}
-					indicators={orderIndicators(
-						indicators.data,
-						reorderMutation.isPending
-							? reorderMutation.variables.data.ids
-							: undefined,
-					)}
-					onDelete={setRemoving}
-					onReorder={(ids) => reorderMutation.mutate({ data: { ids } })}
-				/>
-				<ScannerIndicatorRemovalConfirmation
-					isPending={deleteMutation.isPending}
-					onCancel={() => setRemoving(undefined)}
-					onConfirm={() => {
-						if (removing) deleteMutation.mutate({ indicatorId: removing.id });
-					}}
-					subject={removing?.title}
-				/>
-			</Stack>
+			<ScannerIndicatorList
+				disabled={deleteMutation.isPending || reorderMutation.isPending}
+				indicators={orderIndicators(
+					indicators.data,
+					reorderMutation.isPending
+						? reorderMutation.variables.data.ids
+						: undefined,
+				)}
+				onDelete={setRemoving}
+				onReorder={(ids) => reorderMutation.mutate({ data: { ids } })}
+			/>
+			<ScannerIndicatorRemovalConfirmation
+				isPending={deleteMutation.isPending}
+				onCancel={() => setRemoving(undefined)}
+				onConfirm={() => {
+					if (removing) deleteMutation.mutate({ indicatorId: removing.id });
+				}}
+				subject={removing?.title}
+			/>
 		</SidebarLayout>
 	);
 }

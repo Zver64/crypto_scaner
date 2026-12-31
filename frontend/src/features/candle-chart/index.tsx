@@ -298,6 +298,7 @@ export function PriceHistoryChart({
 							options={{
 								...baseOptions,
 								crosshair: {
+									...baseOptions.crosshair,
 									// A point of a drawing may be at any price. A finger aims
 									// with a crosshair of the drawings.
 									mode: aiming
@@ -321,7 +322,10 @@ export function PriceHistoryChart({
 								layout: {
 									...baseOptions.layout,
 									fontSize: chartFontSize[compact ? "compact" : "regular"],
-									panes: { enableResize: !aiming },
+									panes: {
+										...baseOptions.layout.panes,
+										enableResize: !aiming,
+									},
 								},
 								// The left scale belongs to the comparison line.
 								leftPriceScale: {

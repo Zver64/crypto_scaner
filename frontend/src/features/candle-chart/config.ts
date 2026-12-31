@@ -46,10 +46,16 @@ type ColorScheme = Exclude<MantineColorScheme, "auto">;
 const schemeColors = {
 	dark: {
 		background: colors.dark[7],
+		crosshairLabel: colors.dark[4],
 		grid: colors.dark[5],
 		text: colors.dark[0],
 	},
-	light: { background: white, grid: colors.gray[3], text: colors.gray[7] },
+	light: {
+		background: white,
+		crosshairLabel: colors.gray[7],
+		grid: colors.gray[3],
+		text: colors.gray[7],
+	},
 };
 type SchemeColors = (typeof schemeColors)[ColorScheme];
 
@@ -76,12 +82,25 @@ export const barSpacing = 7.5;
 // it fits the eight characters of the axis price format.
 const priceScaleWidth = 72;
 
-function chartOptionsFor({ background, grid, text }: SchemeColors) {
+function chartOptionsFor({
+	background,
+	crosshairLabel,
+	grid,
+	text,
+}: SchemeColors) {
 	return {
 		// Snaps to the open, high, low, or close of a candle, not only its close.
-		crosshair: { mode: CrosshairMode.MagnetOHLC },
+		crosshair: {
+			horzLine: { labelBackgroundColor: crosshairLabel },
+			mode: CrosshairMode.MagnetOHLC,
+			vertLine: { labelBackgroundColor: crosshairLabel },
+		},
 		grid: { horzLines: { color: grid }, vertLines: { color: grid } },
-		layout: { background: { color: background }, textColor: text },
+		layout: {
+			background: { color: background },
+			panes: { separatorColor: grid },
+			textColor: text,
+		},
 		leftPriceScale: { borderColor: grid },
 		rightPriceScale: { borderColor: grid, minimumWidth: priceScaleWidth },
 		timeScale: {

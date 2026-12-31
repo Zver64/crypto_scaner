@@ -13,6 +13,7 @@ import { headerContentHeight } from "@/components/page-viewport";
 import { ShellContentCenter } from "@/components/shell-content-center";
 import { FavoritesProvider } from "@/features/favorites/favorites-provider";
 import { useCoinBack } from "@/routes/-use-coin-back";
+import { telegramFrameColors } from "@/theme";
 import { describeQueryError } from "@/utils/api-error";
 import { getAppVersion } from "@/utils/app-version";
 import { BusinessRequestContext } from "@/utils/business-request-context";
@@ -20,7 +21,7 @@ import { getBusinessRequestPermission } from "@/utils/business-request-permissio
 import { insideTelegram, useTelegramMiniApp } from "@/utils/telegram";
 
 export function MiniAppShell() {
-	useTelegramMiniApp();
+	useTelegramMiniApp(telegramFrameColors);
 	const telegram = insideTelegram();
 	const appVersion = getAppVersion(import.meta.env.VITE_APP_VERSION);
 	// Retries ride out a slow first check. A later failed check only changes the

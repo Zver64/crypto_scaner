@@ -17,9 +17,14 @@ it("does not initialize the same Telegram Mini App twice", () => {
 		isVersionAtLeast: vi.fn<(version: string) => boolean>(() => true),
 		ready: vi.fn<() => void>(),
 	};
+	const frameColors = {
+		background: "#000000",
+		bottomBar: "#000000",
+		header: "#000000",
+	};
 
-	initializeTelegramMiniApp(webApp);
-	initializeTelegramMiniApp(webApp);
+	initializeTelegramMiniApp(webApp, frameColors);
+	initializeTelegramMiniApp(webApp, frameColors);
 
 	expect(webApp.disableVerticalSwipes).toHaveBeenCalledOnce();
 });

@@ -15,6 +15,16 @@ interface TelegramWebApp {
 	isVersionAtLeast?(version: string): boolean;
 	openLink?(url: string): void;
 	ready(): void;
+	setBackgroundColor?(color: string): void;
+	setBottomBarColor?(color: string): void;
+	setHeaderColor?(color: string): void;
+}
+
+/** Colors of the Telegram frame around the app, as `#RRGGBB`. */
+interface TelegramFrameColors {
+	background: string;
+	bottomBar: string;
+	header: string;
 }
 
 declare global {
@@ -25,27 +35,40 @@ declare global {
 
 const initializedWebApps = new WeakSet<TelegramWebApp>();
 
-export function initializeTelegramMiniApp(webApp: TelegramWebApp) {
+export function initializeTelegramMiniApp(
+	webApp: TelegramWebApp,
+	frameColors: TelegramFrameColors,
+) {
 	if (initializedWebApps.has(webApp)) {
 		return;
 	}
 
 	webApp.ready();
 	webApp.expand();
+	if (webApp.isVersionAtLeast?.("6.1")) {
+		webApp.setBackgroundColor?.(frameColors.background);
+	}
+	// Versions 6.1 to 6.8 accept only the colors of the Telegram theme here.
+	if (webApp.isVersionAtLeast?.("6.9")) {
+		webApp.setHeaderColor?.(frameColors.header);
+	}
 	if (webApp.isVersionAtLeast?.("7.7")) {
 		webApp.disableVerticalSwipes?.();
+	}
+	if (webApp.isVersionAtLeast?.("7.10")) {
+		webApp.setBottomBarColor?.(frameColors.bottomBar);
 	}
 	initializedWebApps.add(webApp);
 }
 
-export function useTelegramMiniApp() {
+export function useTelegramMiniApp(frameColors: TelegramFrameColors) {
 	const webApp = window.Telegram?.WebApp;
 
 	useEffect(() => {
 		if (webApp) {
-			initializeTelegramMiniApp(webApp);
+			initializeTelegramMiniApp(webApp, frameColors);
 		}
-	}, [webApp]);
+	}, [webApp, frameColors]);
 
 	return { webApp };
 }

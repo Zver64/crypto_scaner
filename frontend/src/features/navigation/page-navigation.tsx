@@ -18,7 +18,17 @@ export function PageNavigation({ current, title }: PageNavigationProps) {
 			</VisuallyHidden>
 			<PageBlock radius="sm" w="100%" withBorder>
 				<Group aria-label="Pages" component="nav" gap={0} grow wrap="nowrap">
-					<PageLink active={current === "market-scan"} label="Scan" to="/" />
+					<PageLink
+						active={current === "favorites"}
+						label="Favorites"
+						to="/favorites"
+					/>
+					<PageLink
+						active={current === "market-scan"}
+						label="Scan"
+						to="/scan"
+						withDivider
+					/>
 					<PageLink
 						active={current === "top-coins"}
 						label="Top"
@@ -29,12 +39,6 @@ export function PageNavigation({ current, title }: PageNavigationProps) {
 						active={current === "coin-m"}
 						label="COIN-M"
 						to="/coin-m"
-						withDivider
-					/>
-					<PageLink
-						active={current === "favorites"}
-						label="Favorites"
-						to="/favorites"
 						withDivider
 					/>
 				</Group>

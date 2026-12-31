@@ -1,6 +1,6 @@
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 
-// Leaves the scanner settings for the previous page, or the Market Scan when
+// Leaves the scanner settings for the previous page, or the home page when
 // the settings were opened directly.
 export function useCloseScannerSettings(): () => void {
 	const router = useRouter();

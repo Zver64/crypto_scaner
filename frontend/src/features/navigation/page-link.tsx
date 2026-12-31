@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 interface PageLinkProps {
 	active: boolean;
 	label: string;
-	to: "/" | "/coin-m" | "/favorites" | "/top-coins";
+	to: "/coin-m" | "/favorites" | "/scan" | "/top-coins";
 	withDivider?: boolean;
 }
 

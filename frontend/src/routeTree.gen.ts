@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CoinMRouteImport } from './routes/coin-m'
 import { Route as FavoritesRouteImport } from './routes/favorites'
+import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TopCoinsRouteImport } from './routes/top-coins'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCommandsRouteImport } from './routes/admin.commands'
@@ -41,6 +42,11 @@ const CoinMRoute = CoinMRouteImport.update({
 const FavoritesRoute = FavoritesRouteImport.update({
   id: '/favorites',
   path: '/favorites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScanRoute = ScanRouteImport.update({
+  id: '/scan',
+  path: '/scan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TopCoinsRoute = TopCoinsRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/coin-m': typeof CoinMRoute
   '/favorites': typeof FavoritesRoute
+  '/scan': typeof ScanRoute
   '/top-coins': typeof TopCoinsRoute
   '/admin/commands': typeof AdminCommandsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/coin-m': typeof CoinMRoute
   '/favorites': typeof FavoritesRoute
+  '/scan': typeof ScanRoute
   '/top-coins': typeof TopCoinsRoute
   '/admin/commands': typeof AdminCommandsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/coin-m': typeof CoinMRoute
   '/favorites': typeof FavoritesRoute
+  '/scan': typeof ScanRoute
   '/top-coins': typeof TopCoinsRoute
   '/admin/commands': typeof AdminCommandsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/coin-m'
     | '/favorites'
+    | '/scan'
     | '/top-coins'
     | '/admin/commands'
     | '/admin/signals'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/'
     | '/coin-m'
     | '/favorites'
+    | '/scan'
     | '/top-coins'
     | '/admin/commands'
     | '/admin/signals'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/coin-m'
     | '/favorites'
+    | '/scan'
     | '/top-coins'
     | '/admin/commands'
     | '/admin/signals'
@@ -186,6 +198,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   CoinMRoute: typeof CoinMRoute
   FavoritesRoute: typeof FavoritesRoute
+  ScanRoute: typeof ScanRoute
   TopCoinsRoute: typeof TopCoinsRoute
   InstrumentsSymbolRoute: typeof InstrumentsSymbolRoute
 }
@@ -218,6 +231,13 @@ declare module '@tanstack/react-router' {
       path: '/favorites'
       fullPath: '/favorites'
       preLoaderRoute: typeof FavoritesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/scan': {
+      id: '/scan'
+      path: '/scan'
+      fullPath: '/scan'
+      preLoaderRoute: typeof ScanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/top-coins': {
@@ -313,6 +333,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   CoinMRoute: CoinMRoute,
   FavoritesRoute: FavoritesRoute,
+  ScanRoute: ScanRoute,
   TopCoinsRoute: TopCoinsRoute,
   InstrumentsSymbolRoute: InstrumentsSymbolRoute,
 }

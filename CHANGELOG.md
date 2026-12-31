@@ -1,5 +1,29 @@
 # Changelog
 
+## [10.3.0](https://github.com/Zver64/crypto_scaner/compare/v10.2.0...v10.3.0) (2026-12-31)
+
+
+### Features
+
+* switch between favorite coins on the coin page ([878f713](https://github.com/Zver64/crypto_scaner/commit/878f713fc8e8aa5530f887742bc6b35189d24ea5))
+
+
+### Bug Fixes
+
+* collapse the filters on phones and on the coin page ([9051728](https://github.com/Zver64/crypto_scaner/commit/90517284faababfe9cc804891600eae6f7aca273))
+* keep the browser signed in when the Mini App opens ([f0e2425](https://github.com/Zver64/crypto_scaner/commit/f0e24250bb0c8ad9f8a7ed5e601aa255513e6607))
+* keep the page tabs and the table filter in place while scrolling ([ca3399f](https://github.com/Zver64/crypto_scaner/commit/ca3399f9b32f4ded056cb19931e833af2fc6d036))
+* make the dark theme near black ([0254c31](https://github.com/Zver64/crypto_scaner/commit/0254c3158cfbfd09f78912cfa2b9645e3dc5848c))
+* open Favorites by default and put it first ([a2e3c53](https://github.com/Zver64/crypto_scaner/commit/a2e3c53076e1c29a7790815495fbfc3ee59acde7))
+* open the filters over the page content ([98d6c91](https://github.com/Zver64/crypto_scaner/commit/98d6c9164733c766cc158a233f79deeacc8f32f7))
+* refresh Top and COIN-M on every visit ([337e950](https://github.com/Zver64/crypto_scaner/commit/337e95099f3bc8c83ed80ff04aa7b2b2da6ea4dc))
+* show the app name in the header center and add a user menu ([ded6f6c](https://github.com/Zver64/crypto_scaner/commit/ded6f6c258b1be351274e47de007b63fc3c96613))
+* stop refreshing favorites and alerts every 15 seconds ([fb334fb](https://github.com/Zver64/crypto_scaner/commit/fb334fb9e780d305b7e6b880654fc577860118b0))
+* use icon buttons in the price alert form ([6fd24b6](https://github.com/Zver64/crypto_scaner/commit/6fd24b67bfedc0686d7e276bf5c6b7593866ca07))
+* use one page menu on the main pages and in the settings ([b9a5f64](https://github.com/Zver64/crypto_scaner/commit/b9a5f64015100ccd399d8181f0b50662ac25c369))
+* use the same blocks on the settings pages ([ed53143](https://github.com/Zver64/crypto_scaner/commit/ed531436cb1130c32b723d1b5676126152ebc000))
+* use the same page gaps and coin list template on every page ([0e50e87](https://github.com/Zver64/crypto_scaner/commit/0e50e87759dfa706e306a632569a4217704d497a))
+
 ## [10.2.0](https://github.com/Zver64/crypto_scaner/compare/v10.1.0...v10.2.0) (2026-12-30)
 
 

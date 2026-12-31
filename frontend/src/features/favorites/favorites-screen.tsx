@@ -32,6 +32,7 @@ export function FavoritesScreen({
 				gap="md"
 				sidebar={
 					<VolatilitySettingsForm
+						collapsible={!wide}
 						columns={sidebarColumns}
 						disabled={!permission.allowed}
 						initialSettings={initialSettings}

@@ -7,7 +7,7 @@ import {
 } from "@mantine/core";
 
 import { useAppForm } from "@/components/form";
-import { PageBlock } from "@/components/page-block";
+import { FormBlock } from "@/components/form-block";
 import { applicationConfig } from "@/config";
 import { VolatilityFields } from "@/features/analysis/volatility-form";
 import { presetOptions } from "@/features/analysis/volatility-form/utils";
@@ -39,7 +39,6 @@ export function MarketScanForm({
 	onCommit,
 }: MarketScanFormProps) {
 	const contentSpacing = useMatches({ base: "xs", sm: "sm" });
-	const paperPadding = useMatches({ base: "xs", sm: "md" });
 	// The daily and the hourly criterion, each with its own candle range.
 	const volatilityCriteria = [
 		{
@@ -64,14 +63,7 @@ export function MarketScanForm({
 	});
 
 	return (
-		<PageBlock
-			component="form"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-			p={paperPadding}
-		>
+		<FormBlock onSubmit={() => void form.handleSubmit()}>
 			<Stack gap={contentSpacing}>
 				<SimpleGrid cols={columns} spacing={contentSpacing}>
 					{volatilityCriteria.map((criterion) => (
@@ -138,6 +130,6 @@ export function MarketScanForm({
 					</form.SubmitButton>
 				</form.AppForm>
 			</Stack>
-		</PageBlock>
+		</FormBlock>
 	);
 }

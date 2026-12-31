@@ -6,7 +6,7 @@ import {
 } from "@mantine/core";
 
 import { useAppForm } from "@/components/form";
-import { PageBlock } from "@/components/page-block";
+import { FormBlock } from "@/components/form-block";
 import { volatilitySettingsSchema } from "@/features/analysis/schemas";
 import { VolatilityFields } from "@/features/analysis/volatility-form";
 import type {
@@ -15,6 +15,8 @@ import type {
 } from "@/features/analysis/volatility-settings-form/types";
 
 interface VolatilitySettingsFormProps {
+	// Collapsed at first, with a button that expands it; otherwise always open.
+	collapsible: boolean;
 	// Grid columns of the fieldsets; one per row by default.
 	columns?: SimpleGridProps["cols"];
 	disabled: boolean;
@@ -24,6 +26,7 @@ interface VolatilitySettingsFormProps {
 }
 
 export function VolatilitySettingsForm({
+	collapsible,
 	columns = 1,
 	disabled,
 	initialSettings,
@@ -31,7 +34,6 @@ export function VolatilitySettingsForm({
 	onCommit,
 }: VolatilitySettingsFormProps) {
 	const spacing = useMatches({ base: "xs", sm: "sm" });
-	const padding = useMatches({ base: "xs", sm: "md" });
 	// The inputs may hold strings while being typed.
 	const defaultValues: VolatilitySettingsDraft = initialSettings;
 	const form = useAppForm({
@@ -40,13 +42,11 @@ export function VolatilitySettingsForm({
 		validators: { onChange: volatilitySettingsSchema },
 	});
 	return (
-		<PageBlock
-			component="form"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-			p={padding}
+		<FormBlock
+			collapse={
+				collapsible ? { defaultExpanded: false, title: "Filters" } : undefined
+			}
+			onSubmit={() => void form.handleSubmit()}
 		>
 			<Stack gap={spacing}>
 				<SimpleGrid cols={columns} spacing={spacing}>
@@ -69,6 +69,6 @@ export function VolatilitySettingsForm({
 					</form.SubmitButton>
 				</form.AppForm>
 			</Stack>
-		</PageBlock>
+		</FormBlock>
 	);
 }

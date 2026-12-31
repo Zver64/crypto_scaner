@@ -32,6 +32,7 @@ export function InstrumentAnalysisScreen({
 
 	const settingsForm = (
 		<VolatilitySettingsForm
+			collapsible
 			columns={sidebarColumns}
 			disabled={!page.allowed}
 			initialSettings={settings}

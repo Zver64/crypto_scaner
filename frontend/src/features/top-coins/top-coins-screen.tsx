@@ -89,6 +89,7 @@ export function TopCoinsScreen({
 				gap={pageGap}
 				sidebar={
 					<VolatilitySettingsForm
+						collapsible={!wide}
 						columns={sidebarColumns}
 						disabled={!permission.allowed}
 						initialSettings={initialSettings}

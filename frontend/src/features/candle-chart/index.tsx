@@ -22,6 +22,7 @@ import {
 
 import type { CandleInterval, ChartPlacement } from "@/api/generated/models";
 import { ChartCanvas, itemAt, itemIndex } from "@/components/lightweight-chart";
+import { blockPadding } from "@/components/page-block/constants";
 import { AreaShapeSeries } from "@/features/candle-chart/area-shape-series";
 import { CandleSeries } from "@/features/candle-chart/candle-series";
 import { ChartBlock } from "@/features/candle-chart/chart-block";
@@ -90,7 +91,6 @@ export function PriceHistoryChart({
 	intervals,
 	live = true,
 	onIntervalChange,
-	paperPadding,
 	priceLevels,
 	source,
 	symbol,
@@ -243,13 +243,13 @@ export function PriceHistoryChart({
 	return (
 		<ChartBlock
 			heldHeight={fullScreen ? pageHeight : null}
-			px={compact ? 0 : paperPadding}
-			py={paperPadding}
+			px={compact ? 0 : blockPadding}
+			py={blockPadding}
 			ref={blockRef}
 			style={fillStyle}
 		>
 			<Stack gap="xs" style={fillStyle}>
-				<Group gap="xs" mx={compact ? paperPadding : 0} wrap="nowrap">
+				<Group gap="xs" mx={compact ? blockPadding : 0} wrap="nowrap">
 					<SegmentedControl<CandleInterval>
 						data={intervalOptions}
 						flex={1}
@@ -411,7 +411,7 @@ export function PriceHistoryChart({
 							gap={2}
 							left={0}
 							maw="75%"
-							pl={compact ? paperPadding : 0}
+							pl={compact ? blockPadding : 0}
 							pos="absolute"
 							style={{ pointerEvents: "none", zIndex: 3 }}
 							top={0}

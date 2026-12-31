@@ -1,7 +1,7 @@
 import {
 	Box,
 	getDefaultZIndex,
-	type MantineSpacing,
+	type PaperProps,
 	RemoveScroll,
 } from "@mantine/core";
 import type { CSSProperties, ReactNode, Ref } from "react";
@@ -13,8 +13,8 @@ interface ChartBlockProps {
 	// The height of the block on the page while it covers the whole screen, null
 	// while it is on the page.
 	heldHeight: number | null;
-	px: MantineSpacing;
-	py: MantineSpacing;
+	px: PaperProps["px"];
+	py: PaperProps["py"];
 	ref: Ref<HTMLElement>;
 	style?: CSSProperties;
 }

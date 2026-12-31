@@ -3,6 +3,8 @@ import { Text } from "@mantine/core";
 import type { BacktestSignal, StrategyBacktest } from "@/api/generated/models";
 import { BlockStack } from "@/components/block-stack";
 import { EmptyState } from "@/components/empty-state";
+import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { BacktestSignalSummary } from "@/features/strategy-backtest/backtest-signal-summary";
 import { BacktestSignalTable } from "@/features/strategy-backtest/backtest-signal-table";
 import {
@@ -40,13 +42,15 @@ export function BacktestSignalResults({
 	return (
 		<BlockStack>
 			{signal.evaluation === null ? null : (
-				<Text c="dimmed" size="sm">
-					{signalExplanation(
-						backtest.direction,
-						signal.evaluation.window,
-						signal.evaluation.target_ratio,
-					)}
-				</Text>
+				<PageBlock p={blockPadding}>
+					<Text c="dimmed" size="sm">
+						{signalExplanation(
+							backtest.direction,
+							signal.evaluation.window,
+							signal.evaluation.target_ratio,
+						)}
+					</Text>
+				</PageBlock>
 			)}
 			<BacktestSignalSummary signal={signal} />
 			<BacktestSignalTable

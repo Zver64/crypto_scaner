@@ -1,12 +1,11 @@
 import { Button, Stack, Text, Title } from "@mantine/core";
 
 import type { StrategyID } from "@/api/generated/models";
-import { BlockStack } from "@/components/block-stack";
 import { EmptyState } from "@/components/empty-state";
 import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
-import { usePaperPadding } from "@/features/instrument-analysis/use-paper-padding";
 import { BacktestEvaluatedPeriod } from "@/features/strategy-backtest/backtest-evaluated-period";
 import { BacktestMultiResults } from "@/features/strategy-backtest/backtest-multi-results";
 import { BacktestPeriodFields } from "@/features/strategy-backtest/backtest-period-fields";
@@ -40,7 +39,6 @@ export function StrategyBacktestScreen({
 	symbols,
 	to,
 }: StrategyBacktestScreenProps) {
-	const paperPadding = usePaperPadding();
 	const permission = useBusinessRequestPermission();
 	const wide = useWideLayout();
 	const { run, running, start, cancel } = useBacktestRun();
@@ -63,7 +61,7 @@ export function StrategyBacktestScreen({
 		).length ?? 0;
 
 	const controls = (
-		<BlockStack>
+		<Stack gap="sm">
 			<Title order={2} size="h4">
 				{symbols.length === 1 ? symbols[0] : "Backtest"}
 			</Title>
@@ -122,23 +120,18 @@ export function StrategyBacktestScreen({
 					</Text>
 				</Stack>
 			) : null}
-		</BlockStack>
+		</Stack>
 	);
 	return (
 		<SidebarLayout
-			sidebar={wide ? <PageBlock p={paperPadding}>{controls}</PageBlock> : null}
-			sidebarPosition="end"
+			sidebar={<PageBlock p={blockPadding}>{controls}</PageBlock>}
+			sidebarPosition={wide ? "end" : "start"}
 		>
-			{wide ? null : controls}
 			{run ? (
 				multi ? (
-					<BacktestMultiResults run={run} paperPadding={paperPadding} />
+					<BacktestMultiResults run={run} />
 				) : (
-					<BacktestSingleResults
-						run={run}
-						paperPadding={paperPadding}
-						wide={wide}
-					/>
+					<BacktestSingleResults run={run} wide={wide} />
 				)
 			) : wide ? (
 				<EmptyState
@@ -147,9 +140,11 @@ export function StrategyBacktestScreen({
 					title="Run a backtest"
 				/>
 			) : (
-				<Text c="dimmed" size="sm">
-					{runHint}
-				</Text>
+				<PageBlock p={blockPadding}>
+					<Text c="dimmed" size="sm">
+						{runHint}
+					</Text>
+				</PageBlock>
 			)}
 		</SidebarLayout>
 	);

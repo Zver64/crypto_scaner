@@ -2,6 +2,8 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { Box, Text } from "@mantine/core";
 
 import type { ScannerIndicator } from "@/api/generated/models";
+import { PageBlock } from "@/components/page-block";
+import { blockPadding, pageGap } from "@/components/page-block/constants";
 import { ScannerIndicatorRow } from "@/features/scanner-settings/scanner-indicator-row";
 import { moveIndicator } from "@/features/scanner-settings/utils";
 
@@ -22,9 +24,11 @@ export function ScannerIndicatorList({
 }: ScannerIndicatorListProps) {
 	if (indicators.length === 0) {
 		return (
-			<Text c="dimmed" size="sm">
-				No indicators are configured. Charts and tables show none.
-			</Text>
+			<PageBlock p={blockPadding}>
+				<Text c="dimmed" size="sm">
+					No indicators are configured. Charts and tables show none.
+				</Text>
+			</PageBlock>
 		);
 	}
 	return (
@@ -52,7 +56,7 @@ export function ScannerIndicatorList({
 							>
 								{(draggable) => (
 									<Box
-										mb="xs"
+										mb={pageGap}
 										ref={draggable.innerRef}
 										{...draggable.draggableProps}
 									>

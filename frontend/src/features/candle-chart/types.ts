@@ -231,7 +231,6 @@ export interface PriceHistoryChartProps {
 	// Restricts the interval switch to these intervals.
 	intervals?: readonly CandleInterval[];
 	onIntervalChange(interval: CandleInterval): void;
-	paperPadding: string;
 	// Drawn across the candles without affecting the price scale, such as the
 	// levels of a grid. Ascending and distinct; the first and last are the bounds.
 	priceLevels?: readonly number[];

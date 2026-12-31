@@ -8,7 +8,7 @@ import {
 } from "@/api/generated/api";
 import { CandleInterval } from "@/api/generated/models";
 import { fieldError, useAppForm } from "@/components/form";
-import { PageBlock } from "@/components/page-block";
+import { FormBlock } from "@/components/form-block";
 import { chartIntervalOptions } from "@/features/candle-chart/intervals";
 import { historyLoadDepth } from "@/features/command-settings/constants";
 import { HistoryLoadCoinsSelect } from "@/features/command-settings/history-load-coins-select";
@@ -63,14 +63,7 @@ export function HistoryLoadCommand() {
 	});
 	const running = job.data?.status === "running";
 	return (
-		<PageBlock
-			component="form"
-			onSubmit={(event) => {
-				event.preventDefault();
-				void form.handleSubmit();
-			}}
-			p="md"
-		>
+		<FormBlock onSubmit={() => void form.handleSubmit()}>
 			<Stack gap="sm">
 				<Title order={3} size="h5">
 					Load deeper candle history
@@ -148,6 +141,6 @@ export function HistoryLoadCommand() {
 					</Text>
 				)}
 			</Stack>
-		</PageBlock>
+		</FormBlock>
 	);
 }

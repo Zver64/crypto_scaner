@@ -26,6 +26,7 @@ export function ApiTokenRow({ disabled, onDelete, token }: ApiTokenRowProps) {
 				<Button
 					color="red"
 					disabled={disabled}
+					flex="none"
 					onClick={onDelete}
 					size="compact-xs"
 					variant="subtle"

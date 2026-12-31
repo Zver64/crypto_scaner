@@ -1,6 +1,8 @@
 import { Box, Text } from "@mantine/core";
 import { Outlet, useLocation } from "@tanstack/react-router";
 
+import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { PageStack } from "@/components/page-stack";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { useCloseScannerSettings } from "@/features/scanner-settings/use-close-scanner-settings";
@@ -22,9 +24,11 @@ export function SettingsScreen() {
 	useTelegramBackButton(closeSettings);
 	if (!administrator) {
 		return (
-			<Text c="dimmed" size="sm">
-				Settings are available only to the administrator.
-			</Text>
+			<PageBlock p={blockPadding}>
+				<Text c="dimmed" size="sm">
+					Settings are available only to the administrator.
+				</Text>
+			</PageBlock>
 		);
 	}
 	return (

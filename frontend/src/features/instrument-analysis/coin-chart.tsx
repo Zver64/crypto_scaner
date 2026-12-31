@@ -3,7 +3,6 @@ import { PriceHistoryChart } from "@/features/candle-chart";
 import type { ChartDrawings } from "@/features/candle-chart/drawings/types";
 import type { CoinChartData } from "@/features/instrument-analysis/coin-chart-data";
 import { CoinChartPlaceholder } from "@/features/instrument-analysis/coin-chart-placeholder";
-import { usePaperPadding } from "@/features/instrument-analysis/use-paper-padding";
 
 interface CoinChartProps {
 	drawings: ChartDrawings;
@@ -33,9 +32,8 @@ export function CoinChart({
 	source,
 	symbol,
 }: CoinChartProps) {
-	const paperPadding = usePaperPadding();
 	if (!ready) {
-		return <CoinChartPlaceholder failed={failed} paperPadding={paperPadding} />;
+		return <CoinChartPlaceholder failed={failed} />;
 	}
 	return (
 		<PriceHistoryChart
@@ -46,7 +44,6 @@ export function CoinChart({
 			interval={interval}
 			key={symbol}
 			onIntervalChange={onIntervalChange}
-			paperPadding={paperPadding}
 			priceLevels={priceLevels}
 			source={source}
 			symbol={symbol}

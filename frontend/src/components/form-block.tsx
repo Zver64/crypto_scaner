@@ -1,16 +1,10 @@
-import {
-	Box,
-	Collapse,
-	Group,
-	Text,
-	UnstyledButton,
-	useMatches,
-} from "@mantine/core";
+import { Box, Collapse, Group, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
 import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 
 interface FormBlockProps {
 	children: ReactNode;
@@ -23,7 +17,6 @@ interface FormBlockProps {
 
 // A page block that is an HTML form.
 export function FormBlock({ children, collapse, onSubmit }: FormBlockProps) {
-	const padding = useMatches({ base: "xs", sm: "md" });
 	const [expanded, { toggle }] = useDisclosure(collapse?.defaultExpanded);
 	const Chevron = expanded ? IconChevronUp : IconChevronDown;
 	return (
@@ -37,7 +30,7 @@ export function FormBlock({ children, collapse, onSubmit }: FormBlockProps) {
 			{collapse ? (
 				<UnstyledButton
 					onClick={toggle}
-					p={padding}
+					p={blockPadding}
 					// The focus ring is drawn inside: on phones the block reaches the
 					// screen edges, which would cut it off.
 					style={{ outlineOffset: -2 }}
@@ -59,7 +52,11 @@ export function FormBlock({ children, collapse, onSubmit }: FormBlockProps) {
 				// A block that stops being collapsible is open at once.
 				transitionDuration={collapse ? undefined : 0}
 			>
-				<Box pb={padding} pt={collapse ? undefined : padding} px={padding}>
+				<Box
+					pb={blockPadding}
+					pt={collapse ? undefined : blockPadding}
+					px={blockPadding}
+				>
 					{children}
 				</Box>
 			</Collapse>

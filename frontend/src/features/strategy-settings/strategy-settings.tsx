@@ -20,6 +20,7 @@ import type { Strategy } from "@/api/generated/models";
 import { BlockStack } from "@/components/block-stack";
 import { EmptyState } from "@/components/empty-state";
 import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
 import { kindNouns } from "@/features/strategy-settings/constants";
@@ -200,13 +201,19 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	});
 
 	if (strategies.isPending || catalog.isPending) {
-		return <Loader aria-label={`Loading ${nouns.many}`} />;
+		return (
+			<PageBlock p={blockPadding}>
+				<Loader aria-label={`Loading ${nouns.many}`} />
+			</PageBlock>
+		);
 	}
 	if (strategies.isLoadingError || catalog.isLoadingError) {
 		return (
-			<Text c="red" size="sm">
-				{`${nouns.title} could not be loaded.`}
-			</Text>
+			<PageBlock p={blockPadding}>
+				<Text c="red" size="sm">
+					{`${nouns.title} could not be loaded.`}
+				</Text>
+			</PageBlock>
 		);
 	}
 	const confirmingDiscard =
@@ -229,54 +236,54 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	};
 	const list = (
 		<BlockStack>
-			{strategies.data.length === 0 ? (
-				<Text c="dimmed" size="sm">
-					{`No ${nouns.many} yet.`}
-				</Text>
-			) : null}
-			{empty ? (
-				<Text c="dimmed" size="sm">
-					Add indicators first.
-				</Text>
-			) : null}
-			{/* Full width on phones and in the sidebar. */}
-			<Group grow>
-				<Button
-					disabled={empty || isSaving}
-					onClick={() => open(newStrategyDraft(kind))}
-				>
-					{`Add ${nouns.one}`}
-				</Button>
-			</Group>
-			{strategies.data.length === 0 ? null : (
-				<Stack gap="xs">
-					{strategies.data.map((strategy) => (
-						<StrategyRow
-							disabled={busy}
-							key={strategy.id}
-							onDelete={() => setRemoving(strategy)}
-							onEdit={() =>
-								openingMutation.mutate(strategy, {
-									onError: (error) =>
-										notifications.show({
-											color: "red",
-											message: strategyErrorMessage(error),
-											title: `${nouns.name} could not be opened`,
-										}),
-								})
-							}
-							onEnabledChange={(enabled) =>
-								enabledMutation.mutate({
-									data: { enabled },
-									strategyId: strategy.id,
-								})
-							}
-							selected={wide && draft?.id === strategy.id}
-							strategy={strategy}
-						/>
-					))}
+			<PageBlock p={blockPadding}>
+				<Stack gap="sm">
+					{strategies.data.length === 0 ? (
+						<Text c="dimmed" size="sm">
+							{`No ${nouns.many} yet.`}
+						</Text>
+					) : null}
+					{empty ? (
+						<Text c="dimmed" size="sm">
+							Add indicators first.
+						</Text>
+					) : null}
+					{/* Full width on phones and in the sidebar. */}
+					<Group grow>
+						<Button
+							disabled={empty || isSaving}
+							onClick={() => open(newStrategyDraft(kind))}
+						>
+							{`Add ${nouns.one}`}
+						</Button>
+					</Group>
 				</Stack>
-			)}
+			</PageBlock>
+			{strategies.data.map((strategy) => (
+				<StrategyRow
+					disabled={busy}
+					key={strategy.id}
+					onDelete={() => setRemoving(strategy)}
+					onEdit={() =>
+						openingMutation.mutate(strategy, {
+							onError: (error) =>
+								notifications.show({
+									color: "red",
+									message: strategyErrorMessage(error),
+									title: `${nouns.name} could not be opened`,
+								}),
+						})
+					}
+					onEnabledChange={(enabled) =>
+						enabledMutation.mutate({
+							data: { enabled },
+							strategyId: strategy.id,
+						})
+					}
+					selected={wide && draft?.id === strategy.id}
+					strategy={strategy}
+				/>
+			))}
 		</BlockStack>
 	);
 	const confirmations = (
@@ -324,7 +331,7 @@ export function StrategySettings({ kind }: StrategySettingsProps) {
 	return (
 		<SidebarLayout sidebar={list} sidebarPosition="start">
 			{draft ? (
-				<PageBlock p="md" radius="sm" withBorder>
+				<PageBlock p={blockPadding}>
 					<Stack gap="md">
 						<StrategyFormContent
 							draft={draft}

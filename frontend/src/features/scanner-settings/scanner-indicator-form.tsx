@@ -7,7 +7,7 @@ import type {
 	ScannerIndicatorInput,
 } from "@/api/generated/models";
 import { useAppForm } from "@/components/form";
-import { PageBlock } from "@/components/page-block";
+import { FormBlock } from "@/components/form-block";
 import {
 	emptyScaleDraft,
 	periodOrder,
@@ -90,100 +90,93 @@ export function ScannerIndicatorForm({
 	};
 
 	return (
-		<PageBlock p="sm" radius="md" withBorder>
-			<form
-				onSubmit={(event) => {
-					event.preventDefault();
-					void form.handleSubmit();
-				}}
-			>
-				<Stack gap="sm">
-					<Select
-						allowDeselect={false}
-						aria-label="Indicator group"
-						data={[
-							{ label: "All", value: allGroups },
-							...indicatorGroups(types).map((item) => ({
-								label: item,
-								value: item,
-							})),
-						]}
-						onChange={selectGroup}
-						value={group}
-					/>
+		<FormBlock onSubmit={() => void form.handleSubmit()}>
+			<Stack gap="sm">
+				<Select
+					allowDeselect={false}
+					aria-label="Indicator group"
+					data={[
+						{ label: "All", value: allGroups },
+						...indicatorGroups(types).map((item) => ({
+							label: item,
+							value: item,
+						})),
+					]}
+					onChange={selectGroup}
+					value={group}
+				/>
+				<form.AppField
+					listeners={{ onChange: ({ value }) => resetForType(value) }}
+					name="type"
+					validators={{ onChange: indicatorTypeSchema }}
+				>
+					{(field) => (
+						<field.SelectField
+							aria-label="Indicator"
+							clearable
+							data={indicatorTypeOptions(groupTypes)}
+							nothingFoundMessage="No indicators found"
+							placeholder="Search indicators"
+							searchable
+						/>
+					)}
+				</form.AppField>
+				{type?.parameters.map((parameter) => (
 					<form.AppField
-						listeners={{ onChange: ({ value }) => resetForType(value) }}
-						name="type"
-						validators={{ onChange: indicatorTypeSchema }}
+						key={parameter.key}
+						name={`parameters.${parameter.key}`}
 					>
-						{(field) => (
-							<field.SelectField
-								aria-label="Indicator"
-								clearable
-								data={indicatorTypeOptions(groupTypes)}
-								nothingFoundMessage="No indicators found"
-								placeholder="Search indicators"
-								searchable
-							/>
-						)}
+						{(field) =>
+							choosesAmongChoices(parameter) ? (
+								<field.SelectField
+									allowDeselect={false}
+									data={(parameter.choices ?? []).map((choice) => ({
+										label: choice.title,
+										value: String(choice.value),
+									}))}
+									description={parameter.description}
+									label={parameter.title}
+								/>
+							) : (
+								<field.NumberField
+									allowDecimal={parameter.kind === "real"}
+									description={parameter.description}
+									label={parameter.title}
+									max={parameter.maximum}
+									min={parameter.minimum}
+									placeholder={String(parameter.default)}
+								/>
+							)
+						}
 					</form.AppField>
-					{type?.parameters.map((parameter) => (
-						<form.AppField
-							key={parameter.key}
-							name={`parameters.${parameter.key}`}
-						>
-							{(field) =>
-								choosesAmongChoices(parameter) ? (
-									<field.SelectField
-										allowDeselect={false}
-										data={(parameter.choices ?? []).map((choice) => ({
-											label: choice.title,
-											value: String(choice.value),
-										}))}
-										description={parameter.description}
-										label={parameter.title}
-									/>
-								) : (
-									<field.NumberField
-										allowDecimal={parameter.kind === "real"}
-										description={parameter.description}
-										label={parameter.title}
-										max={parameter.maximum}
-										min={parameter.minimum}
-										placeholder={String(parameter.default)}
-									/>
-								)
-							}
-						</form.AppField>
-					))}
-					{type ? (
-						<Text c="dimmed" size="xs">
-							{type.overlay
-								? "Drawn over the candles"
-								: "Drawn in a pane below the candles"}
-							{" · "}
-							Outputs: {type.outputs.map(({ name }) => name).join(", ")}
-						</Text>
-					) : null}
-					<form.Field name="periods">
-						{(field) => (
-							<ScannerIndicatorPeriodsField
-								onChange={field.handleChange}
-								tableAllowed={tableColumnAllowed(type)}
-								value={field.state.value}
-							/>
-						)}
-					</form.Field>
-					{type && !type.overlay ? (
-						<ScannerIndicatorScaleFields fields={scaleFields} form={form} />
-					) : null}
-					<Group justify="flex-end">
-						<form.AppForm>
-							<form.SubmitButton loading={isSaving}>Add</form.SubmitButton>
-						</form.AppForm>
-					</Group>
-				</Stack>
-			</form>
-		</PageBlock>
+				))}
+				{type ? (
+					<Text c="dimmed" size="xs">
+						{type.overlay
+							? "Drawn over the candles"
+							: "Drawn in a pane below the candles"}
+						{" · "}
+						Outputs: {type.outputs.map(({ name }) => name).join(", ")}
+					</Text>
+				) : null}
+				<form.Field name="periods">
+					{(field) => (
+						<ScannerIndicatorPeriodsField
+							onChange={field.handleChange}
+							tableAllowed={tableColumnAllowed(type)}
+							value={field.state.value}
+						/>
+					)}
+				</form.Field>
+				{type && !type.overlay ? (
+					<ScannerIndicatorScaleFields fields={scaleFields} form={form} />
+				) : null}
+				<Group justify="flex-end">
+					<form.AppForm>
+						<form.SubmitButton loading={isSaving}>Add</form.SubmitButton>
+					</form.AppForm>
+				</Group>
+			</Stack>
+		</FormBlock>
 	);
 }

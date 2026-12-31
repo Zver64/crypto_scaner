@@ -11,6 +11,9 @@ import {
 	useListApiTokens,
 } from "@/api/generated/api";
 import type { ApiToken } from "@/api/generated/models";
+import { BlockStack } from "@/components/block-stack";
+import { PageBlock } from "@/components/page-block";
+import { blockPadding, pageGap } from "@/components/page-block/constants";
 import { ApiTokenCreate } from "@/features/api-token-settings/api-token-create";
 import { ApiTokenRemovalConfirmation } from "@/features/api-token-settings/api-token-removal-confirmation";
 import { ApiTokenRow } from "@/features/api-token-settings/api-token-row";
@@ -60,34 +63,44 @@ export function ApiTokenSettings() {
 	});
 
 	return (
-		<Stack gap="sm">
+		<BlockStack>
 			{tokens.isPending ? (
-				<Loader />
+				<PageBlock p={blockPadding}>
+					<Loader />
+				</PageBlock>
 			) : tokens.isLoadingError ? (
-				<Text c="red" size="sm">
-					API tokens could not be loaded.
-				</Text>
+				<PageBlock p={blockPadding}>
+					<Text c="red" size="sm">
+						API tokens could not be loaded.
+					</Text>
+				</PageBlock>
 			) : (
 				<>
-					<Text c="dimmed" size="sm">
-						API tokens sign in the <Code>scanner</Code> CLI with administrator
-						rights. Delete a token to revoke it.
-					</Text>
-					<ApiTokenCreate
-						isPending={createMutation.isPending}
-						onCreate={(name, onCreated) =>
-							createMutation.mutate(
-								{ data: { name } },
-								{ onSuccess: onCreated },
-							)
-						}
-					/>
+					<PageBlock p={blockPadding}>
+						<Stack gap="sm">
+							<Text c="dimmed" size="sm">
+								API tokens sign in the <Code>scanner</Code> CLI with
+								administrator rights. Delete a token to revoke it.
+							</Text>
+							<ApiTokenCreate
+								isPending={createMutation.isPending}
+								onCreate={(name, onCreated) =>
+									createMutation.mutate(
+										{ data: { name } },
+										{ onSuccess: onCreated },
+									)
+								}
+							/>
+						</Stack>
+					</PageBlock>
 					{tokens.data.length === 0 ? (
-						<Text c="dimmed" size="sm">
-							No API tokens yet.
-						</Text>
+						<PageBlock p={blockPadding}>
+							<Text c="dimmed" size="sm">
+								No API tokens yet.
+							</Text>
+						</PageBlock>
 					) : (
-						<SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="xs">
+						<SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing={pageGap}>
 							{tokens.data.map((token) => (
 								<ApiTokenRow
 									disabled={deleteMutation.isPending}
@@ -112,6 +125,6 @@ export function ApiTokenSettings() {
 					if (removing) deleteMutation.mutate({ tokenId: removing.id });
 				}}
 			/>
-		</Stack>
+		</BlockStack>
 	);
 }

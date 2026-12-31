@@ -1,29 +1,25 @@
 import { Tabs } from "@mantine/core";
 
 import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { GRID_MARKET_TABS } from "@/features/instrument-analysis/grid-estimator/config";
 import {
 	GridEstimator,
 	type GridEstimatorProps,
 } from "@/features/instrument-analysis/grid-estimator/grid-estimator";
 
-interface GridCalculatorProps extends Omit<GridEstimatorProps, "market"> {
-	paperPadding: string;
-}
-
 // Spot, USDT-M, and COIN-M grid calculators in tabs, on the coin page's
 // calculator form, which also holds the selected tab. Inactive panels stay
 // mounted (display-none, not Activity).
-export function GridCalculator({
-	paperPadding,
-	...estimatorProps
-}: GridCalculatorProps) {
+export function GridCalculator(
+	estimatorProps: Omit<GridEstimatorProps, "market">,
+) {
 	const { form } = estimatorProps;
 	return (
 		<PageBlock
 			component="section"
 			aria-busy={estimatorProps.disabled || undefined}
-			p={paperPadding}
+			p={blockPadding}
 		>
 			<form.Field name="market">
 				{(field) => (

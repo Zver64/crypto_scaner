@@ -1,19 +1,19 @@
 import { Stack, Text } from "@mantine/core";
 
 import { EmptyState } from "@/components/empty-state";
+import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { BacktestChart } from "@/features/strategy-backtest/backtest-chart";
 import { BacktestResults } from "@/features/strategy-backtest/backtest-results";
 import type { BacktestRun } from "@/features/strategy-backtest/types";
 
 interface BacktestSingleResultsProps {
 	run: BacktestRun;
-	paperPadding: string;
 	wide: boolean;
 }
 
 export function BacktestSingleResults({
 	run,
-	paperPadding,
 	wide,
 }: BacktestSingleResultsProps) {
 	const item = run.items[0];
@@ -34,24 +34,20 @@ export function BacktestSingleResults({
 				}
 			/>
 		) : (
-			<Text c={item.status === "failed" ? "red" : "dimmed"} size="sm">
-				{description}
-			</Text>
+			<PageBlock p={blockPadding}>
+				<Text c={item.status === "failed" ? "red" : "dimmed"} size="sm">
+					{description}
+				</Text>
+			</PageBlock>
 		);
 	}
 	return (
 		<>
 			<Stack flex={wide ? 1 : undefined} gap={0} mih={wide ? "70%" : undefined}>
-				<BacktestChart
-					backtest={result}
-					fillHeight={wide}
-					key={run.revision}
-					paperPadding={paperPadding}
-				/>
+				<BacktestChart backtest={result} fillHeight={wide} key={run.revision} />
 			</Stack>
 			<BacktestResults
 				backtest={result}
-				paperPadding={paperPadding}
 				period={
 					run.parameters.from !== undefined || run.parameters.to !== undefined
 				}

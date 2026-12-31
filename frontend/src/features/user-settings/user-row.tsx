@@ -50,6 +50,7 @@ export function UserRow({
 					<Button
 						color="red"
 						disabled={disabled}
+						flex="none"
 						onClick={onDelete}
 						size="compact-xs"
 						variant="subtle"

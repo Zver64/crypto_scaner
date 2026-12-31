@@ -18,18 +18,13 @@ interface BacktestResultsProps {
 	backtest: StrategyBacktest;
 	// Whether a period limited the backtest.
 	period: boolean;
-	paperPadding: string;
 }
 
 // The metric cards, then the averages and the equity side by side from
 // tablets on, then the trades, as a signal shows its
 // results above its signals. Without trades, one empty state replaces them all. A
 // signal shows its signals and the moves after them instead.
-export function BacktestResults({
-	backtest,
-	paperPadding,
-	period,
-}: BacktestResultsProps) {
+export function BacktestResults({ backtest, period }: BacktestResultsProps) {
 	if (backtest.signal) {
 		return (
 			<BacktestSignalResults
@@ -53,10 +48,10 @@ export function BacktestResults({
 	}
 	return (
 		<BlockStack>
-			<BacktestMetricCards backtest={backtest} paperPadding={paperPadding} />
+			<BacktestMetricCards backtest={backtest} />
 			<SimpleGrid cols={{ base: 1, md: 2 }} spacing={pageGap}>
 				<BacktestSummary backtest={backtest} />
-				<BacktestEquityChart backtest={backtest} paperPadding={paperPadding} />
+				<BacktestEquityChart backtest={backtest} />
 			</SimpleGrid>
 			<BacktestTradesTable backtest={backtest} />
 		</BlockStack>

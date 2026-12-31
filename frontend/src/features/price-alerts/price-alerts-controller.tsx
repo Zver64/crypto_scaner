@@ -13,6 +13,7 @@ import {
 } from "@/api/generated/api";
 import { fieldError, useAppForm } from "@/components/form";
 import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { useUserAccessBlocked } from "@/features/favorites/access-block";
 import { invalidateFavoriteQueries } from "@/features/favorites/query-cache";
 import { PriceAlertForm } from "@/features/price-alerts/price-alert-form";
@@ -131,7 +132,7 @@ export function PriceAlertsController({
 	const limitReached =
 		query.data !== undefined && query.data.count >= query.data.limit;
 	return (
-		<PageBlock component="section" p={{ base: "xs", sm: "md" }}>
+		<PageBlock component="section" p={blockPadding}>
 			<Stack gap="md">
 				<Group justify="space-between" wrap="nowrap">
 					<Title order={2} size="h4">

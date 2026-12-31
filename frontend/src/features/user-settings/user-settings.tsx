@@ -1,4 +1,4 @@
-import { Loader, SimpleGrid, Stack, Text } from "@mantine/core";
+import { Loader, SimpleGrid, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -11,6 +11,9 @@ import {
 	useUpdateUser,
 } from "@/api/generated/api";
 import type { User } from "@/api/generated/models";
+import { BlockStack } from "@/components/block-stack";
+import { PageBlock } from "@/components/page-block";
+import { blockPadding, pageGap } from "@/components/page-block/constants";
 import { UserRemovalConfirmation } from "@/features/user-settings/user-removal-confirmation";
 import { UserRow } from "@/features/user-settings/user-row";
 import {
@@ -59,22 +62,30 @@ export function UserSettings() {
 	});
 
 	if (users.isPending) {
-		return <Loader aria-label="Loading users" />;
+		return (
+			<PageBlock p={blockPadding}>
+				<Loader aria-label="Loading users" />
+			</PageBlock>
+		);
 	}
 	if (users.isLoadingError) {
 		return (
-			<Text c="red" size="sm">
-				Users could not be loaded.
-			</Text>
+			<PageBlock p={blockPadding}>
+				<Text c="red" size="sm">
+					Users could not be loaded.
+				</Text>
+			</PageBlock>
 		);
 	}
 	return (
-		<Stack gap="xs">
-			<Text c="dimmed" size="sm">
-				Add users from the chat with the bot.
-			</Text>
+		<BlockStack>
+			<PageBlock p={blockPadding}>
+				<Text c="dimmed" size="sm">
+					Add users from the chat with the bot.
+				</Text>
+			</PageBlock>
 			{/* Cards fill the width two or three per row on wider screens. */}
-			<SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="xs">
+			<SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing={pageGap}>
 				{users.data.map((user) => (
 					<UserRow
 						disabled={deleteMutation.isPending || updateMutation.isPending}
@@ -99,6 +110,6 @@ export function UserSettings() {
 						deleteMutation.mutate({ telegramId: removing.telegram_id });
 				}}
 			/>
-		</Stack>
+		</BlockStack>
 	);
 }

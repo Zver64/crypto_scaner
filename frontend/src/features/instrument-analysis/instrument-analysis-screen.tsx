@@ -10,7 +10,6 @@ import { CoinPageWideLayout } from "@/features/instrument-analysis/coin-page-wid
 import { CurrentPrice } from "@/features/instrument-analysis/current-price";
 import { GridCalculator } from "@/features/instrument-analysis/grid-estimator/grid-calculator";
 import { useCoinPage } from "@/features/instrument-analysis/use-coin-page";
-import { usePaperPadding } from "@/features/instrument-analysis/use-paper-padding";
 import { PriceAlertsPanel } from "@/features/price-alerts/price-alerts-panel";
 import { baseAssetOfUsdtSymbol } from "@/utils/base-asset";
 
@@ -29,7 +28,6 @@ export function InstrumentAnalysisScreen({
 	settings,
 	symbol,
 }: InstrumentAnalysisScreenProps) {
-	const paperPadding = usePaperPadding();
 	// Wide screens and narrow ones arrange the blocks in layouts of their own.
 	const wide = useWideLayout();
 	const page = useCoinPage(symbol, settings);
@@ -67,7 +65,6 @@ export function InstrumentAnalysisScreen({
 			<GridCalculator
 				{...page.calculator}
 				baseAsset={baseAssetOfUsdtSymbol(symbol)}
-				paperPadding={paperPadding}
 			/>
 		</RefreshingOverlay>
 	) : null;

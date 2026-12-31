@@ -8,5 +8,8 @@ export const paddedPageBreakpoint = "sm" satisfies MantineBreakpoint;
 // offsets the page by nothing, leaving it under the header.
 export const pagePadding = { base: "0", [paddedPageBreakpoint]: "sm" };
 
+// The padding inside an ordinary page block.
+export const blockPadding = { base: "xs", [paddedPageBreakpoint]: "md" };
+
 // The space between the blocks of a page.
 export const pageGap = { base: "sm", [paddedPageBreakpoint]: "md" };

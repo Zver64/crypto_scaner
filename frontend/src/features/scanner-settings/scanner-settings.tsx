@@ -13,6 +13,8 @@ import {
 	useReorderScannerIndicators,
 } from "@/api/generated/api";
 import type { ScannerIndicator } from "@/api/generated/models";
+import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { SidebarLayout } from "@/components/sidebar-layout";
 import { invalidateScannerIndicatorQueries } from "@/features/scanner-settings/query-cache";
 import { ScannerIndicatorForm } from "@/features/scanner-settings/scanner-indicator-form";
@@ -67,13 +69,19 @@ export function ScannerSettings() {
 	});
 
 	if (types.isPending || indicators.isPending) {
-		return <Loader aria-label="Loading scanner settings" />;
+		return (
+			<PageBlock p={blockPadding}>
+				<Loader aria-label="Loading scanner settings" />
+			</PageBlock>
+		);
 	}
 	if (types.isLoadingError || indicators.isLoadingError) {
 		return (
-			<Text c="red" size="sm">
-				Scanner settings could not be loaded.
-			</Text>
+			<PageBlock p={blockPadding}>
+				<Text c="red" size="sm">
+					Scanner settings could not be loaded.
+				</Text>
+			</PageBlock>
 		);
 	}
 	return (

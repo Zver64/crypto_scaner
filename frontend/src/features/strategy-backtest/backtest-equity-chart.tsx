@@ -10,6 +10,7 @@ import {
 	seriesItems,
 } from "@/components/lightweight-chart";
 import { PageBlock } from "@/components/page-block";
+import { blockPadding } from "@/components/page-block/constants";
 import { timeChartOptions } from "@/features/candle-chart/chart-options";
 import {
 	equityChartHeight,
@@ -23,15 +24,11 @@ import {
 
 interface BacktestEquityChartProps {
 	backtest: StrategyBacktest;
-	paperPadding: string;
 }
 
 // Compounded net profit after each closed trade; shown only with trades. The
 // equity has a point per closed trade, so the series compares it cheaply.
-export function BacktestEquityChart({
-	backtest,
-	paperPadding,
-}: BacktestEquityChartProps) {
+export function BacktestEquityChart({ backtest }: BacktestEquityChartProps) {
 	const { equity, from, interval } = backtest;
 	const chartRef = useRef<ChartCanvasHandle>(null);
 	const base = timeChartOptions[useComputedColorScheme("dark")][interval];
@@ -41,7 +38,7 @@ export function BacktestEquityChart({
 	}, [backtest]);
 
 	return (
-		<PageBlock component="section" p={paperPadding}>
+		<PageBlock component="section" p={blockPadding}>
 			<Stack gap="xs">
 				<Text fw={700}>Equity</Text>
 				<ChartCanvas

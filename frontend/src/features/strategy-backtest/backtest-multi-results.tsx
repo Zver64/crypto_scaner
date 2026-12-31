@@ -3,22 +3,13 @@ import type { BacktestRun } from "@/features/strategy-backtest/types";
 
 interface BacktestMultiResultsProps {
 	run: BacktestRun;
-	paperPadding: string;
 }
 
-export function BacktestMultiResults({
-	run,
-	paperPadding,
-}: BacktestMultiResultsProps) {
+export function BacktestMultiResults({ run }: BacktestMultiResultsProps) {
 	return (
 		<>
 			{run.items.map((item) => (
-				<BacktestCoinSummary
-					key={item.symbol}
-					item={item}
-					run={run}
-					paperPadding={paperPadding}
-				/>
+				<BacktestCoinSummary key={item.symbol} item={item} run={run} />
 			))}
 		</>
 	);

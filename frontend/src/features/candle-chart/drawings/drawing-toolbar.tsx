@@ -3,14 +3,18 @@ import { IconLock, IconLockOpen } from "@tabler/icons-react";
 import type { ReactNode } from "react";
 
 import type { ChartDrawingKind } from "@/api/generated/models";
-import { drawingKinds } from "@/features/candle-chart/drawings/kinds";
+import { DrawingGroupButton } from "@/features/candle-chart/drawings/drawing-group-button";
+import {
+	drawingGroupIcons,
+	drawingKinds,
+} from "@/features/candle-chart/drawings/kinds";
 import type { ChartTool } from "@/features/candle-chart/drawings/types";
 import { RulerButton } from "@/features/candle-chart/ruler-button";
 
 interface DrawingToolbarProps {
 	// More buttons at the end.
 	children?: ReactNode;
-	// Disables only the figures.
+	// Disables only the drawing tools.
 	disabled: boolean;
 	locked: boolean;
 	onLockedChange(locked: boolean): void;
@@ -20,6 +24,13 @@ interface DrawingToolbarProps {
 }
 
 const kinds = Object.keys(drawingKinds) as ChartDrawingKind[];
+const groups = (
+	Object.keys(drawingGroupIcons) as (keyof typeof drawingGroupIcons)[]
+).map((group) => ({
+	group,
+	icon: drawingGroupIcons[group],
+	kinds: kinds.filter((kind) => drawingKinds[kind].group === group),
+}));
 
 export function DrawingToolbar({
 	children,
@@ -32,30 +43,22 @@ export function DrawingToolbar({
 }: DrawingToolbarProps) {
 	const horizontal = orientation === "horizontal";
 	return (
-		// In a row, the smaller gap fits the eight buttons to the width of a small
-		// phone.
 		<Flex
 			direction={horizontal ? "row" : "column"}
 			flex="none"
-			gap={horizontal ? 6 : "xs"}
+			gap="xs"
 			justify={horizontal ? "center" : undefined}
 		>
-			{kinds.map((kind) => {
-				const { icon: KindIcon, label } = drawingKinds[kind];
-				const active = tool === kind;
-				return (
-					<ActionIcon
-						aria-label={label}
-						disabled={disabled}
-						key={kind}
-						onClick={() => onSelect(active ? null : kind)}
-						size="input-sm"
-						variant={active ? "filled" : "default"}
-					>
-						<KindIcon size={18} />
-					</ActionIcon>
-				);
-			})}
+			{groups.map(({ group, icon, kinds }) => (
+				<DrawingGroupButton
+					disabled={disabled}
+					icon={icon}
+					key={group}
+					kinds={kinds}
+					onSelect={onSelect}
+					tool={tool}
+				/>
+			))}
 			<Divider orientation={horizontal ? "vertical" : "horizontal"} />
 			<RulerButton onSelect={onSelect} tool={tool} />
 			<ActionIcon

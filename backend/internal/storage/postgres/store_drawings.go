@@ -64,6 +64,7 @@ func (store *Store) SaveDrawing(ctx context.Context, userID int64, symbol string
 		if err := q.SaveChartDrawing(ctx, generated.SaveChartDrawingParams{
 			UserID: userID, ID: drawing.ID, InstrumentID: instrumentID, Kind: string(drawing.Kind), Points: encoded,
 			Color: string(drawing.Color), Width: int32(drawing.Width), Intervals: intervals,
+			Extended: drawing.Extended,
 		}); err != nil {
 			return fmt.Errorf("save chart drawing: %w", err)
 		}
@@ -116,6 +117,6 @@ func drawingFromRow(row generated.AppChartDrawing) (drawings.Drawing, error) {
 	}
 	return drawings.Drawing{
 		ID: row.ID, Kind: drawings.Kind(row.Kind), Points: points, Color: drawings.Color(row.Color), Width: int(row.Width),
-		Intervals: intervals,
+		Intervals: intervals, Extended: row.Extended,
 	}, nil
 }

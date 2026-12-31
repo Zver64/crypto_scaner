@@ -15,6 +15,7 @@ function drawing(id: string, width = 2): ChartDrawing {
 	return {
 		color: "blue",
 		id,
+		extended: true,
 		intervals: ["1d"],
 		kind: "horizontal_line",
 		points: [{ price: 1, time: "2026-03-10T00:00:00Z" }],

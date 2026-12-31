@@ -1361,8 +1361,9 @@ components:
       description: |
         Shape of a drawing, which sets the number of its points:
         `horizontal_line` has 1, `segment` and `ray` have 2,
-        `triangle_pattern` has 4: its peaks and troughs in turn.
-      enum: [horizontal_line, segment, ray, triangle_pattern]
+        `triangle_pattern` has 4: its peaks and troughs in turn,
+        `fib_retracement` has 2: its level 1 and its level 0.
+      enum: [horizontal_line, segment, ray, triangle_pattern, fib_retracement]
     ChartDrawingColor:
       type: string
       enum: [yellow, blue, green, red, orange, violet, gray]
@@ -1385,10 +1386,15 @@ components:
       maxItems: 4
       uniqueItems: true
       items: { $ref: "#/components/schemas/CandleInterval" }
+    ChartDrawingExtended:
+      type: boolean
+      description: |
+        Whether a `fib_retracement` continues to the right edge of the chart.
+        The other kinds ignore it.
     ChartDrawingInput:
       type: object
       additionalProperties: false
-      required: [kind, points, color, width, intervals]
+      required: [kind, points, color, width, intervals, extended]
       properties:
         kind: { $ref: "#/components/schemas/ChartDrawingKind" }
         points:
@@ -1399,10 +1405,11 @@ components:
         color: { $ref: "#/components/schemas/ChartDrawingColor" }
         width: { type: integer, minimum: 1, maximum: 4 }
         intervals: { $ref: "#/components/schemas/ChartDrawingIntervals" }
+        extended: { $ref: "#/components/schemas/ChartDrawingExtended" }
     ChartDrawing:
       type: object
       additionalProperties: false
-      required: [id, kind, points, color, width, intervals]
+      required: [id, kind, points, color, width, intervals, extended]
       properties:
         id: { $ref: "#/components/schemas/ChartDrawingID" }
         kind: { $ref: "#/components/schemas/ChartDrawingKind" }
@@ -1412,6 +1419,7 @@ components:
         color: { $ref: "#/components/schemas/ChartDrawingColor" }
         width: { type: integer }
         intervals: { $ref: "#/components/schemas/ChartDrawingIntervals" }
+        extended: { $ref: "#/components/schemas/ChartDrawingExtended" }
     ChartDrawingsResponse:
       type: object
       additionalProperties: false

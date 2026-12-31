@@ -278,6 +278,7 @@ func (e ChartDrawingColor) Valid() bool {
 
 // Defines values for ChartDrawingKind.
 const (
+	FibRetracement  ChartDrawingKind = "fib_retracement"
 	HorizontalLine  ChartDrawingKind = "horizontal_line"
 	Ray             ChartDrawingKind = "ray"
 	Segment         ChartDrawingKind = "segment"
@@ -287,6 +288,8 @@ const (
 // Valid indicates whether the value is a known member of the ChartDrawingKind enum.
 func (e ChartDrawingKind) Valid() bool {
 	switch e {
+	case FibRetracement:
+		return true
 	case HorizontalLine:
 		return true
 	case Ray:
@@ -1188,6 +1191,10 @@ type ChartAreaShapeKind string
 type ChartDrawing struct {
 	Color ChartDrawingColor `json:"color"`
 
+	// Extended Whether a `fib_retracement` continues to the right edge of the chart.
+	// The other kinds ignore it.
+	Extended ChartDrawingExtended `json:"extended"`
+
 	// Id UUID the client gives a drawing, unique among the drawings of the user.
 	Id ChartDrawingID `json:"id"`
 
@@ -1196,7 +1203,8 @@ type ChartDrawing struct {
 
 	// Kind Shape of a drawing, which sets the number of its points:
 	// `horizontal_line` has 1, `segment` and `ray` have 2,
-	// `triangle_pattern` has 4: its peaks and troughs in turn.
+	// `triangle_pattern` has 4: its peaks and troughs in turn,
+	// `fib_retracement` has 2: its level 1 and its level 0.
 	Kind   ChartDrawingKind    `json:"kind"`
 	Points []ChartDrawingPoint `json:"points"`
 	Width  int                 `json:"width"`
@@ -1205,6 +1213,10 @@ type ChartDrawing struct {
 // ChartDrawingColor defines model for ChartDrawingColor.
 type ChartDrawingColor string
 
+// ChartDrawingExtended Whether a `fib_retracement` continues to the right edge of the chart.
+// The other kinds ignore it.
+type ChartDrawingExtended = bool
+
 // ChartDrawingID UUID the client gives a drawing, unique among the drawings of the user.
 type ChartDrawingID = openapi_types.UUID
 
@@ -1212,12 +1224,17 @@ type ChartDrawingID = openapi_types.UUID
 type ChartDrawingInput struct {
 	Color ChartDrawingColor `json:"color"`
 
+	// Extended Whether a `fib_retracement` continues to the right edge of the chart.
+	// The other kinds ignore it.
+	Extended ChartDrawingExtended `json:"extended"`
+
 	// Intervals Timeframes on whose charts the drawing is visible.
 	Intervals ChartDrawingIntervals `json:"intervals"`
 
 	// Kind Shape of a drawing, which sets the number of its points:
 	// `horizontal_line` has 1, `segment` and `ray` have 2,
-	// `triangle_pattern` has 4: its peaks and troughs in turn.
+	// `triangle_pattern` has 4: its peaks and troughs in turn,
+	// `fib_retracement` has 2: its level 1 and its level 0.
 	Kind   ChartDrawingKind    `json:"kind"`
 	Points []ChartDrawingPoint `json:"points"`
 	Width  int                 `json:"width"`
@@ -1228,7 +1245,8 @@ type ChartDrawingIntervals = []CandleInterval
 
 // ChartDrawingKind Shape of a drawing, which sets the number of its points:
 // `horizontal_line` has 1, `segment` and `ray` have 2,
-// `triangle_pattern` has 4: its peaks and troughs in turn.
+// `triangle_pattern` has 4: its peaks and troughs in turn,
+// `fib_retracement` has 2: its level 1 and its level 0.
 type ChartDrawingKind string
 
 // ChartDrawingPoint defines model for ChartDrawingPoint.

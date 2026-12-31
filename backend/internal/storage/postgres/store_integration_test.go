@@ -448,6 +448,7 @@ func TestPostgresStoreContracts(t *testing.T) {
 		}
 		first.Kind, first.Points, first.Color, first.Width = drawings.HorizontalLine, first.Points[:1], drawings.Red, 4
 		first.Intervals = []market.CandleInterval{market.IntervalDay, market.IntervalMonth}
+		first.Extended = false
 		if err := store.SaveDrawing(ctx, owner.ID, "BTCUSDT", first); err != nil {
 			t.Fatal(err)
 		}
@@ -1187,5 +1188,6 @@ func segment() drawings.Drawing {
 		ID: uuid.New(), Kind: drawings.Segment, Color: drawings.Blue, Width: 2,
 		Points:    []drawings.Point{{Time: start, Price: 0.1}, {Time: start.Add(time.Hour), Price: -2.5e-7}},
 		Intervals: market.CandleIntervals(),
+		Extended:  true,
 	}
 }

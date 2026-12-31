@@ -43,6 +43,7 @@ export const drawingWidths = [1, 2, 3, 4] as const;
 
 export const newDrawingSettings = {
 	color: "yellow",
+	extended: true,
 	intervals: chartIntervals,
 	width: 2,
 } satisfies DrawingSettings;

@@ -13,14 +13,15 @@ SELECT count(*) FROM app.chart_drawings WHERE user_id = $1 AND instrument_id = $
 
 -- name: SaveChartDrawing :exec
 -- Replacing a drawing keeps its instrument and its place in creation order.
-INSERT INTO app.chart_drawings (user_id, id, instrument_id, kind, points, color, width, intervals)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO app.chart_drawings (user_id, id, instrument_id, kind, points, color, width, intervals, extended)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (user_id, id) DO UPDATE SET
     kind = EXCLUDED.kind,
     points = EXCLUDED.points,
     color = EXCLUDED.color,
     width = EXCLUDED.width,
     intervals = EXCLUDED.intervals,
+    extended = EXCLUDED.extended,
     updated_at = now();
 
 -- name: DeleteChartDrawing :exec

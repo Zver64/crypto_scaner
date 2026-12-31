@@ -29,7 +29,7 @@ func drawingDTO(drawing drawings.Drawing) ChartDrawing {
 	}
 	return ChartDrawing{
 		Id: drawing.ID, Kind: ChartDrawingKind(drawing.Kind), Points: points, Color: ChartDrawingColor(drawing.Color),
-		Width: drawing.Width, Intervals: intervals,
+		Width: drawing.Width, Intervals: intervals, Extended: drawing.Extended,
 	}
 }
 
@@ -44,7 +44,7 @@ func drawingFromInput(id uuid.UUID, input ChartDrawingInput) drawings.Drawing {
 	}
 	return drawings.Drawing{
 		ID: id, Kind: drawings.Kind(input.Kind), Points: points, Color: drawings.Color(input.Color),
-		Width: input.Width, Intervals: intervals,
+		Width: input.Width, Intervals: intervals, Extended: input.Extended,
 	}
 }
 

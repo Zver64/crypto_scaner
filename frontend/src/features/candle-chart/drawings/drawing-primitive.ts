@@ -29,7 +29,6 @@ import {
 	clipPolygon,
 	distanceToPoint,
 } from "@/features/candle-chart/drawings/geometry";
-import { drawingKinds } from "@/features/candle-chart/drawings/kinds";
 import type { PanelAnchorStore } from "@/features/candle-chart/drawings/panel-anchor-store";
 import { drawingCommand } from "@/features/candle-chart/drawings/shortcuts";
 import type {
@@ -72,6 +71,7 @@ export function createDrawingPrimitive(
 		return {
 			...candles,
 			fontSize: chart.options().layout.fontSize,
+			formatPrice: (price) => series.priceFormatter().format(price),
 			pane: chart.paneSize(0),
 			positionToX: (position) =>
 				timeScale.logicalToCoordinate(position as Logical),
@@ -269,21 +269,18 @@ export function createDrawingPrimitive(
 				panelAnchor.set(null);
 				return;
 			}
-			const formatter = host.series.priceFormatter();
-			priceAxisViews = scene.drawings.flatMap(({ drawing, points }) => {
-				const [point] = points;
-				const [saved] = drawing.points;
-				return drawingKinds[drawing.kind].priceOnly && point && saved
-					? [
-							{
-								backColor: () => drawingColors[drawing.color],
-								coordinate: () => point.y,
-								text: () => formatter.format(saved.price),
-								textColor: () => drawingTextColor(drawing.color),
-							},
-						]
-					: [];
-			});
+			priceAxisViews = scene.drawings.flatMap(({ axisPrices, drawing }) =>
+				axisPrices
+					// Making room for each other, labels outside the pane would move
+					// into it, next to other prices.
+					.filter(({ y }) => y >= 0 && y <= current.pane.height)
+					.map(({ price, y }) => ({
+						backColor: () => drawingColors[drawing.color],
+						coordinate: () => y,
+						text: () => current.formatPrice(price),
+						textColor: () => drawingTextColor(drawing.color),
+					})),
+			);
 			const { crosshair } = scene;
 			if (crosshair !== null) {
 				const { horzLine, vertLine } = host.chart.options().crosshair;
@@ -293,7 +290,7 @@ export function createDrawingPrimitive(
 					// Over the other labels, which do not make room for it.
 					coordinate: () => Number.MIN_SAFE_INTEGER,
 					fixedCoordinate: () => place.y,
-					text: () => formatter.format(point.price),
+					text: () => current.formatPrice(point.price),
 					textColor: () => textColorOn(horzLine.labelBackgroundColor),
 				});
 				timeAxisViews = [
@@ -391,10 +388,16 @@ function drawLabel(
 	color: ChartDrawingColor,
 	fontSize: number,
 ) {
-	const { point, text } = label;
-	const width = context.measureText(text).width + 2 * drawingLabelPadding;
+	const { point, side, text } = label;
 	const { height, top } = labelExtent(label, fontSize);
 	context.fillStyle = drawingColors[color];
+	context.textBaseline = "middle";
+	if (side === "above-left") {
+		context.textAlign = "right";
+		context.fillText(text, point.x - drawingLabelPadding, top + height / 2);
+		return;
+	}
+	const width = context.measureText(text).width + 2 * drawingLabelPadding;
 	context.beginPath();
 	context.roundRect(
 		point.x - width / 2,
@@ -406,6 +409,5 @@ function drawLabel(
 	context.fill();
 	context.fillStyle = drawingTextColor(color);
 	context.textAlign = "center";
-	context.textBaseline = "middle";
 	context.fillText(text, point.x, top + height / 2);
 }

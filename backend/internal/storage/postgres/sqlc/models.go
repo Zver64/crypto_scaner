@@ -29,6 +29,7 @@ type AppChartDrawing struct {
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
 	Intervals    []string
+	Extended     bool
 }
 
 type AppCoingeckoAssetMapping struct {

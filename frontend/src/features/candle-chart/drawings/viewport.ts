@@ -25,6 +25,7 @@ import type {
 	DrawingLabel,
 	DrawingViewport,
 	DrawnDrawing,
+	PricedPoint,
 	ScreenBox,
 	ScreenPoint,
 } from "@/features/candle-chart/drawings/types";
@@ -39,14 +40,14 @@ export function drawnDrawing(
 	drawing: ChartDrawing,
 ): DrawnDrawing | null {
 	const { priceOnly, shape } = drawingKinds[drawing.kind];
-	const points: ScreenPoint[] = [];
+	const points: PricedPoint[] = [];
 	for (const { price, time } of drawing.points) {
 		const x = priceOnly ? viewport.pane.width / 2 : timeToX(viewport, time);
 		const y = viewport.priceToY(price);
 		if (x === null || y === null) return null;
-		points.push({ x, y });
+		points.push({ price, x, y });
 	}
-	return { ...shape(points, viewport.pane), drawing, points };
+	return { ...shape(points, viewport, drawing), drawing, points };
 }
 
 // Where a point is on the screen, or null while it is unknown.
@@ -170,11 +171,18 @@ export function offsetCopy(
 	};
 }
 
-// The top and the height of a label, which stands clear of its point.
+// The top and the height of a label. A badge stands clear of its point, a plain
+// text is closer to it.
 export function labelExtent(
 	{ point, side }: DrawingLabel,
 	fontSize: number,
 ): { top: number; height: number } {
+	if (side === "above-left") {
+		return {
+			height: fontSize,
+			top: point.y - drawingLabelPadding - fontSize,
+		};
+	}
 	const height = fontSize + 2 * drawingLabelPadding;
 	return {
 		height,

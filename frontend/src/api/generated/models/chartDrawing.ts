@@ -31,6 +31,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { ChartDrawingColor } from './chartDrawingColor.ts';
+import type { ChartDrawingExtended } from './chartDrawingExtended.ts';
 import type { ChartDrawingID } from './chartDrawingID.ts';
 import type { ChartDrawingIntervals } from './chartDrawingIntervals.ts';
 import type { ChartDrawingKind } from './chartDrawingKind.ts';
@@ -43,4 +44,5 @@ export interface ChartDrawing {
   color: ChartDrawingColor;
   width: number;
   intervals: ChartDrawingIntervals;
+  extended: ChartDrawingExtended;
 }

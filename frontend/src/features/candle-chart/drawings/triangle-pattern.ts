@@ -21,6 +21,7 @@ export function trianglePatternShape(
 ): DrawingShape {
 	const [a, b, c, d] = points;
 	const swings = {
+		axisPrices: [],
 		labels: swingLabels(points),
 		lines: points.flatMap((from, index) => {
 			const to = points[index + 1];

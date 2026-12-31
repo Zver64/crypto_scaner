@@ -55,6 +55,7 @@ func TestSaveStoresOnlyValidDrawings(t *testing.T) {
 		{"horizontal line", kind(HorizontalLine, 1), true},
 		{"ray", kind(Ray, 2), true},
 		{"triangle pattern", kind(TrianglePattern, 4), true},
+		{"fib retracement", kind(FibRetracement, 2), true},
 		{"negative price", price(-1.5), true},
 		{"time after the last candle", at(time.Date(2060, time.January, 1, 0, 0, 0, 0, time.UTC)), true},
 		{"horizontal line of two points", kind(HorizontalLine, 2), false},

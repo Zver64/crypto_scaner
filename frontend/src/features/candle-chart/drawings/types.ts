@@ -12,6 +12,10 @@ export interface ScreenPoint {
 	x: number;
 	y: number;
 }
+// A point of a drawing with its exact saved price.
+export interface PricedPoint extends ScreenPoint {
+	price: number;
+}
 export interface ScreenSize {
 	width: number;
 	height: number;
@@ -31,7 +35,7 @@ export type ChartTool = "measure" | ChartDrawingKind;
 // What the panel of a drawing changes.
 export type DrawingSettings = Pick<
 	ChartDrawing,
-	"color" | "intervals" | "width"
+	"color" | "extended" | "intervals" | "width"
 >;
 
 // A created drawing has no before, a deleted one has no after.
@@ -76,13 +80,22 @@ export interface DrawingCandles {
 export interface DrawingViewport extends ChartScales, DrawingCandles {
 	// The font size of the chart, which the size of the labels depends on.
 	fontSize: number;
+	// Formats a price as the price axis does.
+	formatPrice(price: number): string;
 }
 
-// A letter in a badge over or under a point.
+// A text in a badge over or under a point, or a plain one that ends just over
+// it.
 export interface DrawingLabel {
 	point: ScreenPoint;
-	side: "above" | "below";
+	side: "above" | "below" | "above-left";
 	text: string;
+}
+
+// A price that the price axis shows, and its place there.
+export interface AxisPrice {
+	price: number;
+	y: number;
 }
 
 // What a drawing consists of on the screen. The dashed lines and the area may
@@ -93,12 +106,13 @@ export interface DrawingShape {
 	// The outline of the filled area.
 	area: ScreenPoint[] | null;
 	labels: DrawingLabel[];
+	axisPrices: AxisPrice[];
 }
 
 // A drawing where it is on the screen.
 export interface DrawnDrawing extends DrawingShape {
 	drawing: ChartDrawing;
-	points: ScreenPoint[];
+	points: PricedPoint[];
 }
 
 export type DrawingPart =

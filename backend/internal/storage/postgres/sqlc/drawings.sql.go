@@ -61,7 +61,7 @@ func (q *Queries) GetChartDrawingInstrumentID(ctx context.Context, arg GetChartD
 }
 
 const listChartDrawings = `-- name: ListChartDrawings :many
-SELECT d.user_id, d.id, d.instrument_id, d.kind, d.points, d.color, d.width, d.created_at, d.updated_at, d.intervals
+SELECT d.user_id, d.id, d.instrument_id, d.kind, d.points, d.color, d.width, d.created_at, d.updated_at, d.intervals, d.extended
 FROM app.chart_drawings d
 JOIN binance_spot.instruments i ON i.id = d.instrument_id
 WHERE d.user_id = $1 AND i.symbol = $2
@@ -97,6 +97,7 @@ func (q *Queries) ListChartDrawings(ctx context.Context, arg ListChartDrawingsPa
 			&i.AppChartDrawing.CreatedAt,
 			&i.AppChartDrawing.UpdatedAt,
 			&i.AppChartDrawing.Intervals,
+			&i.AppChartDrawing.Extended,
 		); err != nil {
 			return nil, err
 		}
@@ -109,14 +110,15 @@ func (q *Queries) ListChartDrawings(ctx context.Context, arg ListChartDrawingsPa
 }
 
 const saveChartDrawing = `-- name: SaveChartDrawing :exec
-INSERT INTO app.chart_drawings (user_id, id, instrument_id, kind, points, color, width, intervals)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO app.chart_drawings (user_id, id, instrument_id, kind, points, color, width, intervals, extended)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (user_id, id) DO UPDATE SET
     kind = EXCLUDED.kind,
     points = EXCLUDED.points,
     color = EXCLUDED.color,
     width = EXCLUDED.width,
     intervals = EXCLUDED.intervals,
+    extended = EXCLUDED.extended,
     updated_at = now()
 `
 
@@ -129,6 +131,7 @@ type SaveChartDrawingParams struct {
 	Color        string
 	Width        int32
 	Intervals    []string
+	Extended     bool
 }
 
 // Replacing a drawing keeps its instrument and its place in creation order.
@@ -142,6 +145,7 @@ func (q *Queries) SaveChartDrawing(ctx context.Context, arg SaveChartDrawingPara
 		arg.Color,
 		arg.Width,
 		arg.Intervals,
+		arg.Extended,
 	)
 	return err
 }

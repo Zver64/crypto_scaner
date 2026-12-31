@@ -1,6 +1,7 @@
 import {
 	ActionIcon,
 	Box,
+	Checkbox,
 	ColorSwatch,
 	Group,
 	Paper,
@@ -15,6 +16,7 @@ import {
 	drawingWidths,
 } from "@/features/candle-chart/drawings/config";
 import type { DrawingEditor } from "@/features/candle-chart/drawings/editor";
+import { drawingKinds } from "@/features/candle-chart/drawings/kinds";
 import { withToggledInterval } from "@/features/candle-chart/drawings/utils";
 import {
 	candleIntervals,
@@ -24,7 +26,8 @@ import {
 interface DrawingPanelProps {
 	drawing: ChartDrawing;
 	editor: DrawingEditor;
-	// Larger buttons, in two rows of eight that fit the width of a small phone.
+	// Larger controls, with at most eight buttons in a row to fit the width of a
+	// small phone.
 	forFinger: boolean;
 	locked: boolean;
 }
@@ -106,6 +109,17 @@ export function DrawingPanel({
 						);
 					})}
 				</Group>
+				{drawingKinds[drawing.kind].extendable ? (
+					<Checkbox
+						checked={drawing.extended}
+						label="Extend right"
+						onChange={(event) =>
+							editor.change({ extended: event.currentTarget.checked })
+						}
+						p={4}
+						size={forFinger ? "sm" : "xs"}
+					/>
+				) : null}
 			</Stack>
 		</Paper>
 	);

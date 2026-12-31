@@ -77,6 +77,7 @@ export * from './chartAreaShapeKind.ts';
 export * from './chartDrawing.ts';
 export * from './chartDrawingColor.ts';
 export * from './chartDrawingConflictResponse.ts';
+export * from './chartDrawingExtended.ts';
 export * from './chartDrawingID.ts';
 export * from './chartDrawingInput.ts';
 export * from './chartDrawingIntervals.ts';

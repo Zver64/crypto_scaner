@@ -34,7 +34,8 @@
 /**
  * Shape of a drawing, which sets the number of its points:
  * `horizontal_line` has 1, `segment` and `ray` have 2,
- * `triangle_pattern` has 4: its peaks and troughs in turn.
+ * `triangle_pattern` has 4: its peaks and troughs in turn,
+ * `fib_retracement` has 2: its level 1 and its level 0.
  */
 export type ChartDrawingKind = typeof ChartDrawingKind[keyof typeof ChartDrawingKind];
 
@@ -44,4 +45,5 @@ export const ChartDrawingKind = {
   segment: 'segment',
   ray: 'ray',
   triangle_pattern: 'triangle_pattern',
+  fib_retracement: 'fib_retracement',
 } as const;

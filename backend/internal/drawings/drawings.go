@@ -41,10 +41,11 @@ const (
 	Segment         Kind = "segment"
 	Ray             Kind = "ray"
 	TrianglePattern Kind = "triangle_pattern"
+	FibRetracement  Kind = "fib_retracement"
 )
 
 // pointCounts is the number of points that define a drawing of each kind.
-var pointCounts = map[Kind]int{HorizontalLine: 1, Segment: 2, Ray: 2, TrianglePattern: 4}
+var pointCounts = map[Kind]int{HorizontalLine: 1, Segment: 2, Ray: 2, TrianglePattern: 4, FibRetracement: 2}
 
 type Color string
 
@@ -86,6 +87,9 @@ type Drawing struct {
 	Width  int
 	// Intervals are the timeframes on whose charts the drawing is visible.
 	Intervals []market.CandleInterval
+	// Extended is whether a FibRetracement continues to the right edge of the
+	// chart. The other kinds ignore it.
+	Extended bool
 }
 
 func (drawing Drawing) validate() error {

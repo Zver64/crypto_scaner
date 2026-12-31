@@ -29,6 +29,7 @@ afterEach(() => {
 const day = (date: number) => new Date(Date.UTC(2026, 2, date)).toISOString();
 const segment: ChartDrawing = {
 	color: "blue",
+	extended: true,
 	id: "segment",
 	intervals: chartIntervals,
 	kind: "segment",
@@ -41,7 +42,7 @@ const segment: ChartDrawing = {
 
 // Daily candles 10 pixels apart on a pane 300 pixels wide, with the price
 // scale right of it.
-function setUp() {
+function setUp(items = [segment]) {
 	const element = new Canvas();
 	let exitMode = TrackingModeExitMode.OnNextTap;
 	const chart = {
@@ -61,6 +62,7 @@ function setUp() {
 	};
 	const series = {
 		coordinateToPrice: (y: number) => 200 - y,
+		priceFormatter: () => ({ format: String }),
 		priceToCoordinate: (price: number) => 200 - price,
 	};
 	const editor = createDrawingEditor();
@@ -69,7 +71,7 @@ function setUp() {
 			canRedo: false,
 			canUndo: false,
 			history: { commit() {}, redo() {}, undo() {} },
-			items: [segment],
+			items,
 			loaded: true,
 			locked: false,
 			setLocked() {},
@@ -146,4 +148,18 @@ it("keeps the library's crosshair after a press that only selects", () => {
 	tap(55, 100);
 	expect(editor.getState().selectedId).toBe("segment");
 	expect(exitMode()).toBe(TrackingModeExitMode.OnNextTap);
+});
+
+it("labels on the price axis only the prices inside the pane", () => {
+	const lineAt = (price: number): ChartDrawing => ({
+		...segment,
+		id: `line ${price}`,
+		kind: "horizontal_line",
+		points: [{ price, time: day(1) }],
+	});
+	const { primitive } = setUp([lineAt(210), lineAt(150), lineAt(-10)]);
+	primitive.updateAllViews?.();
+	expect(primitive.priceAxisViews?.().map((view) => view.text())).toEqual([
+		"150",
+	]);
 });

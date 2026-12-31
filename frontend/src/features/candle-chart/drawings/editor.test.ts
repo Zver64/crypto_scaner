@@ -29,6 +29,7 @@ import {
 const day = (date: number) => new Date(Date.UTC(2026, 2, date)).toISOString();
 const viewport: DrawingViewport = {
 	fontSize: 12,
+	formatPrice: String,
 	interval: "1d",
 	pane: { height: 200, width: 300 },
 	positionToX: (position) => position * 10 + 5,
@@ -55,6 +56,7 @@ function drawing(
 ): ChartDrawing {
 	return {
 		color: "blue",
+		extended: true,
 		id,
 		intervals: chartIntervals,
 		kind,
@@ -155,6 +157,7 @@ describe("drawing", () => {
 		["segment", 2],
 		["ray", 2],
 		["triangle_pattern", 4],
+		["fib_retracement", 2],
 	])("finishes a %s after %i clicks and selects it", (kind, count) => {
 		const { click, editor, items } = setUp();
 		editor.selectTool(kind);
@@ -169,6 +172,7 @@ describe("drawing", () => {
 		const [created] = items();
 		expect(created).toMatchObject({
 			color: "yellow",
+			extended: true,
 			intervals: ["1h", "1d", "1w", "1M"],
 			kind,
 			points: [
@@ -485,7 +489,7 @@ describe("moving a point with a finger", () => {
 		});
 		swipe(at(20, 20), at(40, 0));
 		swipe(at(20, 20), at(20, 0));
-		expect(editor.scene(viewport).drawings[0]?.points[1]).toEqual({
+		expect(editor.scene(viewport).drawings[0]?.points[1]).toMatchObject({
 			x: 125,
 			y: 60,
 		});

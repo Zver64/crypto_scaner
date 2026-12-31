@@ -1,4 +1,4 @@
-import { Group, Stack, Text, Title } from "@mantine/core";
+import { Group, Stack, Text, Title, Tooltip } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { useSelector } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
@@ -188,9 +188,18 @@ export function PriceAlertsController({
 								if (editedAlertGone) form.setFieldValue("editingID", undefined);
 							}}
 							priceSource={priceSource}
-							renderSubmit={(props) => (
+							renderSubmit={({ label, ...props }) => (
 								<form.AppForm>
-									<form.SubmitButton {...props} loading={isSaving} />
+									<Tooltip label={label}>
+										{/* A square as wide as the default button is high. */}
+										<form.SubmitButton
+											{...props}
+											aria-label={label}
+											loading={isSaving}
+											px={0}
+											w={36}
+										/>
+									</Tooltip>
 								</form.AppForm>
 							)}
 							target={editor.target}

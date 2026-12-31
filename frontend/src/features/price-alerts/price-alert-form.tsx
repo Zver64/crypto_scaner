@@ -1,4 +1,13 @@
-import { Box, Button, Group, NumberInput, Stack, Text } from "@mantine/core";
+import {
+	ActionIcon,
+	Box,
+	Group,
+	NumberInput,
+	Stack,
+	Text,
+	Tooltip,
+} from "@mantine/core";
+import { IconCheck, IconPlus, IconX } from "@tabler/icons-react";
 import type { FormEvent, ReactNode } from "react";
 
 import { TargetChange } from "@/features/price-alerts/target-change";
@@ -14,8 +23,13 @@ interface PriceAlertFormProps {
 	onTargetChange(target: number | string): void;
 	// Live price the target's percent change is measured from.
 	priceSource: CurrentPriceSource;
-	// The form's submit button, with the label and lock this form gives it.
-	renderSubmit(props: { children: string; disabled: boolean }): ReactNode;
+	// The form's submit button, with the icon, tooltip label, and lock this form
+	// gives it.
+	renderSubmit(props: {
+		children: ReactNode;
+		disabled: boolean;
+		label: string;
+	}): ReactNode;
 	target: number | string;
 	targetError?: ReactNode;
 }
@@ -49,13 +63,25 @@ export function PriceAlertForm({
 								{input}
 							</Box>
 							{isEditing ? (
-								<Button onClick={onCancel} type="button" variant="default">
-									Cancel
-								</Button>
+								<Tooltip label="Cancel">
+									<ActionIcon
+										aria-label="Cancel"
+										onClick={onCancel}
+										size="input-sm"
+										variant="default"
+									>
+										<IconX size={18} />
+									</ActionIcon>
+								</Tooltip>
 							) : null}
 							{renderSubmit({
-								children: isEditing ? "Save alert" : "Create alert",
+								children: isEditing ? (
+									<IconCheck size={18} />
+								) : (
+									<IconPlus size={18} />
+								),
 								disabled: formLocked,
+								label: isEditing ? "Save alert" : "Create alert",
 							})}
 						</Group>
 					)}

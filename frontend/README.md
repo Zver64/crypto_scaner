@@ -48,8 +48,9 @@ Anyone on that network then gets the administrator account.
 
 The frontend is not part of the development Compose stack. Compose applies migrations automatically. Vite serves the app at
 `http://localhost:3000`, reachable from Telegram at `PUBLIC_URL` through the
-tunnel, and proxies its relative API and readiness requests to the backend. The header should report `Ready` before Market Scan or Instrument
-Analysis can run.
+tunnel, and proxies its relative API and readiness requests to the backend. The title in the header
+should have the ordinary text color, not yellow or red, before Market Scan or
+Instrument Analysis can run.
 
 ## Verify
 

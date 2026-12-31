@@ -1,4 +1,3 @@
-import { Button } from "@mantine/core";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 
@@ -25,10 +24,10 @@ function resetQueries(queryClient: QueryClient) {
 
 // Ends the browser session kept in the session cookie and returns to the home
 // page, where the sign-in screen appears.
-export function SignOutButton() {
+export function useSignOut() {
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
-	const signOut = useDeleteSession({
+	return useDeleteSession({
 		mutation: {
 			onSuccess: async () => {
 				// The session has ended, so unsaved changes cannot be kept anymore.
@@ -38,15 +37,4 @@ export function SignOutButton() {
 			},
 		},
 	});
-
-	return (
-		<Button
-			loading={signOut.isPending}
-			onClick={() => signOut.mutate()}
-			size="compact-xs"
-			variant="subtle"
-		>
-			Sign out
-		</Button>
-	);
 }

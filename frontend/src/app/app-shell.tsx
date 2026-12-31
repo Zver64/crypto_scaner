@@ -2,21 +2,20 @@ import { AppShell, Group, Text } from "@mantine/core";
 import { Outlet } from "@tanstack/react-router";
 
 import { useGetCurrentUser, useGetReadiness } from "@/api/generated/api";
-import { AppName } from "@/app/app-name";
 import { BackButton } from "@/app/back-button";
+import { CloseSettingsButton } from "@/app/close-settings-button";
 import { PageTitle } from "@/app/page-title";
-import { ReadinessBadge } from "@/app/readiness-badge";
 import { SignIn } from "@/app/sign-in";
-import { SignOutButton } from "@/app/sign-out-button";
 import type { ReadinessStatus } from "@/app/types";
+import { UserMenu } from "@/app/user-menu";
 import { pagePadding } from "@/components/page-block/constants";
 import { headerContentHeight } from "@/components/page-viewport";
 import { ShellContentCenter } from "@/components/shell-content-center";
 import { FavoritesProvider } from "@/features/favorites/favorites-provider";
+import { useSettingsOpen } from "@/features/settings/use-settings-open";
 import { useCoinBack } from "@/routes/-use-coin-back";
 import { telegramFrameColors } from "@/theme";
 import { describeQueryError } from "@/utils/api-error";
-import { getAppVersion } from "@/utils/app-version";
 import { BusinessRequestContext } from "@/utils/business-request-context";
 import { getBusinessRequestPermission } from "@/utils/business-request-permission";
 import { insideTelegram, useTelegramMiniApp } from "@/utils/telegram";
@@ -24,10 +23,9 @@ import { insideTelegram, useTelegramMiniApp } from "@/utils/telegram";
 export function MiniAppShell() {
 	useTelegramMiniApp(telegramFrameColors);
 	const telegram = insideTelegram();
-	const appVersion = getAppVersion(import.meta.env.VITE_APP_VERSION);
 	// Retries ride out a slow first check. A later failed check only changes the
-	// badge: the backend has been ready once (data is kept on refetch errors),
-	// so business requests stay allowed and screens stay mounted.
+	// color of the header title: the backend has been ready once (data is kept on
+	// refetch errors), so business requests stay allowed and screens stay mounted.
 	const readiness = useGetReadiness({
 		query: { refetchInterval: 30_000, retry: 3 },
 	});
@@ -47,7 +45,8 @@ export function MiniAppShell() {
 		currentUserLoaded: currentUser.data !== undefined,
 		currentUserErrorStatus: currentUser.error?.status,
 	});
-	const administrator = currentUser.data?.data.administrator === true;
+	const administrator = currentUser.data?.data.administrator;
+	const settingsOpen = useSettingsOpen();
 	const coinBack = useCoinBack();
 	const readinessStatus: ReadinessStatus = readiness.isPending
 		? "checking"
@@ -59,20 +58,19 @@ export function MiniAppShell() {
 		<AppShell.Header>
 			<Group
 				h={headerContentHeight}
-				justify="space-between"
 				px={{ base: "xs", sm: "sm" }}
+				wrap="nowrap"
 			>
-				<Group gap="xs" wrap="nowrap">
+				{/* Equal sides keep the title in the middle. */}
+				<Group flex={1}>
 					{coinBack ? <BackButton onBack={coinBack} /> : null}
-					<AppName administrator={administrator} />
-					<Text c="dimmed" size="xs">
-						{appVersion}
-					</Text>
+					{administrator && settingsOpen ? <CloseSettingsButton /> : null}
 				</Group>
-				<PageTitle />
-				<Group gap="xs">
-					{!telegram && permission.authenticated ? <SignOutButton /> : null}
-					<ReadinessBadge status={readinessStatus} />
+				<PageTitle readiness={readinessStatus} />
+				<Group flex={1} justify="flex-end">
+					{permission.authenticated && administrator !== undefined ? (
+						<UserMenu administrator={administrator} />
+					) : null}
 				</Group>
 			</Group>
 		</AppShell.Header>

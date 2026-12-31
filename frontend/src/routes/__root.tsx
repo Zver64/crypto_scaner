@@ -4,7 +4,8 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { MiniAppShell } from "@/app/app-shell";
 
-// Routes may set pageTitle in beforeLoad; the app header shows the deepest one.
+// Routes may set pageTitle in beforeLoad; the app header shows the deepest one,
+// or the app name without any.
 export interface RouterContext {
 	pageTitle?: string;
 }

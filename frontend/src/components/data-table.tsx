@@ -8,6 +8,7 @@ import { themeToVars } from "@mantine/vanilla-extract";
 import type { ReactNode } from "react";
 
 import { PageBlock } from "@/components/page-block";
+import { formatNumber } from "@/utils/number-format";
 
 export interface DataTableColumn<Row> {
 	ariaSort?: "ascending" | "descending" | "none";
@@ -21,6 +22,8 @@ interface DataTableProps<Row> {
 	columns: readonly DataTableColumn<Row>[];
 	getRowKey(row: Row): string;
 	onRowClick?(row: Row): void;
+	// Numbers the rows in their displayed order, in a column before the others.
+	rowNumbers?: boolean;
 	rows: readonly Row[];
 }
 
@@ -31,10 +34,13 @@ const scrollAreaProps: ScrollAreaProps = {
 
 // In a flex column of a limited height the table shrinks to the free height and
 // its rows scroll under the column titles; elsewhere it is as tall as its rows.
+// The first of the columns sticks to the left edge; row numbers scroll away
+// sideways.
 export function DataTable<Row>({
 	columns,
 	getRowKey,
 	onRowClick,
+	rowNumbers = false,
 	rows,
 }: DataTableProps<Row>) {
 	const { colors } = themeToVars(useMantineTheme());
@@ -65,10 +71,16 @@ export function DataTable<Row>({
 				>
 					<Table.Thead>
 						<Table.Tr>
+							{rowNumbers ? (
+								// The smallest width: the column grows only to its content.
+								<Table.Th ta="right" w={1}>
+									#
+								</Table.Th>
+							) : null}
 							{columns.map((column, index) => (
 								<Table.Th
 									aria-sort={column.ariaSort}
-									className={index === 0 ? "sticky-first-column" : undefined}
+									className={index === 0 ? "sticky-column" : undefined}
 									key={column.key}
 									style={index === 0 ? cornerStyle : undefined}
 									ta={column.textAlign}
@@ -79,7 +91,7 @@ export function DataTable<Row>({
 						</Table.Tr>
 					</Table.Thead>
 					<Table.Tbody>
-						{rows.map((row) => (
+						{rows.map((row, rowIndex) => (
 							<Table.Tr
 								key={getRowKey(row)}
 								onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -94,9 +106,14 @@ export function DataTable<Row>({
 								style={onRowClick ? { cursor: "pointer" } : undefined}
 								tabIndex={onRowClick ? 0 : undefined}
 							>
+								{rowNumbers ? (
+									<Table.Td c="dimmed" ta="right">
+										{formatNumber(rowIndex + 1)}
+									</Table.Td>
+								) : null}
 								{columns.map((column, index) => (
 									<Table.Td
-										className={index === 0 ? "sticky-first-column" : undefined}
+										className={index === 0 ? "sticky-column" : undefined}
 										key={column.key}
 										ta={column.textAlign}
 									>

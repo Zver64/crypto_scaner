@@ -118,6 +118,7 @@ export function MarketScanResults({
 						<DataTable
 							columns={unresolvedInstrumentColumns}
 							getRowKey={(item) => `${item.symbol}-${item.code}`}
+							rowNumbers
 							rows={result.unresolved}
 						/>
 					</Stack>

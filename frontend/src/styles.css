@@ -6,7 +6,7 @@ body,
 	);
 }
 
-.sticky-first-column {
+.sticky-column {
 	position: sticky;
 	inset-inline-start: 0;
 	z-index: 1;
@@ -15,11 +15,11 @@ body,
 	box-shadow: 1px 0 0 var(--table-border-color);
 }
 
-thead .sticky-first-column {
+thead .sticky-column {
 	z-index: 2;
 }
 
-tbody tr:where([data-hover]):hover > .sticky-first-column {
+tbody tr:where([data-hover]):hover > .sticky-column {
 	background-color: var(--tr-hover-bg);
 }
 

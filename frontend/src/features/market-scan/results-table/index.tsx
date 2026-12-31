@@ -81,6 +81,7 @@ export function MarketScanResultsTable({
 	return (
 		<DataTable
 			columns={columns}
+			rowNumbers
 			rows={sortTableRows(rows, sort)}
 			getRowKey={(row) => row.symbol}
 			onRowClick={(row) => {

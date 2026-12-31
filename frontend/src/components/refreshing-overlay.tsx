@@ -21,7 +21,9 @@ export function RefreshingOverlay({
 			flex={fillHeight ? 1 : undefined}
 			pos="relative"
 			style={
-				fillHeight ? { display: "flex", flexDirection: "column" } : undefined
+				fillHeight
+					? { display: "flex", flexDirection: "column", minHeight: 0 }
+					: undefined
 			}
 		>
 			<LoadingOverlay

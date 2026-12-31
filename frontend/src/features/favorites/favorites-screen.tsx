@@ -46,7 +46,7 @@ export function FavoritesScreen({
 				}
 				sidebarPosition="start"
 			>
-				<Stack flex={wide ? 1 : undefined} gap="md">
+				<Stack flex={1} gap="md" mih={0}>
 					<FavoritesTable
 						analysis={analysis}
 						fillHeight={wide}

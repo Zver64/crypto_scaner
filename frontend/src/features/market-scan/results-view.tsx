@@ -71,7 +71,7 @@ export function MarketScanResults({
 			label="Refreshing Market Scan"
 			visible={isRefreshing}
 		>
-			<Stack flex={fillHeight ? 1 : undefined} gap={contentSpacing}>
+			<Stack flex={1} gap={contentSpacing} mih={0}>
 				<PageBlock p={contentSpacing}>
 					<Group gap="lg">
 						<Text size={textSize}>
@@ -122,7 +122,8 @@ export function MarketScanResults({
 					/>
 				)}
 				{result.unresolved.length > 0 ? (
-					<Stack gap="xs">
+					// Beside the sidebar it leaves most of the height to the results.
+					<Stack flex="none" gap="xs" mah="40%">
 						<Title order={2} size={textSize === "xs" ? "h5" : "h4"}>
 							Instruments with unavailable Market Cap
 						</Title>

@@ -103,7 +103,7 @@ export function TopCoinsScreen({
 				}
 				sidebarPosition="start"
 			>
-				<Stack flex={wide ? 1 : undefined} gap={pageGap}>
+				<Stack flex={1} gap={pageGap} mih={0}>
 					{query.isFetching && !query.data ? (
 						<Center mih={180}>
 							<Loader aria-label={`Loading ${title}`} />

@@ -49,10 +49,18 @@ export function CoinSwitcher({ search, symbol }: CoinSwitcherProps) {
 	);
 	// The popover and the drawer mount it only while they are open. The paper has
 	// the background of the table's block, and on phones the table reaches the
-	// screen edges, as on the Favorites page.
+	// screen edges, as on the Favorites page. It fits the height of the flex row
+	// around it, so only the table scrolls.
 	const favorites = (
-		<Paper px={{ base: 0, [paddedPageBreakpoint]: "md" }} py="md">
-			<Stack gap="md">
+		<Paper
+			display="flex"
+			flex="auto"
+			miw={0}
+			px={{ base: 0, [paddedPageBreakpoint]: "md" }}
+			py="md"
+			style={{ flexDirection: "column" }}
+		>
+			<Stack gap="md" mih={0}>
 				<FavoritesPicker
 					onSelect={(selected) => {
 						close();
@@ -77,13 +85,13 @@ export function CoinSwitcher({ search, symbol }: CoinSwitcherProps) {
 				<Popover.Target>{name}</Popover.Target>
 				{/* As wide as the table, up to the width of the screen. */}
 				<Popover.Dropdown
-					mah={viewport.height}
 					maw={`calc(100vw - 2 * ${spacing.sm})`}
 					miw={200}
 					p={0}
-					style={{ overflowY: "auto", scrollbarGutter: "stable" }}
 				>
-					{favorites}
+					<Box display="flex" mah={viewport.height}>
+						{favorites}
+					</Box>
 				</Popover.Dropdown>
 			</Popover>
 		);
@@ -99,12 +107,15 @@ export function CoinSwitcher({ search, symbol }: CoinSwitcherProps) {
 				// A fixed height keeps the symbol filter in place while it shortens
 				// the table, above the phone keyboard.
 				size="80%"
+				styles={{ body: { height: "100%" } }}
 				// A focus trap would focus the symbol filter and open the keyboard.
 				trapFocus={false}
 				withCloseButton={false}
 				zIndex={zIndex}
 			>
-				<Box className="above-safe-area">{favorites}</Box>
+				<Box className="above-safe-area" display="flex" h="100%">
+					{favorites}
+				</Box>
 			</Drawer>
 		</>
 	);

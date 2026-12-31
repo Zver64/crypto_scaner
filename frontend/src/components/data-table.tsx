@@ -1,4 +1,10 @@
-import { Table, useMatches } from "@mantine/core";
+import {
+	type ScrollAreaProps,
+	Table,
+	useMantineTheme,
+	useMatches,
+} from "@mantine/core";
+import { themeToVars } from "@mantine/vanilla-extract";
 import type { ReactNode } from "react";
 
 import { PageBlock } from "@/components/page-block";
@@ -18,21 +24,43 @@ interface DataTableProps<Row> {
 	rows: readonly Row[];
 }
 
+// Keeps the sticky cells under the scrollbars.
+const scrollAreaProps: ScrollAreaProps = {
+	viewportProps: { style: { isolation: "isolate" } },
+};
+
+// In a flex column of a limited height the table shrinks to the free height and
+// its rows scroll under the column titles; elsewhere it is as tall as its rows.
 export function DataTable<Row>({
 	columns,
 	getRowKey,
 	onRowClick,
 	rows,
 }: DataTableProps<Row>) {
+	const { colors } = themeToVars(useMantineTheme());
 	const fontSize = useMatches({ base: "xs", sm: "sm" });
 	const horizontalSpacing = useMatches({ base: "xs", sm: "sm" });
+	// Both lines of the corner cell: the side one of the sticky column and the
+	// bottom one of the sticky header, which are shadows of the same cell.
+	const cornerStyle = {
+		boxShadow: `1px 0 0 ${colors.defaultBorder}, inset 0 -1px 0 ${colors.defaultBorder}`,
+	};
 	return (
-		<PageBlock p="xs">
-			<Table.ScrollContainer minWidth="max-content">
+		<PageBlock
+			display="flex"
+			mih={0}
+			p="xs"
+			style={{ flexDirection: "column" }}
+		>
+			<Table.ScrollContainer
+				minWidth="max-content"
+				scrollAreaProps={scrollAreaProps}
+			>
 				<Table
 					fz={fontSize}
 					highlightOnHover
 					horizontalSpacing={horizontalSpacing}
+					stickyHeader
 					verticalSpacing="xs"
 				>
 					<Table.Thead>
@@ -42,6 +70,7 @@ export function DataTable<Row>({
 									aria-sort={column.ariaSort}
 									className={index === 0 ? "sticky-first-column" : undefined}
 									key={column.key}
+									style={index === 0 ? cornerStyle : undefined}
 									ta={column.textAlign}
 								>
 									{column.header}

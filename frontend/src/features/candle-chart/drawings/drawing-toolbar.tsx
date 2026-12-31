@@ -56,8 +56,8 @@ export function DrawingToolbar({
 					</ActionIcon>
 				);
 			})}
-			<RulerButton onSelect={onSelect} tool={tool} />
 			<Divider orientation={horizontal ? "vertical" : "horizontal"} />
+			<RulerButton onSelect={onSelect} tool={tool} />
 			<ActionIcon
 				aria-label="Lock drawings"
 				onClick={() => onLockedChange(!locked)}

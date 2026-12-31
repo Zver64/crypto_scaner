@@ -47,6 +47,6 @@ export interface LiveCandleClientMessage {
      * @minimum 1
      */
   limit?: number;
-  /** @maxItems 8 */
+  /** @maxItems 10 */
   indicators?: IndicatorConfig[];
 }

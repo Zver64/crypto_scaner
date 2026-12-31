@@ -110,7 +110,7 @@ func TestServiceAllowsHistoryShorterThanRSIWarmup(t *testing.T) {
 func TestServiceRejectsExcessIndicatorsBeforeStorageRead(t *testing.T) {
 	store := &storeStub{}
 	service := newTestService(t, store, emptyCatalog{})
-	configs := make([]indicator.Selection, 9)
+	configs := make([]indicator.Selection, chart.MaxIndicators+1)
 	for index := range configs {
 		configs[index] = indicator.Selection{Type: indicatortalib.RSIType, Parameters: indicator.Parameters{"period": 14}}
 	}

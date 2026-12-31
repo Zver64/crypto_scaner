@@ -20,7 +20,7 @@ const (
 	// DefaultRange is the initial chart range; larger ranges come from scroll-back.
 	DefaultRange = 200
 	// MaxIndicators bounds the indicator selection of one chart.
-	MaxIndicators        = 8
+	MaxIndicators        = 10
 	maxIndicatorLookback = 5000
 )
 

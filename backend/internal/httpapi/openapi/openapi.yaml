@@ -2370,7 +2370,7 @@ components:
           description: Closed-candle range for this chart subscription; subscribing again with a larger value extends the range. A range longer than the stored history gets all of it.
         indicators:
           type: array
-          maxItems: 8
+          maxItems: 10
           items:
             $ref: "#/components/schemas/IndicatorConfig"
     LiveCandleServerMessage:

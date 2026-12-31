@@ -1,9 +1,10 @@
 import { AppShell, Group, Text } from "@mantine/core";
-import { Outlet, useMatches } from "@tanstack/react-router";
+import { Outlet } from "@tanstack/react-router";
 
 import { useGetCurrentUser, useGetReadiness } from "@/api/generated/api";
 import { AppName } from "@/app/app-name";
 import { BackButton } from "@/app/back-button";
+import { PageTitle } from "@/app/page-title";
 import { ReadinessBadge } from "@/app/readiness-badge";
 import { SignIn } from "@/app/sign-in";
 import { SignOutButton } from "@/app/sign-out-button";
@@ -31,9 +32,6 @@ export function MiniAppShell() {
 		query: { refetchInterval: 30_000, retry: 3 },
 	});
 	const backendReady = readiness.data !== undefined;
-	const pageTitle = useMatches({
-		select: (matches) => matches.at(-1)?.context.pageTitle,
-	});
 	// Outside Telegram the current user tells whether the session cookie signs
 	// the browser in; a 401 is final, so it is not retried.
 	const currentUser = useGetCurrentUser({
@@ -57,6 +55,29 @@ export function MiniAppShell() {
 			? "unavailable"
 			: "ready";
 
+	const header = (
+		<AppShell.Header>
+			<Group
+				h={headerContentHeight}
+				justify="space-between"
+				px={{ base: "xs", sm: "sm" }}
+			>
+				<Group gap="xs" wrap="nowrap">
+					{coinBack ? <BackButton onBack={coinBack} /> : null}
+					<AppName administrator={administrator} />
+					<Text c="dimmed" size="xs">
+						{appVersion}
+					</Text>
+				</Group>
+				<PageTitle />
+				<Group gap="xs">
+					{!telegram && permission.authenticated ? <SignOutButton /> : null}
+					<ReadinessBadge status={readinessStatus} />
+				</Group>
+			</Group>
+		</AppShell.Header>
+	);
+
 	return (
 		<BusinessRequestContext value={permission}>
 			<AppShell
@@ -66,43 +87,28 @@ export function MiniAppShell() {
 				padding={{ base: "0", [paddedPageBreakpoint]: "sm" }}
 				withBorder={false}
 			>
-				<AppShell.Header>
-					<Group
-						h={headerContentHeight}
-						justify="space-between"
-						px={{ base: "xs", sm: "sm" }}
-					>
-						<Group gap="xs" wrap="nowrap">
-							{coinBack ? <BackButton onBack={coinBack} /> : null}
-							<AppName administrator={administrator} />
-							<Text c="dimmed" size="xs">
-								{appVersion}
-							</Text>
-						</Group>
-						{pageTitle ? (
-							<Text fw={700} truncate>
-								{pageTitle}
-							</Text>
-						) : null}
-						<Group gap="xs">
-							{!telegram && permission.authenticated ? <SignOutButton /> : null}
-							<ReadinessBadge status={readinessStatus} />
-						</Group>
-					</Group>
-				</AppShell.Header>
-				<AppShell.Main>
-					{permission.authenticated ? (
-						<FavoritesProvider enabled={permission.allowed}>
+				{permission.authenticated ? (
+					// Around the header too: its coin switcher lists the favorites.
+					<FavoritesProvider enabled={permission.allowed}>
+						{header}
+						<AppShell.Main>
 							<Outlet />
-						</FavoritesProvider>
-					) : permission.signInRequired ? (
-						<SignIn />
-					) : currentUser.isError ? (
-						<ShellContentCenter>
-							<Text>{describeQueryError(currentUser.error)}</Text>
-						</ShellContentCenter>
-					) : null}
-				</AppShell.Main>
+						</AppShell.Main>
+					</FavoritesProvider>
+				) : (
+					<>
+						{header}
+						<AppShell.Main>
+							{permission.signInRequired ? (
+								<SignIn />
+							) : currentUser.isError ? (
+								<ShellContentCenter>
+									<Text>{describeQueryError(currentUser.error)}</Text>
+								</ShellContentCenter>
+							) : null}
+						</AppShell.Main>
+					</>
+				)}
 			</AppShell>
 		</BusinessRequestContext>
 	);

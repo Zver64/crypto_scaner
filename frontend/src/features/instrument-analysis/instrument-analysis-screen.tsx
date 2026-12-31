@@ -1,3 +1,4 @@
+import type { CandleInterval } from "@/api/generated/models";
 import { RefreshingOverlay } from "@/components/refreshing-overlay";
 import { sidebarColumns } from "@/components/sidebar-layout/constants";
 import { useWideLayout } from "@/components/sidebar-layout/use-wide-layout";
@@ -14,12 +15,16 @@ import { PriceAlertsPanel } from "@/features/price-alerts/price-alerts-panel";
 import { baseAssetOfUsdtSymbol } from "@/utils/base-asset";
 
 interface InstrumentAnalysisScreenProps {
+	chartInterval: CandleInterval;
+	onChartIntervalChange(interval: CandleInterval): void;
 	onSettingsCommit(settings: VolatilitySettings): void;
 	settings: VolatilitySettings;
 	symbol: string;
 }
 
 export function InstrumentAnalysisScreen({
+	chartInterval,
+	onChartIntervalChange,
 	onSettingsCommit,
 	settings,
 	symbol,
@@ -46,6 +51,8 @@ export function InstrumentAnalysisScreen({
 			drawingsEditable={wide}
 			failed={page.indicators.failed}
 			fillHeight={wide}
+			interval={chartInterval}
+			onIntervalChange={onChartIntervalChange}
 			priceLevels={page.gridLevels ?? undefined}
 			ready={page.indicators.catalogs !== undefined}
 			source={page.chartSource}

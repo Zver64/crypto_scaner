@@ -49,7 +49,6 @@ import { IndicatorLegend } from "@/features/candle-chart/indicator-legend";
 import {
 	candleIntervals,
 	chartIntervals,
-	defaultChartInterval,
 } from "@/features/candle-chart/intervals";
 import { LineShapeSeries } from "@/features/candle-chart/line-shape-series";
 import { LiveStatus } from "@/features/candle-chart/live-status";
@@ -87,16 +86,15 @@ export function PriceHistoryChart({
 	drawings,
 	drawingsEditable = false,
 	fillHeight = false,
+	interval,
 	intervals,
 	live = true,
+	onIntervalChange,
 	paperPadding,
 	priceLevels,
 	source,
 	symbol,
 }: PriceHistoryChartProps) {
-	const [interval, setInterval] = useState<CandleInterval>(
-		intervals?.[0] ?? defaultChartInterval,
-	);
 	const intervalOptions = chartIntervals
 		.filter((value) => !intervals || intervals.includes(value))
 		.map((value) => ({ label: candleIntervals[value].letter, value }));
@@ -173,7 +171,7 @@ export function PriceHistoryChart({
 
 	const selectInterval = (value: CandleInterval) => {
 		setActiveCandle(null);
-		setInterval(value);
+		onIntervalChange(value);
 	};
 	const toggleFullScreen = () => {
 		if (fullScreen) editor.reset();

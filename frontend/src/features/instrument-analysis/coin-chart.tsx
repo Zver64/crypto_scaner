@@ -1,3 +1,4 @@
+import type { CandleInterval } from "@/api/generated/models";
 import { PriceHistoryChart } from "@/features/candle-chart";
 import type { ChartDrawings } from "@/features/candle-chart/drawings/types";
 import type { CoinChartData } from "@/features/instrument-analysis/coin-chart-data";
@@ -9,6 +10,8 @@ interface CoinChartProps {
 	drawingsEditable: boolean;
 	failed: boolean;
 	fillHeight: boolean;
+	interval: CandleInterval;
+	onIntervalChange(interval: CandleInterval): void;
 	priceLevels?: readonly number[];
 	// The backend indicator catalogs of every interval have loaded.
 	ready: boolean;
@@ -23,6 +26,8 @@ export function CoinChart({
 	drawingsEditable,
 	failed,
 	fillHeight,
+	interval,
+	onIntervalChange,
 	priceLevels,
 	ready,
 	source,
@@ -38,7 +43,9 @@ export function CoinChart({
 			drawings={drawings}
 			drawingsEditable={drawingsEditable}
 			fillHeight={fillHeight}
+			interval={interval}
 			key={symbol}
+			onIntervalChange={onIntervalChange}
 			paperPadding={paperPadding}
 			priceLevels={priceLevels}
 			source={source}

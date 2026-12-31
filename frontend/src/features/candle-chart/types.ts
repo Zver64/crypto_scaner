@@ -226,9 +226,11 @@ export interface PriceHistoryChartProps {
 	// Stretches the chart over the free height of its flex column parent,
 	// keeping its fixed height as the minimum.
 	fillHeight?: boolean;
-	// Restricts the interval switch to these intervals; the first is shown
-	// first.
+	// The interval on screen, held by the owner of the chart.
+	interval: CandleInterval;
+	// Restricts the interval switch to these intervals.
 	intervals?: readonly CandleInterval[];
+	onIntervalChange(interval: CandleInterval): void;
 	paperPadding: string;
 	// Drawn across the candles without affecting the price scale, such as the
 	// levels of a grid. Ascending and distinct; the first and last are the bounds.

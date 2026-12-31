@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { StrategyBacktest } from "@/api/generated/models";
 import { PriceHistoryChart } from "@/features/candle-chart";
+import { defaultChartInterval } from "@/features/candle-chart/intervals";
 import { createBacktestChart } from "@/features/strategy-backtest/chart-data";
 
 interface BacktestChartProps {
@@ -20,11 +21,16 @@ export function BacktestChart({
 }: BacktestChartProps) {
 	// The source holds the revealed history of this run's chart.
 	const [chart] = useState(() => createBacktestChart(backtest));
+	const [interval, setInterval] = useState(
+		chart.intervals[0] ?? defaultChartInterval,
+	);
 	return (
 		<PriceHistoryChart
 			fillHeight={fillHeight}
+			interval={interval}
 			intervals={chart.intervals}
 			live={false}
+			onIntervalChange={setInterval}
 			paperPadding={paperPadding}
 			source={chart.source}
 			symbol={backtest.symbol}

@@ -10,9 +10,14 @@ import type { ChartVolumeSlot } from "@/features/candle-chart/types";
 interface VolumeSeriesProps {
 	data: SeriesItems<ChartVolumeSlot>;
 	onBeforeDataChange(): void;
+	unit: number;
 }
 
-export function VolumeSeries({ data, onBeforeDataChange }: VolumeSeriesProps) {
+export function VolumeSeries({
+	data,
+	onBeforeDataChange,
+	unit,
+}: VolumeSeriesProps) {
 	return (
 		<Series
 			data={data}
@@ -20,6 +25,7 @@ export function VolumeSeries({ data, onBeforeDataChange }: VolumeSeriesProps) {
 			onBeforeDataChange={onBeforeDataChange}
 			options={volumeSeriesOptions}
 			priceScale={volumePriceScaleOptions}
+			unit={unit}
 		/>
 	);
 }

@@ -60,6 +60,7 @@ import { RulerButton } from "@/features/candle-chart/ruler-button";
 import { SegmentsShapeSeries } from "@/features/candle-chart/segments-shape-series";
 import type {
 	ChartCandle,
+	ChartShapePlace,
 	PriceHistoryChartProps,
 } from "@/features/candle-chart/types";
 import { useChartViewport } from "@/features/candle-chart/use-chart-viewport";
@@ -71,6 +72,7 @@ import {
 	createIndicatorLegend,
 	isChartCandle,
 	lastVisibleCandleIndex,
+	shapeUnit,
 } from "@/features/candle-chart/utils";
 import { VolumeSeries } from "@/features/candle-chart/volume-series";
 
@@ -144,7 +146,8 @@ export function PriceHistoryChart({
 		markers,
 		series,
 	} = usePriceHistory(source, interval);
-	const { panes, shapes } = series;
+	const { panes, shapes, units } = series;
+	const unitOf = (shape: ChartShapePlace) => shapeUnit(units, shape);
 	const themeColor = useThemeColor();
 	const candleMarkers = createCandleMarkers(
 		markers,
@@ -369,6 +372,7 @@ export function PriceHistoryChart({
 							<VolumeSeries
 								data={series.volumes}
 								onBeforeDataChange={onBeforeDataChange}
+								unit={units.volume}
 							/>
 							<CandleSeries
 								currentPrice={currentPrice}
@@ -398,16 +402,28 @@ export function PriceHistoryChart({
 								) : null}
 							</CandleSeries>
 							{lines("overlay").map((shape) => (
-								<LineShapeSeries key={shape.id} shape={shape} />
+								<LineShapeSeries
+									key={shape.id}
+									shape={shape}
+									unit={unitOf(shape)}
+								/>
 							))}
 							{comparison && comparing ? (
 								<ComparisonSeries comparison={comparison} interval={interval} />
 							) : null}
 							{lines("volume").map((shape) => (
-								<LineShapeSeries key={shape.id} shape={shape} />
+								<LineShapeSeries
+									key={shape.id}
+									shape={shape}
+									unit={unitOf(shape)}
+								/>
 							))}
 							{lines("pane").map((shape) => (
-								<LineShapeSeries key={shape.id} shape={shape}>
+								<LineShapeSeries
+									key={shape.id}
+									shape={shape}
+									unit={unitOf(shape)}
+								>
 									{paneLegend(shape.id)}
 								</LineShapeSeries>
 							))}
@@ -420,12 +436,22 @@ export function PriceHistoryChart({
 										return <AreaShapeSeries key={shape.id} shape={shape} />;
 									case "markers":
 										return (
-											<MarkersShapeSeries key={shape.id} shape={shape}>
+											<MarkersShapeSeries
+												key={shape.id}
+												shape={shape}
+												unit={unitOf(shape)}
+											>
 												{paneLegend(shape.id)}
 											</MarkersShapeSeries>
 										);
 									case "segments":
-										return <SegmentsShapeSeries key={shape.id} shape={shape} />;
+										return (
+											<SegmentsShapeSeries
+												key={shape.id}
+												shape={shape}
+												unit={unitOf(shape)}
+											/>
+										);
 								}
 								return null;
 							})}

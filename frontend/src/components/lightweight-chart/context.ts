@@ -27,6 +27,8 @@ export interface SeriesLifecycle {
 
 export const ChartContext = createContext<ChartLifecycle | null>(null);
 export const SeriesContext = createContext<SeriesLifecycle | null>(null);
+const SeriesUnitContext = createContext(1);
+export const SeriesUnitProvider = SeriesUnitContext.Provider;
 
 export function useChartLifecycle(): ChartLifecycle {
 	const lifecycle = useContext(ChartContext);
@@ -34,6 +36,12 @@ export function useChartLifecycle(): ChartLifecycle {
 		throw new Error("A Lightweight Charts series must be inside ChartCanvas");
 	}
 	return lifecycle;
+}
+
+// The unit of the scale of the series, for what is given to the library along
+// with its data.
+export function useSeriesUnit(): number {
+	return useContext(SeriesUnitContext);
 }
 
 export function useSeriesLifecycle(): SeriesLifecycle {

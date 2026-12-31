@@ -16,8 +16,16 @@ import {
 	type SeriesLifecycle,
 	useChartLifecycle,
 } from "@/components/lightweight-chart/context";
-import type { SeriesItems } from "@/components/lightweight-chart/types";
-import { itemUpdates, seriesItems } from "@/components/lightweight-chart/utils";
+import type {
+	ItemsInUnit,
+	SeriesItems,
+} from "@/components/lightweight-chart/types";
+import {
+	mapItemValues,
+	optionsInUnit,
+	seriesItems,
+	seriesUpdates,
+} from "@/components/lightweight-chart/utils";
 
 interface UseSeriesOptions<T extends SeriesType> {
 	data: SeriesItems<SeriesDataItemTypeMap<Time>[T]>;
@@ -27,6 +35,7 @@ interface UseSeriesOptions<T extends SeriesType> {
 	options: SeriesPartialOptionsMap[T];
 	pane: number;
 	priceScale?: DeepPartial<PriceScaleOptions>;
+	unit: number;
 }
 
 interface SeriesBinding<T extends SeriesType> {
@@ -42,13 +51,15 @@ export function useSeries<T extends SeriesType>({
 	options,
 	pane,
 	priceScale,
+	unit,
 }: UseSeriesOptions<T>): SeriesLifecycle {
 	const parent = useChartLifecycle();
 	const definitionRef = useRef(definition);
-	// The options and pane the series has: it is created with them and applies
-	// only options that differ by value, so callers may build them on every
-	// render.
+	// The options, unit and pane the series has: it is created with them and
+	// applies only options that differ by value, so callers may build them on
+	// every render.
 	const optionsRef = useRef(options);
+	const unitRef = useRef(unit);
 	const paneRef = useRef(pane);
 	const beforeDataChangeRef = useRef(onBeforeDataChange);
 	const crosshairRef = useRef(onCrosshairMove);
@@ -69,7 +80,7 @@ export function useSeries<T extends SeriesType>({
 					.api()
 					.addSeries(
 						definitionRef.current,
-						optionsRef.current,
+						optionsInUnit(optionsRef.current, unitRef.current),
 						paneRef.current,
 					);
 			}
@@ -99,43 +110,60 @@ export function useSeries<T extends SeriesType>({
 
 	// Data and price scale options applied to the current series; a recreated
 	// series starts empty and with the default price scale.
-	const appliedDataRef = useRef<SeriesItems<SeriesDataItemTypeMap<Time>[T]>>(
-		seriesItems([]),
-	);
+	const appliedDataRef = useRef<ItemsInUnit<SeriesDataItemTypeMap<Time>[T]>>({
+		items: seriesItems([]),
+		unit: 1,
+	});
 	const appliedPriceScaleRef =
 		useRef<DeepPartial<PriceScaleOptions>>(undefined);
 	useLayoutEffect(() => {
 		binding.series();
 		return () => {
 			binding.context.destroy();
-			appliedDataRef.current = seriesItems([]);
+			appliedDataRef.current = { items: seriesItems([]), unit: 1 };
 			appliedPriceScaleRef.current = undefined;
 		};
 	}, [binding]);
 
 	useLayoutEffect(() => {
-		if (equal(optionsRef.current, options)) return;
+		const previousUnit = unitRef.current;
+		if (previousUnit === unit && equal(optionsRef.current, options)) return;
 		optionsRef.current = options;
-		binding.series().applyOptions(options);
+		unitRef.current = unit;
+		// A series that also moves to another pane leaves the scale as it is.
+		if (previousUnit !== unit && paneRef.current === pane) {
+			convertManualRange(binding.context.api(), previousUnit / unit);
+		}
+		binding.series().applyOptions(optionsInUnit(options, unit));
 	});
 
 	// Data is compared by reference first: the data boundary creates a new
 	// history only when it changes, so a live tick compares and updates only the
-	// end, whatever the length of the loaded history.
+	// end, whatever the length of the loaded history. In a new unit all of it is
+	// set again: every series of the scale does it in the same commit, before
+	// the library draws the next frame.
 	useLayoutEffect(() => {
 		const applied = appliedDataRef.current;
-		if (applied.history === data.history && applied.end === data.end) return;
+		if (
+			applied.items.history === data.history &&
+			applied.items.end === data.end &&
+			applied.unit === unit
+		)
+			return;
 		beforeDataChangeRef.current?.();
-		appliedDataRef.current = data;
-		const updates = itemUpdates(applied, data);
+		const next = { items: data, unit };
+		appliedDataRef.current = next;
+		const updates = seriesUpdates(applied, next);
+		// A copy, since the library adds a property to the item it receives,
+		// which would make it differ from an equal new one.
+		const inUnit = (item: SeriesDataItemTypeMap<Time>[T]) =>
+			mapItemValues(item, (value) => value / unit);
 		if (updates === null) {
-			binding.series().setData([...data.history, ...data.end]);
+			binding.series().setData([...data.history, ...data.end].map(inUnit));
 			return;
 		}
 		for (const { historical, item } of updates) {
-			// The library adds a property to the item it receives, which would
-			// make it differ from an equal new one.
-			binding.series().update({ ...item }, historical);
+			binding.series().update(inUnit(item), historical);
 		}
 	});
 
@@ -163,7 +191,9 @@ export function useSeries<T extends SeriesType>({
 			const value = parameter.seriesData.get(binding.series()) as
 				| SeriesDataItemTypeMap<Time>[T]
 				| undefined;
-			crosshairRef.current?.(value);
+			crosshairRef.current?.(
+				value && mapItemValues(value, (item) => item * unitRef.current),
+			);
 		};
 		chart.subscribeCrosshairMove(handleCrosshairMove);
 		return () => {
@@ -174,4 +204,20 @@ export function useSeries<T extends SeriesType>({
 	}, [binding, hasCrosshairHandler, parent]);
 
 	return binding.context;
+}
+
+// Keeps what the user sees on a scale they dragged when its unit changes; a
+// scale that fits its data finds the new range itself. The first series on the
+// scale converts the range for all of them.
+function convertManualRange(series: ISeriesApi<SeriesType>, factor: number) {
+	const scale = series.priceScale();
+	if (scale.options().autoScale) return;
+	const { priceScaleId } = series.options();
+	const first = series
+		.getPane()
+		.getSeries()
+		.find((other) => other.options().priceScaleId === priceScaleId);
+	const range = scale.getVisibleRange();
+	if (first !== series || range === null) return;
+	scale.setVisibleRange({ from: range.from * factor, to: range.to * factor });
 }

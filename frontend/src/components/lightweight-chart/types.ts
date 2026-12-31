@@ -37,6 +37,12 @@ export interface SeriesItems<T> {
 	end: readonly T[];
 }
 
+// Items with the unit of the scale they are given to the library in.
+export interface ItemsInUnit<T> {
+	items: SeriesItems<T>;
+	unit: number;
+}
+
 export interface ItemUpdate<T> {
 	item: T;
 	// The series has items after this one.

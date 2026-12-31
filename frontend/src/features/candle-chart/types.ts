@@ -110,6 +110,13 @@ export interface ChartSeriesData {
 	// The markers among the shapes; the list keeps its reference while none of
 	// them changes.
 	markers: readonly ChartMarkersShapeData[];
+	units: ChartUnits;
+}
+// The units the library gets the values of the scales in: of the volume bars
+// and of each pane below the candles. Prices are always given as they are.
+export interface ChartUnits {
+	volume: number;
+	panes: readonly number[];
 }
 // The drawn history of a chart, created once and reused by every end.
 export interface ChartSeriesHistory {
@@ -119,6 +126,7 @@ export interface ChartSeriesHistory {
 	volumes: readonly ChartVolumeSlot[];
 	panes: readonly ChartPaneData[];
 	smallestPrice: number;
+	largestVolume: number;
 	shapes: readonly ChartShapeHistory[];
 }
 export interface ChartShapeHistory {
@@ -150,26 +158,32 @@ export interface ChartShapePlace {
 	pane: number;
 	autoscaleInfoProvider?: AutoscaleInfoProvider;
 }
+// A shape whose values count for the unit of its scale.
+interface ChartScaleShape extends ChartShapePlace {
+	id: string;
+	// The largest magnitude the shape has on its scale.
+	largest: number;
+	// The resolution of its values; an overlay line shares the candles'.
+	resolution: ValueResolution;
+}
 // Colors are Mantine theme color tokens, resolved where they are drawn.
 export type ChartShapeData =
 	| ChartLineShapeData
 	| ChartAreaShapeData
 	| ChartMarkersShapeData
 	| ChartSegmentsShapeData;
-export interface ChartLineShapeData extends ChartShapePlace {
+export interface ChartLineShapeData extends ChartScaleShape {
 	kind: "line";
-	id: string;
 	indicator: string;
 	title: string;
 	color: string;
 	// Aligned with the candle slots; a point with a color of its own carries
 	// it.
 	data: SeriesItems<ChartLineSlot>;
-	// The resolution of the line's scale; an overlay shares the candles'.
-	resolution: ValueResolution;
 	// The levels of its pane, drawn by the first line of each pane.
 	levels: readonly ChartIndicatorLevel[];
 }
+// Areas are drawn only over the candles, whose scale has no unit.
 export interface ChartAreaShapeData extends ChartShapePlace {
 	kind: "area";
 	id: string;
@@ -178,9 +192,8 @@ export interface ChartAreaShapeData extends ChartShapePlace {
 	// Aligned with the candle slots.
 	points: SeriesItems<SeriesFillPoint>;
 }
-export interface ChartMarkersShapeData extends ChartShapePlace {
+export interface ChartMarkersShapeData extends ChartScaleShape {
 	kind: "markers";
-	id: string;
 	indicator: string;
 	title: string;
 	color: string;
@@ -193,9 +206,8 @@ export interface ChartMarkersShapeData extends ChartShapePlace {
 	// The candles of the markers drawn on the candles, in time order.
 	onCandles: readonly UTCTimestamp[];
 }
-export interface ChartSegmentsShapeData extends ChartShapePlace {
+export interface ChartSegmentsShapeData extends ChartScaleShape {
 	kind: "segments";
-	id: string;
 	color: string;
 	// The points of the segments in time order as the data of one line
 	// series: segments sharing a point meet there, and the end of a segment

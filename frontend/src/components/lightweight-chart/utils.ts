@@ -1,7 +1,15 @@
 import equal from "fast-deep-equal";
-import type { IRange, Time } from "lightweight-charts";
+import type {
+	AutoscaleInfo,
+	AutoscaleInfoProvider,
+	BarPrice,
+	IRange,
+	PriceFormatCustom,
+	Time,
+} from "lightweight-charts";
 
 import type {
+	ItemsInUnit,
 	ItemUpdate,
 	SeriesItems,
 	SeriesLegendGaps,
@@ -121,6 +129,90 @@ export function itemUpdates<T extends { time: Time }>(
 		updates.push({ historical, item });
 	}
 	return updates;
+}
+
+// The updates that bring a series from what it has to the next items, or null
+// when all its data must be set, as in another unit, even to no items.
+export function seriesUpdates<T extends { time: Time }>(
+	applied: ItemsInUnit<T>,
+	next: ItemsInUnit<T>,
+): ItemUpdate<T>[] | null {
+	return applied.unit === next.unit
+		? itemUpdates(applied.items, next.items)
+		: null;
+}
+
+// The unit of a scale by the largest magnitude on it: 1 while the library
+// takes such a value, or else the smallest power of 1000 it takes it in.
+export function scaleUnit(largest: number): number {
+	// The library's own limit.
+	const limit = Number.MAX_SAFE_INTEGER / 100;
+	let unit = 1;
+	while (largest / unit > limit) unit *= 1_000;
+	return unit;
+}
+
+// A copy of a series item with its values changed; whitespace has none.
+export function mapItemValues<T extends object>(
+	item: T,
+	change: (value: number) => number,
+): T {
+	const changed = { ...item } as Record<string, unknown>;
+	for (const key of ["value", "open", "high", "low", "close"]) {
+		const value = changed[key];
+		if (typeof value === "number") changed[key] = change(value);
+	}
+	return changed as T;
+}
+
+// Series options for a scale in a unit: the autoscale provider keeps working
+// with real values.
+export function optionsInUnit<T extends { autoscaleInfoProvider?: unknown }>(
+	options: T,
+	unit: number,
+): T {
+	// The library's type of partial options loses the signature of functions.
+	const provider = options.autoscaleInfoProvider as
+		| AutoscaleInfoProvider
+		| null
+		| undefined;
+	if (unit === 1 || !provider) return options;
+	const autoscaleInfoProvider: AutoscaleInfoProvider = (baseImplementation) =>
+		mapPriceRange(
+			provider(() =>
+				mapPriceRange(baseImplementation(), (value) => value * unit),
+			),
+			(value) => value / unit,
+		);
+	return { ...options, autoscaleInfoProvider };
+}
+
+function mapPriceRange(
+	info: AutoscaleInfo | null,
+	change: (value: number) => number,
+): AutoscaleInfo | null {
+	if (!info?.priceRange) return info;
+	const { maxValue, minValue } = info.priceRange;
+	return {
+		...info,
+		priceRange: { maxValue: change(maxValue), minValue: change(minValue) },
+	};
+}
+
+// A price format of real values for a scale in a unit.
+export function priceFormatInUnit(
+	format: PriceFormatCustom,
+	unit: number,
+): PriceFormatCustom {
+	if (unit === 1) return format;
+	return {
+		// The library's default step. Values in a unit are so large that a much
+		// smaller step could be lost in their rounding.
+		base: 100,
+		formatter: (value) => format.formatter((value * unit) as BarPrice),
+		minMove: 0.01,
+		type: "custom",
+	};
 }
 
 // Where the entries of a legend stand, all groups one after another, from the

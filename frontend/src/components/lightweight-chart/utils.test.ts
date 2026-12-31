@@ -1,4 +1,4 @@
-import type { UTCTimestamp } from "lightweight-charts";
+import type { AutoscaleInfo, BarPrice, UTCTimestamp } from "lightweight-charts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +7,12 @@ import {
 	itemsInRange,
 	itemUpdates,
 	legendPositions,
+	mapItemValues,
+	optionsInUnit,
+	priceFormatInUnit,
+	scaleUnit,
 	seriesItems,
+	seriesUpdates,
 } from "@/components/lightweight-chart/utils";
 
 const point = (time: number, value: number) => ({
@@ -111,6 +116,74 @@ it("applies only the options that changed", () => {
 			{ handleScroll: false, timeScale: { ...timeScale } },
 		),
 	).toEqual({ handleScroll: false });
+});
+
+describe("scale units", () => {
+	const limit = Number.MAX_SAFE_INTEGER / 100;
+
+	it("keeps values up to the limit as they are, and takes the smallest power of 1000 beyond it", () => {
+		expect([0, 1, limit].map(scaleUnit)).toEqual([1, 1, 1]);
+		expect(
+			[limit + 1, 219_370_664_262_577, limit * 1_000, limit * 2_000].map(
+				scaleUnit,
+			),
+		).toEqual([1_000, 1_000, 1_000, 1_000_000]);
+	});
+
+	it("sets all the data when only the unit changes, even to no items", () => {
+		const applied = { items: seriesItems([point(1, 10)]), unit: 1_000 };
+		expect(seriesUpdates(applied, applied)).toEqual([]);
+		expect(seriesUpdates(applied, { ...applied, unit: 1 })).toBeNull();
+		expect(
+			seriesUpdates(applied, { items: seriesItems([]), unit: 1 }),
+		).toBeNull();
+	});
+
+	it("changes every value of an item and leaves whitespace", () => {
+		const half = (value: number) => value / 2;
+		expect(mapItemValues({ color: "red", time: 8, value: -4 }, half)).toEqual({
+			color: "red",
+			time: 8,
+			value: -2,
+		});
+		expect(
+			mapItemValues({ close: 4, high: 6, low: 0, open: 2, time: 8 }, half),
+		).toEqual({ close: 2, high: 3, low: 0, open: 1, time: 8 });
+		expect(mapItemValues({ time: 8 }, half)).toEqual({ time: 8 });
+	});
+
+	it("formats the real value", () => {
+		const format = priceFormatInUnit(
+			{
+				formatter: (value) => `${value} coins`,
+				minMove: 1e-7,
+				type: "custom",
+			},
+			1_000,
+		);
+		expect(format.formatter(-250 as BarPrice)).toBe("-250000 coins");
+	});
+
+	it("gives an autoscale provider real values and the library its unit", () => {
+		const seen: (AutoscaleInfo | null)[] = [];
+		const { autoscaleInfoProvider } = optionsInUnit(
+			{
+				autoscaleInfoProvider: (base: () => AutoscaleInfo | null) => {
+					seen.push(base());
+					return { priceRange: { maxValue: 9_000, minValue: -3_000 } };
+				},
+			},
+			1_000,
+		);
+		expect(
+			autoscaleInfoProvider(() => ({
+				priceRange: { maxValue: 5, minValue: -2 },
+			})),
+		).toEqual({ priceRange: { maxValue: 9, minValue: -3 } });
+		expect(seen).toEqual([
+			{ priceRange: { maxValue: 5_000, minValue: -2_000 } },
+		]);
+	});
 });
 
 describe("legend positions", () => {

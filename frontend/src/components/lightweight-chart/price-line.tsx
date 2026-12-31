@@ -2,7 +2,10 @@ import equal from "fast-deep-equal";
 import type { CreatePriceLineOptions, IPriceLine } from "lightweight-charts";
 import { useLayoutEffect, useRef } from "react";
 
-import { useSeriesLifecycle } from "@/components/lightweight-chart/context";
+import {
+	useSeriesLifecycle,
+	useSeriesUnit,
+} from "@/components/lightweight-chart/context";
 
 interface PriceLineProps {
 	options: CreatePriceLineOptions;
@@ -10,9 +13,12 @@ interface PriceLineProps {
 
 export function PriceLine({ options }: PriceLineProps) {
 	const parent = useSeriesLifecycle();
+	const unit = useSeriesUnit();
+	const { price } = options;
+	const inUnit = { ...options, price: price / unit };
 	// The options the price line has: it is created with them and applies only
 	// options that differ by value, so callers may build them on every render.
-	const optionsRef = useRef(options);
+	const optionsRef = useRef(inUnit);
 	const priceLineRef = useRef<IPriceLine | null>(null);
 
 	useLayoutEffect(() => {
@@ -27,9 +33,9 @@ export function PriceLine({ options }: PriceLineProps) {
 	}, [parent]);
 
 	useLayoutEffect(() => {
-		if (equal(optionsRef.current, options)) return;
-		optionsRef.current = options;
-		priceLineRef.current?.applyOptions(options);
+		if (equal(optionsRef.current, inUnit)) return;
+		optionsRef.current = inUnit;
+		priceLineRef.current?.applyOptions(inUnit);
 	});
 
 	return null;

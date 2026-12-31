@@ -17,11 +17,16 @@ interface LineShapeSeriesProps {
 	// What else the series draws, such as the legend of its pane.
 	children?: ReactNode;
 	shape: ChartLineShapeData;
+	unit: number;
 }
 
 // A line shape in its pane, on the scale of its placement, with the levels of
 // its pane when it draws them.
-export function LineShapeSeries({ children, shape }: LineShapeSeriesProps) {
+export function LineShapeSeries({
+	children,
+	shape,
+	unit,
+}: LineShapeSeriesProps) {
 	const levelOptions =
 		paneIndicatorLevelOptions[useComputedColorScheme("dark")];
 	const themeColor = useThemeColor();
@@ -50,6 +55,7 @@ export function LineShapeSeries({ children, shape }: LineShapeSeriesProps) {
 			priceScale={
 				placement === "pane" ? paneIndicatorPriceScaleOptions : undefined
 			}
+			unit={unit}
 		>
 			{/* Volume lines keep the format of the volume bars. */}
 			{placement === "volume" ? null : (

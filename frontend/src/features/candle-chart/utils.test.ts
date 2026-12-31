@@ -31,6 +31,7 @@ import {
 	lineSeriesData,
 	nearestCandlePrice,
 	nextCandleOpen,
+	shapeUnit,
 	valueResolution,
 	withMinMaxMarkers,
 } from "@/features/candle-chart/utils";
@@ -343,6 +344,34 @@ describe("shape data", () => {
 		expect(rescaled?.autoscaleInfoProvider).not.toBe(
 			first.panes[0]?.autoscaleInfoProvider,
 		);
+	});
+
+	it("gives all shapes of a scale one unit, by the largest magnitude on it", () => {
+		const obvPane = { key: "obv", scale: { levels: [] } };
+		const inObv = { pane: "obv", placement: "pane" } as const;
+		const onVolume = { placement: "volume" } as const;
+		const shapes = [
+			line("sma", [{ time: at(0), value: 1 }], { placement: "overlay" }),
+			line("rsi", [{ time: at(0), value: 50 }]),
+			line("obv", [{ time: at(0), value: -2e14 }], inObv),
+			line("obv-sma", [{ time: at(0), value: 5 }], inObv),
+			line("volume-sma", [{ time: at(0), value: 5 }], onVolume),
+		];
+		const chartUnits = (end?: ChartParts["end"]) => {
+			const { shapes: drawn, units } = createChartSeriesData(
+				{ end, history: { candles, panes: [rsiPane, obvPane], shapes } },
+				"1h",
+			);
+			return drawn.map((shape) => shapeUnit(units, shape));
+		};
+		expect(chartUnits()).toEqual([1, 1, 1_000, 1_000, 1]);
+		// The live candle takes the volume scale over the limit.
+		expect(
+			chartUnits({
+				candles: [{ ...candle(5, 10), volume: 2e14 }],
+				shapes: [],
+			}),
+		).toEqual([1, 1, 1_000, 1_000, 1_000]);
 	});
 
 	it("groups the legend by the panes and then the indicators of its shapes", () => {

@@ -26,6 +26,7 @@ import {
 import {
 	itemAt,
 	itemCount,
+	scaleUnit,
 	type SeriesFillPoint,
 	type SeriesItems,
 } from "@/components/lightweight-chart";
@@ -66,10 +67,12 @@ import type {
 	ChartSegmentsShapeData,
 	ChartSeriesData,
 	ChartSeriesHistory,
+	ChartShapeData,
 	ChartShapeEnd,
 	ChartShapeHistory,
 	ChartShapePlace,
 	ChartTradeMarkers,
+	ChartUnits,
 	ChartVolumeSlot,
 	ComparedCandles,
 	PriceCandle,
@@ -128,11 +131,63 @@ export function createChartSeriesData(
 		panes: history.panes,
 		priceResolution,
 		shapes,
+		units: chartUnits(
+			Math.max(history.largestVolume, largestVolume(end.candles)),
+			history.panes,
+			shapes,
+		),
 		volumes: {
 			end: createVolumeData(slots, end.candles, volumeColors),
 			history: history.volumes,
 		},
 	};
+}
+
+// The unit of each scale, by everything drawn on it.
+function chartUnits(
+	volume: number,
+	panes: readonly ChartPaneData[],
+	shapes: readonly ChartShapeData[],
+): ChartUnits {
+	const largestOf = (drawn: readonly ChartShapeData[]) =>
+		largestMagnitude(
+			drawn.flatMap((shape) => (shape.kind === "area" ? [] : [shape.largest])),
+		);
+	return {
+		panes: panes.map(({ scale }, index) =>
+			scaleUnit(
+				Math.max(
+					largestMagnitude(scale.levels.map(({ value }) => value)),
+					largestOf(shapes.filter(({ pane }) => pane === index + 1)),
+				),
+			),
+		),
+		volume: scaleUnit(
+			Math.max(
+				volume,
+				largestOf(shapes.filter(({ placement }) => placement === "volume")),
+			),
+		),
+	};
+}
+
+// The unit of the scale a shape is drawn on.
+export function shapeUnit(
+	{ panes, volume }: ChartUnits,
+	{ pane, placement }: ChartShapePlace,
+): number {
+	switch (placement) {
+		case "overlay":
+			return 1;
+		case "pane":
+			return panes[pane - 1] ?? 1;
+		case "volume":
+			return volume;
+	}
+}
+
+function largestVolume(candles: readonly PriceCandle[]): number {
+	return largestMagnitude(candles.map(({ volume }) => volume));
 }
 
 function emptyEnd(): ChartEnd {
@@ -174,6 +229,7 @@ function createSeriesHistory(
 	return {
 		candles: slots,
 		candleTimes: times,
+		largestVolume: largestVolume(source.candles),
 		panes,
 		shapes,
 		smallestPrice: smallestPrice(slots),
@@ -234,10 +290,13 @@ function lineShapeDrawer(
 	while (last >= 0 && !("value" in drawn[last])) last--;
 	const history = drawn.slice(0, last < 0 ? drawn.length : last);
 	const [lastPoint, ...rest] = drawn.slice(history.length);
-	const smallest = smallestMagnitude(slotValues(drawn));
+	const values = slotValues(drawn);
+	const largest = largestMagnitude(values);
+	const smallest = smallestMagnitude(values);
 	return ({ priceResolution, shape, slots: endSlots }) => {
 		const endPoints = shape?.kind === "line" ? shape.points : [];
 		const end = lineSlots(endSlots, endPoints);
+		const endValues = slotValues(end);
 		const joined =
 			lastPoint && "value" in lastPoint && endPoints[0]?.break
 				? { ...lastPoint, gap: true as const }
@@ -249,15 +308,14 @@ function lineShapeDrawer(
 			id,
 			indicator,
 			kind: "line",
+			largest: Math.max(largest, largestMagnitude(endValues)),
 			levels,
 			// Overlays are drawn on the candles' scale, so only other lines have
 			// a resolution of their own.
 			resolution:
 				place.placement === "overlay"
 					? priceResolution
-					: resolutionOf(
-							Math.min(smallest, smallestMagnitude(slotValues(end))),
-						),
+					: resolutionOf(Math.min(smallest, smallestMagnitude(endValues))),
 			title,
 		};
 	};
@@ -281,6 +339,7 @@ function lineSlots(
 	return slots.map(({ time }) => byTime.get(time) ?? { time });
 }
 
+// The values of the slots that have one.
 function slotValues(slots: readonly ChartIndicatorSlot[]): number[] {
 	return slots.flatMap((slot) => ("value" in slot ? [slot.value] : []));
 }
@@ -394,15 +453,18 @@ function markersShapeDrawer(
 				if (lineValue === undefined) onCandles.push(time);
 				else onLine.push({ time, value: lineValue });
 			}
+			const lineValues = slotValues(onLine);
 			return {
 				...place,
 				color,
 				id,
 				indicator,
 				kind: "markers",
+				largest: largestMagnitude(lineValues),
 				onCandles: onCandles.sort((first, second) => first - second),
 				onLine: onLine.sort((first, second) => first.time - second.time),
 				position: shapeMarkerPositions[position],
+				resolution: valueResolution(lineValues),
 				title,
 				values,
 			};
@@ -452,17 +514,28 @@ function segmentsShapeDrawer(
 	const points = joinSegments([], segments, (time) => candles.has(time));
 	const history = points.slice(0, -1);
 	const last = points.slice(-1);
+	const values = slotValues(history);
+	const largest = largestMagnitude(values);
+	const smallest = smallestMagnitude(values);
 	const draw = redrawnOnChange(
 		(
 			endSegments: readonly ChartSegment[],
 			hasCandle: ChartShapeEnd["hasCandle"],
-		): ChartSegmentsShapeData => ({
-			...place,
-			color,
-			data: { end: joinSegments(last, endSegments, hasCandle), history },
-			id,
-			kind: "segments",
-		}),
+		): ChartSegmentsShapeData => {
+			const end = joinSegments(last, endSegments, hasCandle);
+			const endValues = slotValues(end);
+			return {
+				...place,
+				color,
+				data: { end, history },
+				id,
+				kind: "segments",
+				largest: Math.max(largest, largestMagnitude(endValues)),
+				resolution: resolutionOf(
+					Math.min(smallest, smallestMagnitude(endValues)),
+				),
+			};
+		},
 	);
 	return ({ hasCandle, shape }) =>
 		draw(shape?.kind === "segments" ? shape.segments : [], hasCandle);
@@ -924,6 +997,13 @@ function smallestMagnitude(values: Iterable<number>): number {
 		if (magnitude > 0 && magnitude < smallest) smallest = magnitude;
 	}
 	return smallest;
+}
+
+// The largest magnitude of values, zero without one.
+function largestMagnitude(values: Iterable<number>): number {
+	let largest = 0;
+	for (const value of values) largest = Math.max(largest, Math.abs(value));
+	return largest;
 }
 
 // Eight significant digits (at least cents) of the smallest non-zero magnitude,

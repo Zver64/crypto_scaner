@@ -1,5 +1,8 @@
 export { ChartCanvas } from "@/components/lightweight-chart/chart";
-export { useSeriesLifecycle } from "@/components/lightweight-chart/context";
+export {
+	useSeriesLifecycle,
+	useSeriesUnit,
+} from "@/components/lightweight-chart/context";
 export { PriceLine } from "@/components/lightweight-chart/price-line";
 export { Series } from "@/components/lightweight-chart/series";
 export { SeriesFill } from "@/components/lightweight-chart/series-fill";
@@ -17,5 +20,7 @@ export {
 	itemCount,
 	itemIndex,
 	itemIndexBefore,
+	priceFormatInUnit,
+	scaleUnit,
 	seriesItems,
 } from "@/components/lightweight-chart/utils";

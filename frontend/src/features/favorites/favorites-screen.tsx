@@ -26,8 +26,8 @@ export function FavoritesScreen({
 	const [settings, setSettings] = useState(initialSettings);
 	const analysis = useFavoritesAnalysis(settings);
 	return (
-		<PageStack gap="md">
-			<PageNavigation current="favorites" title="Favorites" />
+		<PageStack>
+			<PageNavigation current="/favorites" title="Favorites" />
 			<SidebarLayout
 				gap="md"
 				sidebar={

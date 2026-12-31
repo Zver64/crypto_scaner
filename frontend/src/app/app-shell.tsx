@@ -9,7 +9,7 @@ import { ReadinessBadge } from "@/app/readiness-badge";
 import { SignIn } from "@/app/sign-in";
 import { SignOutButton } from "@/app/sign-out-button";
 import type { ReadinessStatus } from "@/app/types";
-import { paddedPageBreakpoint } from "@/components/page-block/constants";
+import { pagePadding } from "@/components/page-block/constants";
 import { headerContentHeight } from "@/components/page-viewport";
 import { ShellContentCenter } from "@/components/shell-content-center";
 import { FavoritesProvider } from "@/features/favorites/favorites-provider";
@@ -82,9 +82,7 @@ export function MiniAppShell() {
 		<BusinessRequestContext value={permission}>
 			<AppShell
 				header={{ height: headerContentHeight }}
-				// A string zero: Mantine skips a falsy base padding and then offsets
-				// the page by nothing, leaving it under the header.
-				padding={{ base: "0", [paddedPageBreakpoint]: "sm" }}
+				padding={pagePadding}
 				withBorder={false}
 			>
 				{permission.authenticated ? (

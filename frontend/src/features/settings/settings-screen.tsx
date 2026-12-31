@@ -28,7 +28,7 @@ export function SettingsScreen() {
 		);
 	}
 	return (
-		<PageStack gap="md">
+		<PageStack>
 			<SettingsNavigation />
 			<Box
 				// The router restores only the window scroll; a new section starts

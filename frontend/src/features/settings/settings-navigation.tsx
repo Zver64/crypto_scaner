@@ -1,5 +1,6 @@
-import { ScrollArea, SegmentedControl } from "@mantine/core";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+
+import { PageTabs } from "@/components/page-tabs";
 
 const pages = [
 	{ label: "Indicators", value: "/admin" },
@@ -13,6 +14,7 @@ const pages = [
 
 type SettingsPage = (typeof pages)[number]["value"];
 
+// The switch between the administrator settings pages.
 export function SettingsNavigation() {
 	// The pathname, unlike the stable useMatchRoute callback, changes on
 	// navigation, so React Compiler recomputes the current page.
@@ -24,27 +26,13 @@ export function SettingsNavigation() {
 				value !== "/admin" &&
 				(pathname === value || pathname.startsWith(`${value}/`)),
 		)?.value ?? "/admin";
-	// The switch fills the width and scrolls sideways on phones too narrow
-	// for every section.
 	return (
-		<ScrollArea scrollbars="x" type="never">
-			<SegmentedControl
-				data={pages.map(({ label, value }) => ({ label, value }))}
-				fullWidth
-				miw="max-content"
-				p={4}
-				radius="md"
-				size="md"
-				withItemsBorders={false}
-				onChange={(value) => {
-					const page = pages.find((item) => item.value === value);
-					// Replacing keeps a single history entry, so closing the settings
-					// returns to the page they were opened from.
-					if (!page) return;
-					void navigate({ replace: true, to: page.value });
-				}}
-				value={current}
-			/>
-		</ScrollArea>
+		<PageTabs
+			items={pages}
+			// Replacing keeps a single history entry, so closing the settings
+			// returns to the page they were opened from.
+			onChange={(to) => void navigate({ replace: true, to })}
+			value={current}
+		/>
 	);
 }

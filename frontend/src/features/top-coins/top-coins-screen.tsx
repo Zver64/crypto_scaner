@@ -84,8 +84,8 @@ export function TopCoinsScreen({
 	const rows = filterMarketScanRows(allRows, symbolFilter);
 
 	return (
-		<PageStack gap={pageGap}>
-			<PageNavigation current={page} title={title} />
+		<PageStack>
+			<PageNavigation current={`/${page}`} title={title} />
 			<SidebarLayout
 				gap={pageGap}
 				sidebar={

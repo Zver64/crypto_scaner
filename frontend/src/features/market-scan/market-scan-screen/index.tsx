@@ -53,8 +53,8 @@ export function MarketScanScreen({
 	const isScanPending = query.isLoading || mutation.isPending;
 
 	return (
-		<PageStack gap={pageGap}>
-			<PageNavigation current="market-scan" title="Market Scan" />
+		<PageStack>
+			<PageNavigation current="/scan" title="Market Scan" />
 			<SidebarLayout
 				gap={pageGap}
 				sidebar={

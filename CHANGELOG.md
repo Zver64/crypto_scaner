@@ -1,5 +1,22 @@
 # Changelog
 
+## [10.4.0](https://github.com/Zver64/crypto_scaner/compare/v10.3.0...v10.4.0) (2026-12-31)
+
+
+### Features
+
+* choose the chart indicators on the coin page ([bf4bed4](https://github.com/Zver64/crypto_scaner/commit/bf4bed4a5aa544d0314e44af8088597178755a61))
+* number the rows of the coin tables ([c4ed3ed](https://github.com/Zver64/crypto_scaner/commit/c4ed3ed56ead5c05622e7c2e8029848cf11e92ab))
+
+
+### Bug Fixes
+
+* add side space to the symbol filter on phones ([1feb621](https://github.com/Zver64/crypto_scaner/commit/1feb62190cb0bf01755611145ba10fc0dd5aba66))
+* allow ten indicators on a chart ([68e184d](https://github.com/Zver64/crypto_scaner/commit/68e184dd75129726b7b43e37645b7751ce77b13b))
+* draw volumes too large for the chart library ([e069bc9](https://github.com/Zver64/crypto_scaner/commit/e069bc90188352b34b2b4524aba8a39d35d5a7b0))
+* make the page menu smaller on wide screens ([da7b462](https://github.com/Zver64/crypto_scaner/commit/da7b46230b6783ff11140cac683ce03dbf1ebf35))
+* show the chart legend of each indicator in its own pane ([956c981](https://github.com/Zver64/crypto_scaner/commit/956c9811bab4384d8a6cdb5fcfcfa2dbcf6054f5))
+
 ## [10.3.0](https://github.com/Zver64/crypto_scaner/compare/v10.2.0...v10.3.0) (2026-12-31)
 
 

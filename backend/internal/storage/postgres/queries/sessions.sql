@@ -1,19 +1,10 @@
+-- name: DeleteUserSessions :exec
+DELETE FROM app.sessions
+WHERE user_id = $1 AND kind = $2;
+
 -- name: CreateSession :exec
--- The deletion sees the snapshot before the insert, so it keeps the newest
--- keep_existing earlier sessions of the user next to the new one.
-WITH inserted AS (
-    INSERT INTO app.sessions (token_hash, user_id, created_at, expires_at)
-    VALUES (@token_hash, @user_id, @created_at, @expires_at)
-)
-DELETE FROM app.sessions AS s
-WHERE s.user_id = @user_id
-  AND s.token_hash IN (
-      SELECT older.token_hash
-      FROM app.sessions AS older
-      WHERE older.user_id = @user_id
-      ORDER BY older.created_at DESC
-      OFFSET @keep_existing::int
-  );
+INSERT INTO app.sessions (token_hash, user_id, kind, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5);
 
 -- name: FindSession :one
 SELECT sqlc.embed(u), s.expires_at

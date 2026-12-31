@@ -12,36 +12,23 @@ import (
 )
 
 const createSession = `-- name: CreateSession :exec
-WITH inserted AS (
-    INSERT INTO app.sessions (token_hash, user_id, created_at, expires_at)
-    VALUES ($3, $1, $4, $5)
-)
-DELETE FROM app.sessions AS s
-WHERE s.user_id = $1
-  AND s.token_hash IN (
-      SELECT older.token_hash
-      FROM app.sessions AS older
-      WHERE older.user_id = $1
-      ORDER BY older.created_at DESC
-      OFFSET $2::int
-  )
+INSERT INTO app.sessions (token_hash, user_id, kind, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type CreateSessionParams struct {
-	UserID       int64
-	KeepExisting int32
-	TokenHash    []byte
-	CreatedAt    pgtype.Timestamptz
-	ExpiresAt    pgtype.Timestamptz
+	TokenHash []byte
+	UserID    int64
+	Kind      string
+	CreatedAt pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
 }
 
-// The deletion sees the snapshot before the insert, so it keeps the newest
-// keep_existing earlier sessions of the user next to the new one.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
 	_, err := q.db.Exec(ctx, createSession,
-		arg.UserID,
-		arg.KeepExisting,
 		arg.TokenHash,
+		arg.UserID,
+		arg.Kind,
 		arg.CreatedAt,
 		arg.ExpiresAt,
 	)
@@ -68,6 +55,21 @@ WHERE token_hash = $1
 
 func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
+	return err
+}
+
+const deleteUserSessions = `-- name: DeleteUserSessions :exec
+DELETE FROM app.sessions
+WHERE user_id = $1 AND kind = $2
+`
+
+type DeleteUserSessionsParams struct {
+	UserID int64
+	Kind   string
+}
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, arg DeleteUserSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteUserSessions, arg.UserID, arg.Kind)
 	return err
 }
 

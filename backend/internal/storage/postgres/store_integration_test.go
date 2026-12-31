@@ -1,6 +1,7 @@
 package postgres_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -198,6 +199,77 @@ func TestPostgresStoreContracts(t *testing.T) {
 		}
 		if _, err := store.FindAPIToken(ctx, hash); !errors.Is(err, auth.ErrAPITokenNotFound) {
 			t.Fatalf("token of a deleted user error = %v, want ErrAPITokenNotFound", err)
+		}
+	})
+
+	t.Run("a session replaces only its user's session of the same kind", func(t *testing.T) {
+		user, _, err := store.GrantAccess(ctx, 212, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, _, err := store.GrantAccess(ctx, 213, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			for _, telegramID := range []int64{user.TelegramID, other.TelegramID} {
+				if _, err := store.DeleteUser(ctx, telegramID); err != nil {
+					t.Errorf("clean session fixture: %v", err)
+				}
+			}
+		})
+		now := time.Now()
+		create := func(id byte, userID int64, kind auth.SessionKind) error {
+			return store.CreateSession(ctx, auth.NewSession{TokenHash: bytes.Repeat([]byte{id}, 32), UserID: userID, Kind: kind, CreatedAt: now, ExpiresAt: now.Add(time.Hour)})
+		}
+		// live returns which of the sessions 1 to 30 are stored.
+		live := func() []byte {
+			t.Helper()
+			var ids []byte
+			for id := byte(1); id <= 30; id++ {
+				_, err := store.FindSession(ctx, bytes.Repeat([]byte{id}, 32))
+				if err == nil {
+					ids = append(ids, id)
+				} else if !errors.Is(err, auth.ErrSessionNotFound) {
+					t.Fatalf("FindSession(%d) error = %v", id, err)
+				}
+			}
+			return ids
+		}
+		for _, session := range []struct {
+			id     byte
+			userID int64
+			kind   auth.SessionKind
+		}{{1, user.ID, auth.SessionBrowser}, {2, other.ID, auth.SessionBrowser}, {3, other.ID, auth.SessionTelegram}} {
+			if err := create(session.id, session.userID, session.kind); err != nil {
+				t.Fatalf("CreateSession(%d) error = %v", session.id, err)
+			}
+		}
+		for id := byte(4); id <= 15; id++ {
+			if err := create(id, user.ID, auth.SessionTelegram); err != nil {
+				t.Fatalf("CreateSession(%d) error = %v", id, err)
+			}
+		}
+		if got := live(); !slices.Equal(got, []byte{1, 2, 3, 15}) {
+			t.Fatalf("sessions after 12 Mini App sign-ins = %v, want the browser session, the last Mini App one, and those of the other user", got)
+		}
+		if err := create(16, user.ID, auth.SessionBrowser); err != nil {
+			t.Fatal(err)
+		}
+		if got := live(); !slices.Equal(got, []byte{2, 3, 15, 16}) {
+			t.Fatalf("sessions after another browser sign-in = %v, want [2 3 15 16]", got)
+		}
+		results := make(chan error, 8)
+		for i := range cap(results) {
+			go func() { results <- create(byte(20+i), user.ID, auth.SessionTelegram) }()
+		}
+		for range cap(results) {
+			if err := <-results; err != nil {
+				t.Errorf("concurrent CreateSession() error = %v", err)
+			}
+		}
+		if got := live(); len(got) != 4 || !slices.Equal(got[:3], []byte{2, 3, 16}) || got[3] < 20 {
+			t.Fatalf("sessions after concurrent Mini App sign-ins = %v, want [2 3 16] and one of them", got)
 		}
 	})
 

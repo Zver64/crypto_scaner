@@ -73,7 +73,7 @@ func (api *api) FinishTelegramLogin(ctx context.Context, request FinishTelegramL
 		api.logTelegramLogin(ctx, slog.LevelWarn, "Telegram sign-in failed", err)
 		return redirect, nil
 	}
-	issued, err := api.Sessions.Issue(ctx, telegramID)
+	issued, err := api.Sessions.IssueBrowser(ctx, telegramID)
 	switch {
 	case errors.Is(err, auth.ErrAccessDenied):
 		api.logTelegramLogin(ctx, slog.LevelInfo, "Telegram user without access tried to sign in", nil, "telegram_id", telegramID)

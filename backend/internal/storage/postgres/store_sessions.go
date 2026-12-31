@@ -13,20 +13,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// CreateSession stores a session and keeps at most auth.MaxSessionsPerUser
-// sessions of its user, deleting the oldest.
+// CreateSession replaces the user's sessions of the same kind with the new one.
+// The user lock serializes concurrent sign-ins, so only the last one remains.
 func (store *Store) CreateSession(ctx context.Context, session auth.NewSession) error {
-	err := store.queries.CreateSession(ctx, generated.CreateSessionParams{
-		TokenHash:    session.TokenHash,
-		UserID:       session.UserID,
-		CreatedAt:    pgtype.Timestamptz{Time: session.CreatedAt, Valid: true},
-		ExpiresAt:    pgtype.Timestamptz{Time: session.ExpiresAt, Valid: true},
-		KeepExisting: auth.MaxSessionsPerUser - 1,
+	return store.inTx(ctx, "session creation", func(q *generated.Queries) error {
+		if _, err := lockUser(ctx, q, session.UserID); err != nil {
+			return err
+		}
+		if err := q.DeleteUserSessions(ctx, generated.DeleteUserSessionsParams{UserID: session.UserID, Kind: string(session.Kind)}); err != nil {
+			return fmt.Errorf("delete replaced sessions: %w", err)
+		}
+		if err := q.CreateSession(ctx, generated.CreateSessionParams{
+			TokenHash: session.TokenHash,
+			UserID:    session.UserID,
+			Kind:      string(session.Kind),
+			CreatedAt: pgtype.Timestamptz{Time: session.CreatedAt, Valid: true},
+			ExpiresAt: pgtype.Timestamptz{Time: session.ExpiresAt, Valid: true},
+		}); err != nil {
+			return fmt.Errorf("create session: %w", err)
+		}
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("create session: %w", err)
-	}
-	return nil
 }
 
 func (store *Store) FindSession(ctx context.Context, tokenHash []byte) (auth.Session, error) {

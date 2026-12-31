@@ -14,7 +14,7 @@ Packages and dependency direction (domain never imports adapters):
 
 ### Access
 
-- Only `POST /api/v1/auth/session` accepts Telegram init data; everything else uses the opaque session token or an API token (`cst_`). A browser signs in through Telegram OpenID Connect (`auth/telegram.Login`) and gets the same session in the `__Host-session` cookie; a state-changing request authenticated by that cookie must carry an `Origin` of the requested host (403 `origin_mismatch`). Store only token hashes. API tokens cannot manage API tokens or start history loads (403 `session_required`).
+- Only `POST /api/v1/auth/session` accepts Telegram init data; everything else uses the opaque session token or an API token (`cst_`). A browser signs in through Telegram OpenID Connect (`auth/telegram.Login`) and gets the same session in the `__Host-session` cookie; a user has at most one session of each of these two kinds (`auth.SessionKind`), and a new one replaces only its own kind; a state-changing request authenticated by that cookie must carry an `Origin` of the requested host (403 `origin_mismatch`). Store only token hashes. API tokens cannot manage API tokens or start history loads (403 `session_required`).
 - The administrator is `ADMIN_TELEGRAM_ID`; administrator operations carry `x-access: administrator` in the contract. Users are added only through the administrator's Telegram bot chat.
 - The process starts and serves the API while Telegram is unreachable; only a rejected bot token stops it.
 

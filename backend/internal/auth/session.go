@@ -16,9 +16,6 @@ import (
 
 const (
 	tokenBytes = 32
-	// MaxSessionsPerUser bounds the sessions kept per user; a new session
-	// replaces the oldest beyond it.
-	MaxSessionsPerUser = 10
 	// extendAfter is how much lifetime a session must have used before a
 	// request moves its expiry, so most requests write nothing.
 	extendAfter  = time.Minute
@@ -35,6 +32,17 @@ type InitDataVerifier interface {
 	Verify(rawInitData string) (int64, error)
 }
 
+// SessionKind is how a session was signed in. A user has at most one session
+// of each kind, so signing in one way never ends the session of the other.
+type SessionKind string
+
+const (
+	// SessionTelegram is a session of the Mini App, issued for init data.
+	SessionTelegram SessionKind = "telegram"
+	// SessionBrowser is a session of a browser signed in with Telegram.
+	SessionBrowser SessionKind = "browser"
+)
+
 // Session is a stored session with its user.
 type Session struct {
 	User      User
@@ -45,6 +53,7 @@ type Session struct {
 type NewSession struct {
 	TokenHash []byte
 	UserID    int64
+	Kind      SessionKind
 	CreatedAt time.Time
 	ExpiresAt time.Time
 }
@@ -53,8 +62,8 @@ type NewSession struct {
 // sessions are issued for.
 type SessionStore interface {
 	UserStore
-	// CreateSession stores a session and keeps at most MaxSessionsPerUser
-	// sessions of its user.
+	// CreateSession stores a session in place of its user's earlier sessions
+	// of the same kind.
 	CreateSession(context.Context, NewSession) error
 	// FindSession fails with ErrSessionNotFound.
 	FindSession(ctx context.Context, tokenHash []byte) (Session, error)
@@ -96,19 +105,25 @@ func NewSessions(store SessionStore, verifier InitDataVerifier, ttl time.Duratio
 	return &Sessions{store: store, verifier: verifier, ttl: ttl, logger: logger.With("module", "auth"), now: now}
 }
 
-// Exchange verifies init data and issues a session for its application user.
+// Exchange verifies init data and issues a Mini App session for its
+// application user, which replaces the previous one.
 // It fails with ErrUnauthenticated or ErrAccessDenied.
 func (sessions *Sessions) Exchange(ctx context.Context, rawInitData string) (IssuedSession, error) {
 	telegramID, err := sessions.verifier.Verify(rawInitData)
 	if err != nil {
 		return IssuedSession{}, err
 	}
-	return sessions.Issue(ctx, telegramID)
+	return sessions.issue(ctx, telegramID, SessionTelegram)
 }
 
-// Issue issues a session for the application user of a verified Telegram ID.
-// It fails with ErrAccessDenied when no application user has that ID.
-func (sessions *Sessions) Issue(ctx context.Context, telegramID int64) (IssuedSession, error) {
+// IssueBrowser issues a browser session for the application user of a verified
+// Telegram ID, which replaces the previous one. It fails with ErrAccessDenied
+// when no application user has that ID.
+func (sessions *Sessions) IssueBrowser(ctx context.Context, telegramID int64) (IssuedSession, error) {
+	return sessions.issue(ctx, telegramID, SessionBrowser)
+}
+
+func (sessions *Sessions) issue(ctx context.Context, telegramID int64, kind SessionKind) (IssuedSession, error) {
 	user, err := sessions.store.FindByTelegramID(ctx, telegramID)
 	if errors.Is(err, ErrUserNotFound) {
 		return IssuedSession{}, ErrAccessDenied
@@ -121,7 +136,7 @@ func (sessions *Sessions) Issue(ctx context.Context, telegramID int64) (IssuedSe
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	now := sessions.now()
 	expiresAt := now.Add(sessions.ttl)
-	if err := sessions.store.CreateSession(ctx, NewSession{TokenHash: hashToken(token), UserID: user.ID, CreatedAt: now, ExpiresAt: expiresAt}); err != nil {
+	if err := sessions.store.CreateSession(ctx, NewSession{TokenHash: hashToken(token), UserID: user.ID, Kind: kind, CreatedAt: now, ExpiresAt: expiresAt}); err != nil {
 		return IssuedSession{}, fmt.Errorf("create session: %w", err)
 	}
 	return IssuedSession{Token: token, ExpiresAt: expiresAt}, nil

@@ -108,6 +108,7 @@ type AppSession struct {
 	UserID    int64
 	CreatedAt pgtype.Timestamptz
 	ExpiresAt pgtype.Timestamptz
+	Kind      string
 }
 
 type AppStrategy struct {

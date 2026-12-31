@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -206,6 +207,37 @@ func TestAuthenticationErrorCarriesTheRequestIDWithoutExposingCredentials(t *tes
 	}
 }
 
+// A Mini App sign-in and a browser sign-in never end each other's session.
+func TestSignInsKeepSessionsOfTheOtherKind(t *testing.T) {
+	testAuth := newTestAuth(&memorySessionStore{find: func(context.Context, int64) (auth.User, error) {
+		return auth.User{ID: 7, TelegramID: 424242}, nil
+	}}, 0)
+	issue := func(sign func() (auth.IssuedSession, error)) string {
+		t.Helper()
+		issued, err := sign()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return issued.Token
+	}
+	exchange := func() (auth.IssuedSession, error) { return testAuth.sessions.Exchange(t.Context(), validInitData) }
+	browser := func() (auth.IssuedSession, error) { return testAuth.sessions.IssueBrowser(t.Context(), 424242) }
+	replacedMiniApp, replacedBrowser := issue(exchange), issue(browser)
+	miniApp := issue(exchange)
+	if _, err := testAuth.authenticator.Authenticate(t.Context(), replacedBrowser); err != nil {
+		t.Fatalf("browser session after a Mini App sign-in: %v", err)
+	}
+	issue(browser)
+	if _, err := testAuth.authenticator.Authenticate(t.Context(), miniApp); err != nil {
+		t.Fatalf("Mini App session after a browser sign-in: %v", err)
+	}
+	for _, token := range []string{replacedMiniApp, replacedBrowser} {
+		if _, err := testAuth.authenticator.Authenticate(t.Context(), token); !errors.Is(err, auth.ErrUnauthenticated) {
+			t.Fatalf("replaced session error = %v, want ErrUnauthenticated", err)
+		}
+	}
+}
+
 // memorySessionStore keeps sessions and API tokens in memory, keyed by token
 // hash.
 type memorySessionStore struct {
@@ -244,6 +276,9 @@ func (store *memorySessionStore) CreateSession(_ context.Context, session auth.N
 	if store.sessions == nil {
 		store.sessions = make(map[string]auth.NewSession)
 	}
+	maps.DeleteFunc(store.sessions, func(_ string, stored auth.NewSession) bool {
+		return stored.UserID == session.UserID && stored.Kind == session.Kind
+	})
 	store.sessions[string(session.TokenHash)] = session
 	return nil
 }

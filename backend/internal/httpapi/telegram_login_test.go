@@ -147,7 +147,7 @@ func TestTelegramLoginBoundsTheRequestBody(t *testing.T) {
 func TestSessionCookieAuthentication(t *testing.T) {
 	store := &memorySessionStore{find: func(context.Context, int64) (auth.User, error) { return auth.User{ID: 7, TelegramID: 424242}, nil }}
 	testAuth := newTestAuth(store, 0)
-	issued, err := testAuth.sessions.Issue(t.Context(), 424242)
+	issued, err := testAuth.sessions.IssueBrowser(t.Context(), 424242)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestDeleteSessionRemovesTheSessionCookie(t *testing.T) {
 	for _, viaCookie := range []bool{true, false} {
 		store := &memorySessionStore{find: func(context.Context, int64) (auth.User, error) { return auth.User{ID: 7, TelegramID: 424242}, nil }}
 		testAuth := newTestAuth(store, 0)
-		issued, err := testAuth.sessions.Issue(t.Context(), 424242)
+		issued, err := testAuth.sessions.IssueBrowser(t.Context(), 424242)
 		if err != nil {
 			t.Fatal(err)
 		}

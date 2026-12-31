@@ -93,8 +93,8 @@ func timePointer(value pgtype.Timestamptz) *time.Time {
 	return &result
 }
 
-// lockUser serializes the user's favorite, price alert, and chart drawing
-// writes and returns the user's Telegram ID.
+// lockUser serializes the user's favorite, price alert, chart drawing, and
+// session writes and returns the user's Telegram ID.
 func lockUser(ctx context.Context, queries *generated.Queries, userID int64) (int64, error) {
 	telegramID, err := queries.LockUser(ctx, userID)
 	if err != nil {

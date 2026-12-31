@@ -13,11 +13,11 @@ import (
 
 // Sessions issues session tokens for Telegram init data or a Telegram ID
 // verified by a browser sign-in, and revokes them. Exchange fails with
-// auth.ErrUnauthenticated or auth.ErrAccessDenied, Issue with
+// auth.ErrUnauthenticated or auth.ErrAccessDenied, IssueBrowser with
 // auth.ErrAccessDenied.
 type Sessions interface {
 	Exchange(ctx context.Context, rawInitData string) (auth.IssuedSession, error)
-	Issue(ctx context.Context, telegramID int64) (auth.IssuedSession, error)
+	IssueBrowser(ctx context.Context, telegramID int64) (auth.IssuedSession, error)
 	Revoke(ctx context.Context, token string) error
 }
 

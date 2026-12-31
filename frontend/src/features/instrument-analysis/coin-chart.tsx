@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { CandleInterval } from "@/api/generated/models";
 import { PriceHistoryChart } from "@/features/candle-chart";
 import type { ChartDrawings } from "@/features/candle-chart/drawings/types";
@@ -5,6 +7,8 @@ import type { CoinChartData } from "@/features/instrument-analysis/coin-chart-da
 import { CoinChartPlaceholder } from "@/features/instrument-analysis/coin-chart-placeholder";
 
 interface CoinChartProps {
+	// More buttons after the interval switch.
+	actions?: ReactNode;
 	drawings: ChartDrawings;
 	drawingsEditable: boolean;
 	failed: boolean;
@@ -21,6 +25,7 @@ interface CoinChartProps {
 // The live chart waits for the backend indicator catalogs of every interval,
 // which define the indicators and panes it draws.
 export function CoinChart({
+	actions,
 	drawings,
 	drawingsEditable,
 	failed,
@@ -37,6 +42,7 @@ export function CoinChart({
 	}
 	return (
 		<PriceHistoryChart
+			actions={actions}
 			comparison={source.comparison}
 			drawings={drawings}
 			drawingsEditable={drawingsEditable}

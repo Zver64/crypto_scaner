@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { IndicatorType, ScannerIndicator } from "@/api/generated/models";
+import type {
+	IndicatorType,
+	ScannerIndicator,
+	ScannerIndicatorPeriod,
+} from "@/api/generated/models";
 import type { ScannerIndicatorDraft } from "@/features/scanner-settings/types";
 import {
+	chartIntervalUpdate,
 	defaultParameterValues,
 	indicatorScale,
 	scaleDraft,
@@ -136,5 +141,66 @@ describe("scanner indicator update", () => {
 		expect(
 			scannerIndicatorUpdate(scannerIndicatorSettingsDraft(pane), pane, ["1d"]),
 		).toEqual({ periods: pane.periods, scale: pane.scale });
+	});
+});
+
+describe("chart interval update", () => {
+	const order = ["1h", "1d", "1w"] as const;
+	const daily: ScannerIndicatorPeriod = {
+		interval: "1d",
+		show_in_chart: true,
+		show_in_table: true,
+	};
+	const weekly: ScannerIndicatorPeriod = {
+		interval: "1w",
+		show_in_chart: true,
+		show_in_table: false,
+	};
+	const indicator: ScannerIndicator = {
+		id: 1,
+		outputs: ["rsi"],
+		parameters: { period: 14 },
+		periods: [daily, weekly],
+		placement: "pane",
+		scale: { levels: [30, 70], max: 100, min: 0 },
+		title: "rsi-14",
+		type: "rsi",
+	};
+
+	it("adds a period in order, out of the tables, and keeps the scale", () => {
+		expect(chartIntervalUpdate(indicator, "1h", true, order)).toEqual({
+			periods: [
+				{ interval: "1h", show_in_chart: true, show_in_table: false },
+				daily,
+				weekly,
+			],
+			scale: indicator.scale,
+		});
+	});
+
+	it("keeps a period hidden from the charts while tables show it", () => {
+		const hidden = { ...daily, show_in_chart: false };
+		const { periods } = chartIntervalUpdate(indicator, "1d", false, order);
+		expect(periods).toEqual([hidden, weekly]);
+		expect(
+			chartIntervalUpdate({ ...indicator, periods }, "1d", true, order).periods,
+		).toEqual([daily, weekly]);
+	});
+
+	it("removes a period shown nowhere", () => {
+		expect(chartIntervalUpdate(indicator, "1w", false, order).periods).toEqual([
+			daily,
+		]);
+	});
+
+	it("sends no scale of an indicator without a pane", () => {
+		expect(
+			chartIntervalUpdate(
+				{ ...indicator, placement: "overlay", scale: { levels: [] } },
+				"1w",
+				false,
+				order,
+			),
+		).toEqual({ periods: [daily] });
 	});
 });

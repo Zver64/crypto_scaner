@@ -44,7 +44,8 @@ export function useSaveScannerIndicator(indicator: ScannerIndicator) {
 						},
 				);
 				// Periods and scale do not change other indicators or strategy
-				// variables. Only dependent views become stale, without refetching.
+				// variables. The analyses only become stale; the chart catalogs of an
+				// open coin page are refetched, so its chart redraws.
 				const charts = new Set([
 					...shownIntervals(indicator.periods, "show_in_chart"),
 					...shownIntervals(response.data.periods, "show_in_chart"),
@@ -52,7 +53,6 @@ export function useSaveScannerIndicator(indicator: ScannerIndicator) {
 				for (const interval of charts) {
 					void queryClient.invalidateQueries({
 						queryKey: getListChartIndicatorsQueryKey({ interval }),
-						refetchType: "none",
 					});
 				}
 				if (

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { ChartDrawingKind } from "@/api/generated/models";
 import { drawingKinds } from "@/features/candle-chart/drawings/kinds";
 import type { ChartTool } from "@/features/candle-chart/drawings/types";
+import { RulerButton } from "@/features/candle-chart/ruler-button";
 
 interface DrawingToolbarProps {
 	// More buttons at the end.
@@ -31,11 +32,12 @@ export function DrawingToolbar({
 }: DrawingToolbarProps) {
 	const horizontal = orientation === "horizontal";
 	return (
-		// In a row, the seven buttons fit the width of a small phone.
+		// In a row, the smaller gap fits the eight buttons to the width of a small
+		// phone.
 		<Flex
 			direction={horizontal ? "row" : "column"}
 			flex="none"
-			gap="xs"
+			gap={horizontal ? 6 : "xs"}
 			justify={horizontal ? "center" : undefined}
 		>
 			{kinds.map((kind) => {
@@ -54,6 +56,7 @@ export function DrawingToolbar({
 					</ActionIcon>
 				);
 			})}
+			<RulerButton onSelect={onSelect} tool={tool} />
 			<Divider orientation={horizontal ? "vertical" : "horizontal"} />
 			<ActionIcon
 				aria-label="Lock drawings"

@@ -84,6 +84,7 @@ export type {
 // chart wrappers compare what they receive, so the chart transforms nothing
 // while rendering and needs no memoization.
 export function PriceHistoryChart({
+	actions,
 	comparison,
 	drawings,
 	drawingsEditable = false,
@@ -279,7 +280,11 @@ export function PriceHistoryChart({
 							{comparison.label}
 						</Button>
 					) : null}
-					<RulerButton onSelect={editor.selectTool} tool={tool} />
+					{actions}
+					{/* With drawings, the ruler is in their toolbar. */}
+					{drawings ? null : (
+						<RulerButton onSelect={editor.selectTool} tool={tool} />
+					)}
 					{canFillScreen ? (
 						<ActionIcon
 							aria-label={fullScreen ? "Close" : "Full screen"}

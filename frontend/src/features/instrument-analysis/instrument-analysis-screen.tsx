@@ -11,6 +11,8 @@ import { CurrentPrice } from "@/features/instrument-analysis/current-price";
 import { GridCalculator } from "@/features/instrument-analysis/grid-estimator/grid-calculator";
 import { useCoinPage } from "@/features/instrument-analysis/use-coin-page";
 import { PriceAlertsPanel } from "@/features/price-alerts/price-alerts-panel";
+import { ChartIndicatorsButton } from "@/features/scanner-settings/chart-indicators-button";
+import { useAdministrator } from "@/features/settings/use-administrator";
 import { baseAssetOfUsdtSymbol } from "@/utils/base-asset";
 
 interface InstrumentAnalysisScreenProps {
@@ -31,6 +33,7 @@ export function InstrumentAnalysisScreen({
 	// Wide screens and narrow ones arrange the blocks in layouts of their own.
 	const wide = useWideLayout();
 	const page = useCoinPage(symbol, settings);
+	const administrator = useAdministrator(page.allowed);
 	const { isFetching } = page.analysis;
 
 	const settingsForm = (
@@ -45,6 +48,7 @@ export function InstrumentAnalysisScreen({
 	);
 	const chart = (
 		<CoinChart
+			actions={administrator ? <ChartIndicatorsButton /> : null}
 			drawings={page.drawings}
 			drawingsEditable={wide}
 			failed={page.indicators.failed}

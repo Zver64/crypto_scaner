@@ -5,11 +5,9 @@ import { useState } from "react";
 
 import {
 	type listIndicatorTypesResponseSuccess,
-	type listScannerIndicatorsResponseSuccess,
 	useCreateScannerIndicator,
 	useDeleteScannerIndicator,
 	useListIndicatorTypes,
-	useListScannerIndicators,
 	useReorderScannerIndicators,
 } from "@/api/generated/api";
 import type { ScannerIndicator } from "@/api/generated/models";
@@ -20,6 +18,7 @@ import { invalidateScannerIndicatorQueries } from "@/features/scanner-settings/q
 import { ScannerIndicatorForm } from "@/features/scanner-settings/scanner-indicator-form";
 import { ScannerIndicatorList } from "@/features/scanner-settings/scanner-indicator-list";
 import { ScannerIndicatorRemovalConfirmation } from "@/features/scanner-settings/scanner-indicator-removal-confirmation";
+import { useScannerIndicators } from "@/features/scanner-settings/use-scanner-indicators";
 import {
 	mutationErrorMessage,
 	orderIndicators,
@@ -27,9 +26,6 @@ import {
 import type { ApiError } from "@/utils/api-error";
 
 const selectIndicatorTypes = (response: listIndicatorTypesResponseSuccess) =>
-	response.data.items;
-
-const selectIndicators = (response: listScannerIndicatorsResponseSuccess) =>
 	response.data.items;
 
 export function ScannerSettings() {
@@ -42,9 +38,7 @@ export function ScannerSettings() {
 			staleTime: Number.POSITIVE_INFINITY,
 		},
 	});
-	const indicators = useListScannerIndicators({
-		query: { retry: false, select: selectIndicators },
-	});
+	const indicators = useScannerIndicators();
 	const refresh = () => invalidateScannerIndicatorQueries(queryClient);
 	const failed = (error: ApiError) => {
 		notifications.show({

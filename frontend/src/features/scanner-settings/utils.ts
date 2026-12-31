@@ -184,6 +184,33 @@ export function scannerIndicatorUpdate(
 	return scale ? { periods, scale } : undefined;
 }
 
+// Builds the update request that shows a configured indicator in the charts of
+// one interval or hides it there, keeping its tables, other periods and scale.
+// A period shown nowhere is removed.
+export function chartIntervalUpdate(
+	{ periods, placement, scale }: ScannerIndicator,
+	interval: CandleInterval,
+	shown: boolean,
+	order: readonly CandleInterval[],
+): ScannerIndicatorUpdate {
+	const changed: ScannerIndicatorPeriod = {
+		interval,
+		show_in_chart: shown,
+		show_in_table: periods.some(
+			(period) => period.interval === interval && period.show_in_table,
+		),
+	};
+	const kept = periods.filter((period) => period.interval !== interval);
+	if (changed.show_in_chart || changed.show_in_table) kept.push(changed);
+	const update = {
+		periods: kept.sort(
+			(left, right) =>
+				order.indexOf(left.interval) - order.indexOf(right.interval),
+		),
+	};
+	return placement === "pane" ? { ...update, scale } : update;
+}
+
 // Moves one indicator id, as a drag and drop does, and returns the new order.
 export function moveIndicator(
 	ids: readonly number[],

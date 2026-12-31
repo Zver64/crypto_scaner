@@ -7,7 +7,7 @@ import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { qrcode } from "vite-plugin-qrcode";
 
-import { localhostSignIn } from "./vite/localhost-sign-in.ts";
+import { developmentSignIn } from "./vite/development-sign-in.ts";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -33,7 +33,7 @@ const config = defineConfig(({ mode }) => {
 			viteReact(),
 			babel({ presets: [reactCompilerPreset()] }),
 			qrcode(),
-			localhostSignIn({
+			developmentSignIn({
 				apiTarget,
 				botToken: env.TELEGRAM_BOT_TOKEN,
 				telegramID: env.ADMIN_TELEGRAM_ID,

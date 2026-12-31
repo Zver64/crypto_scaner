@@ -73,6 +73,14 @@ npm -C frontend run dev
 
 The development server proxies API requests to the backend. Open `http://localhost:3000`: it signs you in without Telegram.
 
+To open the app from a phone on the same network, start the development server with `--host` and open the network address it prints:
+
+```sh
+npm -C frontend run dev -- --host
+```
+
+Anyone on that network then gets the administrator account.
+
 To use the app from Telegram, run the ngrok agent from `PUBLIC_URL` to the development server in another terminal:
 
 ```sh

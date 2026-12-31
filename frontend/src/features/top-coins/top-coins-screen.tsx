@@ -58,6 +58,7 @@ export function TopCoinsScreen({
 	const query = useAnalyzeMarket(request, {
 		query: {
 			enabled: permission.allowed,
+			// Keeps the previous table visible until the new one arrives.
 			gcTime: Number.POSITIVE_INFINITY,
 			meta: {
 				errorNotification: {
@@ -74,8 +75,8 @@ export function TopCoinsScreen({
 				}
 				return response;
 			},
+			refetchOnMount: "always",
 			retry: false,
-			staleTime: Number.POSITIVE_INFINITY,
 			select: selectAnalysis,
 		},
 	});
@@ -93,7 +94,7 @@ export function TopCoinsScreen({
 						columns={sidebarColumns}
 						disabled={!permission.allowed}
 						initialSettings={initialSettings}
-						loading={query.isFetching}
+						loading={query.isLoading}
 						onCommit={(nextSettings) => {
 							setSettings(nextSettings);
 							onSettingsCommit(nextSettings);

@@ -92,7 +92,7 @@ func TestPivotMarkersAreShiftedBackByCandles(t *testing.T) {
 			values := map[string][]float64{"high": series(len(test.candles), map[int]float64{1: 11, last: 12}), "low": series(len(test.candles), nil)}
 			shapes := draw.Pivot{}.Draw(canvas(test.candles, pivotOutputs, values, indicator.Parameters{"left": 5, "right": test.right}))
 			high := shape(t, shapes, "high")
-			if high.Place != chart.PriceScale || high.Markers.Position != chart.MarkerAbove || high.Markers.Title != "TEST high" || high.Markers.Color != "yellow.5" {
+			if high.Place != chart.PriceScale || high.Markers.Position != chart.MarkerAbove || high.Markers.Title != "high" || high.Markers.Color != "yellow.5" {
 				t.Fatalf("pivot highs = %+v, want yellow markers above the candles", high)
 			}
 			if !reflect.DeepEqual(high.Markers.Points, test.want) {
@@ -216,7 +216,7 @@ func TestSupertrendColorsAndFillsByTheTrend(t *testing.T) {
 		{Time: hour(3), Value: 13},
 		{Time: hour(4), Value: 14},
 	}
-	if line.Line.Color != "yellow.5" || line.Line.Title != "TEST supertrend" || !reflect.DeepEqual(line.Line.Points, wantPoints) {
+	if line.Line.Color != "yellow.5" || line.Line.Title != "supertrend" || !reflect.DeepEqual(line.Line.Points, wantPoints) {
 		t.Fatalf("line = %+v, want %+v", line.Line, wantPoints)
 	}
 	wantFill := []chart.AreaPoint{

@@ -1,5 +1,6 @@
 import { useComputedColorScheme } from "@mantine/core";
 import { LineSeries } from "lightweight-charts";
+import type { ReactNode } from "react";
 
 import { PriceLine, Series } from "@/components/lightweight-chart";
 import { AxisPriceFormat } from "@/features/candle-chart/axis-price-format";
@@ -13,12 +14,14 @@ import { useThemeColor } from "@/features/candle-chart/use-theme-color";
 import { lineSeriesData } from "@/features/candle-chart/utils";
 
 interface LineShapeSeriesProps {
+	// What else the series draws, such as the legend of its pane.
+	children?: ReactNode;
 	shape: ChartLineShapeData;
 }
 
 // A line shape in its pane, on the scale of its placement, with the levels of
 // its pane when it draws them.
-export function LineShapeSeries({ shape }: LineShapeSeriesProps) {
+export function LineShapeSeries({ children, shape }: LineShapeSeriesProps) {
 	const levelOptions =
 		paneIndicatorLevelOptions[useComputedColorScheme("dark")];
 	const themeColor = useThemeColor();
@@ -55,6 +58,7 @@ export function LineShapeSeries({ shape }: LineShapeSeriesProps) {
 			{levels.map(({ value }) => (
 				<PriceLine key={value} options={{ ...levelOptions, price: value }} />
 			))}
+			{children}
 		</Series>
 	);
 }

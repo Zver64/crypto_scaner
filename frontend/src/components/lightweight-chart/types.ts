@@ -47,3 +47,33 @@ export interface ItemUpdate<T> {
 export type SeriesFillPoint =
 	| { time: Time }
 	| { time: Time; value: number; base: number; color: string };
+
+export interface SeriesLegendEntry {
+	color: string;
+	text: string;
+}
+
+// The distances between the parts of a legend, in pixels.
+export interface SeriesLegendGaps {
+	// Between the entries of a group.
+	entry: number;
+	// Between groups in one row.
+	group: number;
+	// Between rows of groups; the rows inside a group have no gap.
+	groupRow: number;
+}
+
+export interface SeriesLegendStyle {
+	fontFamily: string;
+	gaps: SeriesLegendGaps;
+	// The distances from the edges of the pane, in pixels.
+	left: number;
+	top: number;
+	// The height of a row as a multiple of the font size.
+	lineHeight: number;
+}
+
+export interface SeriesLegendContent {
+	groups: readonly (readonly SeriesLegendEntry[])[];
+	style: SeriesLegendStyle;
+}

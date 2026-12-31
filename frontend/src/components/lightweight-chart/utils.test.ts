@@ -6,6 +6,7 @@ import {
 	itemIndex,
 	itemsInRange,
 	itemUpdates,
+	legendPositions,
 	seriesItems,
 } from "@/components/lightweight-chart/utils";
 
@@ -110,4 +111,34 @@ it("applies only the options that changed", () => {
 			{ handleScroll: false, timeScale: { ...timeScale } },
 		),
 	).toEqual({ handleScroll: false });
+});
+
+describe("legend positions", () => {
+	const positions = (groups: number[][]) =>
+		legendPositions(groups, 100, 10, { entry: 5, group: 20, groupRow: 3 }).map(
+			({ x, y }) => [x, y],
+		);
+
+	it("moves a group that does not fit the rest of a row to a new one", () => {
+		expect(positions([[20, 15], [40], [30, 30]])).toEqual([
+			[0, 0],
+			[25, 0],
+			[60, 0],
+			[0, 13],
+			[35, 13],
+		]);
+	});
+
+	it("wraps whole entries of a group wider than a row, and starts the next group below it", () => {
+		expect(positions([[60, 30, 50], [10]])).toEqual([
+			[0, 0],
+			[65, 0],
+			[0, 10],
+			[0, 23],
+		]);
+		expect(positions([[120, 10]])).toEqual([
+			[0, 0],
+			[0, 10],
+		]);
+	});
 });

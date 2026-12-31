@@ -289,3 +289,13 @@ export interface ChartLegendGroup {
 	indicator: string;
 	items: readonly ChartLegendItem[];
 }
+// The legend of one pane, in which every shape of the pane with a title has
+// its entry.
+export interface ChartPaneLegend {
+	// Pane 0 holds the candles.
+	pane: number;
+	// The id of the first of these shapes, whose series draws the legend of a
+	// pane below the candles.
+	owner: string;
+	groups: readonly ChartLegendGroup[];
+}

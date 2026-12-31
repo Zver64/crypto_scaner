@@ -1,4 +1,4 @@
-import { alpha, type MantineColorScheme } from "@mantine/core";
+import { alpha, type MantineColorScheme, px } from "@mantine/core";
 import {
 	type CandlestickSeriesPartialOptions,
 	CrosshairMode,
@@ -17,6 +17,11 @@ import type {
 	ChartMarkersShapePosition,
 	ChartPlacement,
 } from "@/api/generated/models";
+import type {
+	SeriesLegendGaps,
+	SeriesLegendStyle,
+} from "@/components/lightweight-chart";
+import { blockPadding } from "@/components/page-block/constants";
 import type { ChartMinMaxMarkerOptions } from "@/features/candle-chart/types";
 import { resolvedTheme } from "@/theme";
 // Pane heights in pixels. The chart grows by one indicator pane height for
@@ -31,11 +36,18 @@ export const compactIndicatorPaneHeight = 70;
 // The font size of the chart's scales and labels, smaller on phones. The
 // library derives the paddings of the scales from it, so it also narrows them.
 export const chartFontSize = { compact: 10, regular: 12 } as const;
+// The gaps in the indicator legends of every pane.
+export const legendGaps = {
+	entry: 8,
+	group: 12,
+	groupRow: 4,
+} satisfies SeriesLegendGaps;
 // Request older candles when fewer than this many bars remain on the left.
 export const loadOlderThreshold = 10;
 export const minVisibleBars = 24;
 
-const { colors, white } = resolvedTheme;
+const { colors, fontFamilyMonospace, lineHeights, spacing, white } =
+	resolvedTheme;
 const upColor = colors.green[6];
 const downColor = colors.red[6];
 
@@ -251,6 +263,25 @@ export const lineShapeSeriesOptions = {
 	pane: paneIndicatorSeriesOptions,
 	volume: volumeIndicatorSeriesOptions,
 } satisfies Record<ChartPlacement, LineSeriesPartialOptions>;
+
+// The legends of the indicator panes, drawn on the canvas with the text style
+// and the left inset of the legend over the candle pane, which lies on the edge
+// of the chart except on phones.
+const paneLegendBaseStyle = {
+	fontFamily: fontFamilyMonospace,
+	gaps: legendGaps,
+	left: 0,
+	lineHeight: Number(lineHeights.xs),
+	top: 2,
+} satisfies SeriesLegendStyle;
+
+export const paneLegendStyle = {
+	compact: {
+		...paneLegendBaseStyle,
+		left: Number(px(spacing[blockPadding.base])),
+	},
+	regular: paneLegendBaseStyle,
+} satisfies Record<keyof typeof chartFontSize, SeriesLegendStyle>;
 
 export const paneIndicatorPriceScaleOptions = {
 	autoScale: true,

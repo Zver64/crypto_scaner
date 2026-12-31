@@ -1,4 +1,5 @@
 import { LineSeries } from "lightweight-charts";
+import type { ReactNode } from "react";
 
 import {
 	Series,
@@ -11,12 +12,17 @@ import { useThemeColor } from "@/features/candle-chart/use-theme-color";
 import { lineMarkers } from "@/features/candle-chart/utils";
 
 interface MarkersShapeSeriesProps {
+	// What else the series draws, such as the legend of its pane.
+	children?: ReactNode;
 	shape: ChartMarkersShapeData;
 }
 
 // The markers of a shape that sit on a line, on a series of the line values
 // that draws nothing itself; the candles draw the other markers.
-export function MarkersShapeSeries({ shape }: MarkersShapeSeriesProps) {
+export function MarkersShapeSeries({
+	children,
+	shape,
+}: MarkersShapeSeriesProps) {
 	const themeColor = useThemeColor();
 	const { autoscaleInfoProvider, onLine, pane, placement } = shape;
 	return (
@@ -30,6 +36,7 @@ export function MarkersShapeSeries({ shape }: MarkersShapeSeriesProps) {
 			pane={pane}
 		>
 			<SeriesMarkers markers={lineMarkers(shape, themeColor)} />
+			{children}
 		</Series>
 	);
 }

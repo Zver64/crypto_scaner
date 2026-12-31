@@ -54,6 +54,7 @@ import {
 import { LineShapeSeries } from "@/features/candle-chart/line-shape-series";
 import { LiveStatus } from "@/features/candle-chart/live-status";
 import { MarkersShapeSeries } from "@/features/candle-chart/markers-shape-series";
+import { PaneLegend } from "@/features/candle-chart/pane-legend";
 import { PriceMeasure } from "@/features/candle-chart/price-measure";
 import { RulerButton } from "@/features/candle-chart/ruler-button";
 import { SegmentsShapeSeries } from "@/features/candle-chart/segments-shape-series";
@@ -186,7 +187,20 @@ export function PriceHistoryChart({
 	const legendSlot = itemAt(series.candles, legendSlotIndex);
 	const readoutCandle =
 		legendSlot && isChartCandle(legendSlot) ? legendSlot : undefined;
-	const legendGroups = createIndicatorLegend(series, legendSlotIndex);
+	const legends = readoutCandle
+		? createIndicatorLegend(series, legendSlotIndex)
+		: [];
+	const candleLegend = legends.find(({ pane }) => pane === 0);
+	// The legend of a pane below the candles, for the shape whose series draws
+	// it.
+	const paneLegend = (shapeId: string) => {
+		const legend = legends.find(
+			({ owner, pane }) => pane > 0 && owner === shapeId,
+		);
+		return legend ? (
+			<PaneLegend compact={compact} groups={legend.groups} />
+		) : null;
+	};
 	const hasCandles = candleCount > 0;
 	const candleHeight = compact
 		? Math.max(
@@ -388,7 +402,9 @@ export function PriceHistoryChart({
 								<LineShapeSeries key={shape.id} shape={shape} />
 							))}
 							{lines("pane").map((shape) => (
-								<LineShapeSeries key={shape.id} shape={shape} />
+								<LineShapeSeries key={shape.id} shape={shape}>
+									{paneLegend(shape.id)}
+								</LineShapeSeries>
 							))}
 							{/* Added after the lines whose panes and scales they share, so the
 							lines keep the format of their scales. Markers on the candles are
@@ -398,15 +414,20 @@ export function PriceHistoryChart({
 									case "area":
 										return <AreaShapeSeries key={shape.id} shape={shape} />;
 									case "markers":
-										return <MarkersShapeSeries key={shape.id} shape={shape} />;
+										return (
+											<MarkersShapeSeries key={shape.id} shape={shape}>
+												{paneLegend(shape.id)}
+											</MarkersShapeSeries>
+										);
 									case "segments":
 										return <SegmentsShapeSeries key={shape.id} shape={shape} />;
 								}
 								return null;
 							})}
 						</ChartCanvas>
-						{/* The status, readout and legend lie over the chart, so they take
-						no height of their own and let the pointer through. */}
+						{/* The status, readout and legend of the candle pane lie over the
+						chart, so they take no height of their own and let the pointer
+						through. */}
 						<Stack
 							gap={2}
 							left={0}
@@ -424,7 +445,9 @@ export function PriceHistoryChart({
 								/>
 							) : null}
 							{readoutCandle ? <ChartReadout candle={readoutCandle} /> : null}
-							{readoutCandle ? <IndicatorLegend groups={legendGroups} /> : null}
+							{candleLegend ? (
+								<IndicatorLegend groups={candleLegend.groups} />
+							) : null}
 						</Stack>
 						{panel === null ? null : fullScreen ? (
 							<Box

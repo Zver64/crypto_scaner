@@ -4,6 +4,7 @@ import type { IRange, Time } from "lightweight-charts";
 import type {
 	ItemUpdate,
 	SeriesItems,
+	SeriesLegendGaps,
 } from "@/components/lightweight-chart/types";
 
 // Items without an end that changes on its own.
@@ -120,4 +121,43 @@ export function itemUpdates<T extends { time: Time }>(
 		updates.push({ historical, item });
 	}
 	return updates;
+}
+
+// Where the entries of a legend stand, all groups one after another, from the
+// widths of the entries of each group. A group that does not fit the rest of a
+// row starts a new one, and only the entries of a group wider than a whole row
+// wrap inside it.
+export function legendPositions(
+	groups: readonly (readonly number[])[],
+	width: number,
+	rowHeight: number,
+	gaps: SeriesLegendGaps,
+): { x: number; y: number }[] {
+	const positions: { x: number; y: number }[] = [];
+	let left = 0;
+	let top = 0;
+	let bottom = 0;
+	for (const entries of groups) {
+		const groupWidth = entries.reduce(
+			(sum, entryWidth) => sum + gaps.entry + entryWidth,
+			-gaps.entry,
+		);
+		if (left > 0 && left + groupWidth > width) {
+			left = 0;
+			top = bottom + gaps.groupRow;
+		}
+		let x = left;
+		let y = top;
+		for (const entryWidth of entries) {
+			if (x > left && x + entryWidth > width) {
+				x = left;
+				y += rowHeight;
+			}
+			positions.push({ x, y });
+			x += entryWidth + gaps.entry;
+		}
+		bottom = Math.max(bottom, y + rowHeight);
+		left += groupWidth + gaps.group;
+	}
+	return positions;
 }

@@ -52,7 +52,6 @@ import type {
 	ChartCandleSlot,
 	ChartEnd,
 	ChartIndicatorSlot,
-	ChartLegendGroup,
 	ChartLegendItem,
 	ChartLineData,
 	ChartLineShapeData,
@@ -62,6 +61,7 @@ import type {
 	ChartMinMax,
 	ChartMinMaxMarkerOptions,
 	ChartPaneData,
+	ChartPaneLegend,
 	ChartParts,
 	ChartSegmentsShapeData,
 	ChartSeriesData,
@@ -998,24 +998,43 @@ export function nextCandleOpen(
 	return date.toISOString();
 }
 
-// Titles and values of the shapes with a title at one candle slot, grouped by
-// their indicators, whose shapes come one after another: a line shows its
-// value there in the color of its point, markers the value of the marker drawn
-// on that candle.
+// Titles and values of the shapes with a title at one candle slot, by the panes
+// the shapes are drawn in and then by their indicators, whose shapes come one
+// after another: a line shows its value there in the color of its point,
+// markers the value of the marker drawn on that candle.
 export function createIndicatorLegend(
 	{ candles, shapes }: Pick<ChartSeriesData, "candles" | "shapes">,
 	slotIndex: number,
-): ChartLegendGroup[] {
+): ChartPaneLegend[] {
 	const time = itemAt(candles, slotIndex)?.time;
-	const groups: { indicator: string; items: ChartLegendItem[] }[] = [];
+	const legends = new Map<
+		number,
+		Pick<ChartPaneLegend, "owner" | "pane"> & {
+			groups: { indicator: string; items: ChartLegendItem[] }[];
+		}
+	>();
 	for (const shape of shapes) {
 		if (shape.kind !== "line" && shape.kind !== "markers") continue;
 		const item = legendItem(shape, slotIndex, time);
-		const last = groups.at(-1);
-		if (last?.indicator === shape.indicator) last.items.push(item);
-		else groups.push({ indicator: shape.indicator, items: [item] });
+		const { id, indicator, pane } = shape;
+		const legend = legends.get(pane);
+		const last = legend?.groups.at(-1);
+		if (last?.indicator === indicator) {
+			last.items.push(item);
+			continue;
+		}
+		const group = { indicator, items: [item] };
+		if (legend) legend.groups.push(group);
+		else legends.set(pane, { groups: [group], owner: id, pane });
 	}
-	return groups;
+	return [...legends.values()];
+}
+
+export function legendText({
+	title,
+	value,
+}: Pick<ChartLegendItem, "title" | "value">): string {
+	return `${title} ${value ?? "—"}`;
 }
 
 function legendItem(

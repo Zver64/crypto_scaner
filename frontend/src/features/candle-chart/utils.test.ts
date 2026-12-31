@@ -345,19 +345,62 @@ describe("shape data", () => {
 		);
 	});
 
-	it("groups the legend by the indicators of its shapes", () => {
-		const { shapes } = series([
-			line("macd", [{ time: at(0), value: 1 }]),
-			line("signal", [{ time: at(0), value: 2 }]),
-			{ ...line("rsi", [{ time: at(0), value: 3 }]), indicator: "1" },
-		]);
+	it("groups the legend by the panes and then the indicators of its shapes", () => {
+		const shape = (
+			id: string,
+			indicator: string,
+			place?: Parameters<typeof line>[2],
+		) => ({ ...line(id, [], place), indicator });
+		const macdPane = { pane: "macd", placement: "pane" } as const;
+		const { shapes } = series(
+			[
+				shape("macd", "0", macdPane),
+				shape("signal", "0", macdPane),
+				shape("sma", "1", { placement: "overlay" }),
+				shape("rsi", "2"),
+				// An indicator of the RSI, drawn in its pane.
+				shape("rsi-sma", "3"),
+				shape("volume-sma", "4", { placement: "volume" }),
+				shape("macd-sma", "5", macdPane),
+			],
+			[rsiPane, { ...rsiPane, key: "macd" }],
+		);
 		expect(
 			createIndicatorLegend({ candles: seriesItems(slots), shapes }, 0).map(
-				({ indicator, items }) => [indicator, items.map(({ key }) => key)],
+				({ groups, owner, pane }) => ({
+					groups: groups.map(({ indicator, items }) => [
+						indicator,
+						items.map(({ key }) => key),
+					]),
+					owner,
+					pane,
+				}),
 			),
 		).toEqual([
-			["0", ["macd", "signal"]],
-			["1", ["rsi"]],
+			{
+				groups: [
+					["0", ["macd", "signal"]],
+					["5", ["macd-sma"]],
+				],
+				owner: "macd",
+				pane: 2,
+			},
+			{
+				groups: [
+					["1", ["sma"]],
+					["4", ["volume-sma"]],
+				],
+				owner: "sma",
+				pane: 0,
+			},
+			{
+				groups: [
+					["2", ["rsi"]],
+					["3", ["rsi-sma"]],
+				],
+				owner: "rsi",
+				pane: 1,
+			},
 		]);
 	});
 
@@ -385,7 +428,7 @@ describe("shape data", () => {
 					createIndicatorLegend(
 						{ candles: seriesItems(slots), shapes: [shape] },
 						slot,
-					)[0]?.items[0],
+					)[0]?.groups[0]?.items[0],
 			),
 		).toEqual([
 			{
@@ -498,7 +541,7 @@ describe("shape data", () => {
 						createIndicatorLegend(
 							{ candles: seriesItems(slots), shapes: [shape] },
 							slot,
-						)[0]?.items[0]?.value,
+						)[0]?.groups[0]?.items[0]?.value,
 				),
 			).toEqual(["11", null, "12", null, null]);
 		});

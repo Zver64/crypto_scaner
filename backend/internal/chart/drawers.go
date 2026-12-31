@@ -95,11 +95,12 @@ func (canvas Canvas) since(first int) Canvas {
 	return canvas
 }
 
-// LineTitle titles the shape of output: the title of the indicator,
-// followed by the output when it has several.
+// LineTitle titles the shape of output: the output itself, such as
+// "macdsignal", when the indicator has several, or else the title of the
+// indicator.
 func (canvas Canvas) LineTitle(output string) string {
 	if len(canvas.Outputs) > 1 {
-		return canvas.Title + " " + output
+		return output
 	}
 	return canvas.Title
 }

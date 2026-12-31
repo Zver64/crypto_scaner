@@ -9,7 +9,7 @@ import (
 	"crypto-scanner/internal/indicator"
 )
 
-// layout is where an indicator is drawn and what its shapes are titled.
+// layout is where an indicator is drawn and what its title is.
 type layout struct {
 	// selection is normalized.
 	selection  indicator.Selection

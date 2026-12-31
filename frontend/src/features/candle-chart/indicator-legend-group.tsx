@@ -1,8 +1,9 @@
 import { Flex, Text } from "@mantine/core";
 
-import { chartFontSize } from "@/features/candle-chart/config";
+import { chartFontSize, legendGaps } from "@/features/candle-chart/config";
 import type { ChartLegendItem } from "@/features/candle-chart/types";
 import { useThemeColor } from "@/features/candle-chart/use-theme-color";
+import { legendText } from "@/features/candle-chart/utils";
 
 interface IndicatorLegendGroupProps {
 	items: readonly ChartLegendItem[];
@@ -12,7 +13,7 @@ interface IndicatorLegendGroupProps {
 export function IndicatorLegendGroup({ items }: IndicatorLegendGroupProps) {
 	const themeColor = useThemeColor();
 	return (
-		<Flex columnGap={8} rowGap={0} wrap="wrap">
+		<Flex columnGap={legendGaps.entry} rowGap={0} wrap="wrap">
 			{items.map(({ color, key, title, value }) => (
 				<Text
 					c={themeColor(color)}
@@ -23,7 +24,7 @@ export function IndicatorLegendGroup({ items }: IndicatorLegendGroupProps) {
 					size="xs"
 					style={{ whiteSpace: "nowrap" }}
 				>
-					{title} {value ?? "—"}
+					{legendText({ title, value })}
 				</Text>
 			))}
 		</Flex>
